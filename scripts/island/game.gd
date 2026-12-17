@@ -42,13 +42,14 @@ func _ready() -> void:
 	land.build(self)
 	add_child(town)
 	add_child(mayor)
-	mayor.setup("ginger",Cat.NAVY,true)
+	mayor.setup("ginger",Cat.TUXEDO,true)
 	mayor.position = Town.point(Vector2i(0,5))
-	mayor.rotation.y = PI
 	for data in [
 		["white","f45767",-2,1], ["gray","24b6a2",2,0], ["calico","926ada",4,2],
 		["black","ff9d41",-5,2], ["siamese","56b6e2",2,-4], ["tabby","f68288",0,8],
-		["ginger","65ac50",-7,0], ["white","3597ca",7,1]
+		["ginger","65ac50",-7,0], ["white","3597ca",7,1],
+		["gray","e9804f",-16,1], ["calico","288b8a",15,-7],
+		["black","d67495",0,17], ["white","26aeb6",-7,-12]
 	]:
 		var cat := Cat.new()
 		add_child(cat)
@@ -64,7 +65,7 @@ func _ready() -> void:
 	marker = circle.instance(self)
 	marker.hide()
 	camera.fov = 52
-	camera.far = 150
+	camera.far = 300
 	add_child(camera)
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -85,7 +86,6 @@ func setup_light() -> void:
 	add_child(world)
 	sun.rotation_degrees = Vector3(-47,-38,0)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 46.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.shadow_bias = 0.045
 	add_child(sun)
@@ -106,16 +106,20 @@ func lighting() -> void:
 
 
 func position_camera() -> void:
-	var angle := 1.078 if overview else (1.104 if item>=0 else pitch)
+	var angle := 1.25 if overview else (1.104 if item>=0 else pitch)
 	var aspect: float = float(get_viewport().size.x)/get_viewport().size.y
 	var distance := zoom
+	var target := mayor.position+Vector3.UP*(1.32 if item<0 else 0.5)
 	if overview:
-		distance = clampf(35.0*maxf(1,1.12/aspect),35,80)
+		# Оставляем запас снизу под панель стройки, в том числе при поворотах карты.
+		distance = minf(250,Land.RADII.x*2.7*maxf(1,1.02/aspect))
+		target = Vector3.BACK.rotated(Vector3.UP,yaw)*Land.RADII.x*0.15
 	elif item>=0:
 		distance = maxf(zoom,16.3*maxf(1,0.91/aspect))
-	var target := Vector3.ZERO if overview else mayor.position+Vector3.UP*(1.32 if item<0 else 0.5)
+	land.clouds.visible = not overview
 	camera.position = target+Vector3(0,sin(angle),cos(angle)).rotated(Vector3.UP,yaw)*distance
 	camera.look_at(target)
+	sun.directional_shadow_max_distance = distance+36 if overview else 46.0
 	town.reveal_player(camera.position,mayor.position)
 
 
@@ -162,8 +166,10 @@ func _process(delta: float) -> void:
 			waits[i] -= delta
 			if waits[i]<=0:
 				waits[i] = randf_range(0.3,2.1)
-				var dest := Vector2i(randi_range(-9,9),randi_range(-5,7))
-				if i%2==0:
+				var dest := Vector2i(randi_range(-19,19),randi_range(-15,18))
+				if i<4:
+					dest = Vector2i(randi_range(-9,9),randi_range(-5,7))
+				if i%3==0:
 					dest.y = randi_range(0,2)
 				paths[i] = town.route(cat.position,dest)
 		animate(cat,old,delta)

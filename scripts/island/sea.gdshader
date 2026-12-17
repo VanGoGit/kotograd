@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float evening = 0.0;
+uniform vec2 island_radii;
 varying vec2 world;
 
 void vertex(){
@@ -10,7 +11,7 @@ void vertex(){
 void fragment(){
 	vec2 p = world;
 	float t = TIME * 0.82;
-	float coast = length(p / vec2(15.0,12.5)) + 0.008*sin(p.x*3.1+t) + 0.012*sin(p.y*2.7-t);
+	float coast = length(p / island_radii) + 0.008*sin(p.x*3.1+t) + 0.012*sin(p.y*2.7-t);
 	vec3 deep = vec3(0.06,0.56,0.80);
 	vec3 aqua = vec3(0.15,0.82,0.83);
 	vec3 water = mix(aqua,deep,smoothstep(1.05,2.1,coast));

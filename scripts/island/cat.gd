@@ -4,9 +4,9 @@ const Shapes = preload("res://scripts/island/shapes.gd")
 const Defs = preload("res://scripts/defs.gd")
 const INK := Color("292035")
 const MILK := Color("fff4db")
-const GOLD := Color("ffbf30")
-const NAVY := Color("27477f")
-const LAPEL := Color("172e59")
+const TUXEDO := Color("242432")
+const SATIN := Color("444456")
+const BOW := Color("11111b")
 const SIZE := 0.73
 
 var body: Node3D
@@ -28,7 +28,7 @@ func setup(coat: String, jacket: Color, mayor := false) -> void:
 	m.ball(Vector3(0,0.51,0), Vector3(0.3,0.36,0.245), jacket)
 	m.disk(0,0.28,0,0.28,0.14,jacket,0.295)
 	if mayor:
-		blazer(m)
+		tuxedo(m)
 	else:
 		m.disk(0,0.68,0,0.31,0.075,MILK)
 	body = m.instance(self)
@@ -62,13 +62,6 @@ func setup(coat: String, jacket: Color, mayor := false) -> void:
 	m.rod(Vector3(0,-0.08,0.468),Vector3(0,-0.134,0.468),0.009,INK)
 	for side in [-1,1]:
 		m.rod(Vector3(0,-0.134,0.468),Vector3(0.052*side,-0.154,0.469),0.01,INK)
-	if mayor:
-		m.ball(Vector3(0,0.343,0.267),Vector3(0.336,0.04,0.244),INK)
-		m.disk(0,0.338,0.068,0.368,0.114,NAVY,0.38,16)
-		m.disk(0,0.363,0.068,0.375,0.036,GOLD,0.38,16)
-		m.disk(0,0.427,0.068,0.38,0.115,Color("315499"),0.426,16)
-		m.disk(0,0.542,0.068,0.426,0.063,NAVY,0.31,16)
-		m.rod(Vector3(0,0.463,0.445),Vector3(0,0.463,0.495),0.09,GOLD)
 	head = m.instance(body)
 	head.position.y = 1.106
 	for s in [-1,1]:
@@ -76,15 +69,14 @@ func setup(coat: String, jacket: Color, mayor := false) -> void:
 		m.ball(Vector3(0,-0.168,0), Vector3(0.118,0.185,0.113), jacket)
 		m.ball(Vector3(0,-0.292,0.016), Vector3(0.108,0.104,0.104), MILK)
 		if mayor:
-			m.disk(0,-0.251,0,0.11,0.042,GOLD)
-			m.disk(0,-0.193,0,0.119,0.015,GOLD)
-			m.ball(Vector3(0,-0.05,0),Vector3(0.123,0.052,0.112),GOLD)
+			m.disk(0,-0.259,0,0.115,0.05,Color.WHITE)
+			m.ball(Vector3(s*0.109,-0.235,0.031),Vector3.ONE*0.019,SATIN,6,4)
 		var arm := m.instance(body)
 		arm.position = Vector3(s*0.289,0.668,0)
 		arm.rotation.z = s*0.13
 		arms.append(arm)
 		m = Shapes.new()
-		m.ball(Vector3(0,-0.143,0), Vector3(0.126,0.18,0.122), fur)
+		m.ball(Vector3(0,-0.143,0), Vector3(0.126,0.18,0.122), TUXEDO if mayor else fur)
 		m.ball(Vector3(0,-0.251,0.053), Vector3(0.137,0.104,0.173), MILK)
 		var foot := m.instance(self)
 		foot.position = Vector3(s*0.142,0.36,0)
@@ -102,26 +94,23 @@ func setup(coat: String, jacket: Color, mayor := false) -> void:
 	tail.position = Vector3(0,0.34,-0.18)
 
 
-func blazer(m: Shapes) -> void:
-	# Двубортный пиджак, отложной воротник, белая манишка и галстук.
-	m.disk(0,0.232,0,0.317,0.21,NAVY,0.297,16)
-	m.disk(0,0.64,0,0.309,0.094,LAPEL,0.276,16)
-	m.disk(0,0.716,0,0.27,0.049,MILK,0.243,16)
-	m._triangle(Vector3(-0.178,0.735,0.27),Vector3(0.178,0.735,0.27),
-		Vector3(0,0.416,0.301),MILK,Vector3.BACK)
-	m.box(Vector3(0,0.578,0.303),Vector3(0.061,0.182,0.024),Color("c32844"))
-	m.ball(Vector3(0,0.677,0.312),Vector3(0.059,0.049,0.039),Color("e24247"),8,4)
+func tuxedo(m: Shapes) -> void:
+	m.disk(0,0.235,0,0.313,0.191,TUXEDO,0.294,16)
+	m.disk(0,0.626,0,0.307,0.082,SATIN,0.286,16)
+	m.disk(0,0.708,0,0.282,0.051,Color.WHITE,0.251,16)
+	m._triangle(Vector3(-0.195,0.724,0.267),Vector3(0.195,0.724,0.267),
+		Vector3(0,0.344,0.309),Color.WHITE,Vector3.BACK)
 	for s in [-1,1]:
-		m._triangle(Vector3(s*0.17,0.731,0.282),Vector3(s*0.261,0.592,0.191),
-			Vector3(0,0.402,0.322),LAPEL,Vector3.BACK)
-		m._triangle(Vector3(s*0.158,0.742,0.27),Vector3(s*0.221,0.667,0.247),
-			Vector3(s*0.049,0.606,0.312),Color("4267a4"),Vector3.BACK)
-		for y in [0.304,0.412]:
-			m.ball(Vector3(s*0.085,y,0.292),Vector3.ONE*0.032,GOLD,8,4)
-		# Хлястик и шлицы на спинке остаются видны в режиме от третьего лица.
-		m.box(Vector3(s*0.086,0.44,-0.29),Vector3(0.18,0.061,0.028),LAPEL)
-		m.ball(Vector3(s*0.139,0.44,-0.31),Vector3.ONE*0.028,GOLD,8,4)
-		m.rod(Vector3(0,0.405,-0.288),Vector3(0.075*s,0.237,-0.313),0.011,LAPEL)
+		# Атласные лацканы и два крыла бабочки над белой манишкой.
+		m.face(Vector3(s*0.16,0.73,0.277),Vector3(s*0.264,0.619,0.174),
+			Vector3(s*0.18,0.478,0.251),Vector3(0,0.333,0.319),SATIN,Vector3.BACK)
+		m.rod(Vector3(0,0.608,0.331),Vector3(s*0.128,0.61,0.335),0.028,BOW,0.082,6)
+		m.rod(Vector3(0,0.397,-0.293),Vector3(0.06*s,0.241,-0.312),0.01,SATIN)
+	m.ball(Vector3(0,0.608,0.354),Vector3(0.048,0.052,0.04),TUXEDO,8,4)
+	for y in [0.437,0.506]:
+		m.ball(Vector3(0,y,0.309),Vector3.ONE*0.017,BOW,6,4)
+	m.ball(Vector3(0,0.32,0.309),Vector3.ONE*0.032,SATIN,8,4)
+	m.ball(Vector3(0.194,0.532,0.251),Vector3.ONE*0.047,Color("ed3543"),8,5)
 
 
 func animate(delta: float, speed: float) -> void:

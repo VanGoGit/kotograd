@@ -30,26 +30,40 @@ func _ready() -> void:
 	ghost.vertex_color_use_as_albedo = true
 	outline.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	setup_markers()
-	grid.region = Rect2i(-15,-16,31,33)
+	var extent := Vector2i(Land.RADII)
+	grid.region = Rect2i(-extent,Vector2i(extent.x*2+1,extent.y+Land.PIER_END+1))
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	for x in range(-15,16):
-		for z in range(-16,17):
-			if Land.radius(x,z) > 0.855 and not (x==0 and z>=10 and z<=15):
+	for x in range(grid.region.position.x,grid.region.end.x):
+		for z in range(grid.region.position.y,grid.region.end.y):
+			var on_pier := x==0 and z>=Land.PIER_START and z<=Land.PIER_END
+			if Land.radius(x,z)>Land.WALK_EDGE and not on_pier:
 				grid.set_point_solid(Vector2i(x,z))
 	for data in [
 		["cafe",-4,-2,1], ["house",4,-2,0], ["house",-4,-8,2], ["house",0,-8,0],
-		["house",4,-8,3], ["house",-10,-2,3], ["lighthouse",9,-5,0], ["fountain",0,-3,0],
-		["house",9,5,1], ["house",-9,5,0]
+		["house",4,-8,3], ["house",-10,-2,3], ["lighthouse",17,-13,0], ["fountain",0,-3,0],
+		["house",9,5,1], ["house",-9,5,0], ["house",10,-6,2], ["cafe",-18,-2,3],
+		["house",-10,-14,1], ["house",10,-14,0], ["cafe",4,15,2], ["house",-5,15,3]
 	]:
 		add_prop(data[0],Vector2i(data[1],data[2]),0,data[3])
 	for p in [Vector2i(-3,4),Vector2i(3,4),Vector2i(-6,-4),Vector2i(6,-4),
 		Vector2i(10,-2),Vector2i(-8,-6),Vector2i(-11,3),Vector2i(11,3),
-		Vector2i(-4,9),Vector2i(5,9),Vector2i(-2,-9),Vector2i(1,-10)]:
+		Vector2i(-4,9),Vector2i(5,9),Vector2i(-2,-9),Vector2i(1,-10),
+		Vector2i(-20,-4),Vector2i(-19,-5),Vector2i(18,9),Vector2i(-14,-13)]:
 		add_prop("palm",p,p.x+p.y)
 	for s in [-1,1]:
-		for z in [3,8]:
+		for z in [3,8,13,19]:
 			add_prop("lamp",Vector2i(2*s,z))
+		for p in [Vector2i(2,-18),Vector2i(9,-17),Vector2i(19,-10),Vector2i(23,-2),
+			Vector2i(23,4),Vector2i(20,9),Vector2i(13,15),Vector2i(7,18),Vector2i(3,20)]:
+			add_prop("palm",Vector2i(s*p.x,p.y),s*p.y)
+		for x in [14,21]:
+			add_prop("lamp",Vector2i(s*x,3))
+			add_prop("bench",Vector2i(s*x,-1))
+			add_prop("flowers",Vector2i(s*(x-1),-1))
+		add_prop("bench",Vector2i(2*s,17),-s)
+		add_prop("lamp",Vector2i(8*s,-13))
+		add_prop("lamp",Vector2i(8*s,13))
 		add_prop("lamp",Vector2i(6*s,-1))
 		add_prop("flowers",Vector2i(3*s,3))
 		add_prop("flowers",Vector2i(5*s,3))
@@ -136,7 +150,7 @@ func check_site(kind: String, tile: Vector2i, mayor: Node3D, cats: Array) -> Str
 	var area := footprint(kind,tile)
 	for x in range(area.position.x,area.end.x):
 		for z in range(area.position.y,area.end.y):
-			if Land.radius(x,z)>0.84:
+			if Land.radius(x,z)>0.84 or z>=Land.PIER_START:
 				return "Слишком близко к воде"
 			if Land.road(x,z):
 				return "Оставьте улицу свободной"

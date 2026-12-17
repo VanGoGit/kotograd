@@ -1,6 +1,7 @@
 extends SceneTree
 ## godot --headless --path . -s res://tests/island_test.gd
 const Town = preload("res://scripts/island/town.gd")
+const Land = preload("res://scripts/island/land.gd")
 var game
 var failures := 0
 
@@ -44,8 +45,14 @@ func run() -> void:
 		check(town.can_move(cat.position),"Житель застрял при появлении")
 	check(town.can_move(origin),"Стартовый участок недоступен")
 	check(not town.open(Vector2i(0,-3)),"Можно пройти сквозь фонтан")
-	check(not town.open(Vector2i(11,10)),"Можно выйти в море")
-	check(not town.route(origin,Vector2i(0,14)).is_empty(),"Нет пути на пирс")
+	check(not town.open(Vector2i(22,20)),"Можно выйти в море")
+	check(not town.open(Vector2i(0,Land.PIER_END+1)),"Можно сойти за край пирса")
+	check(not town.route(origin,Vector2i(0,Land.PIER_END)).is_empty(),"Нет пути на пирс")
+	for lot in [Vector2i(19,5),Vector2i(-19,5),Vector2i(5,-16),Vector2i(-10,15)]:
+		check(not town.route(origin,lot).is_empty(),"Нет пути в новый квартал "+str(lot))
+		mayor.position = Town.point(lot+Vector2i(0,3))
+		check(town.check_site("house",lot,mayor,game.cats).is_empty(),"Не поставить дом "+str(lot))
+	mayor.position = origin
 	game.route = town.route(origin,Vector2i(0,0))
 	tap(KEY_B)
 	check(game.item==0 and game.reason.is_empty(),"Не подобран свободный участок")
@@ -85,6 +92,11 @@ func run() -> void:
 	key(KEY_W,false)
 	check(mayor.position.z<origin.z,"После стройки не вернулось управление мэром")
 	tap(KEY_M)
+	for direction in 4:
+		game.yaw = direction*PI/2
+		game.position_camera()
+		for p in [Vector2i(-30,0),Vector2i(30,0),Vector2i(0,-25),Vector2i(0,Land.PIER_END)]:
+			check(game.camera.is_position_in_frustum(Town.point(p)),"Обзор обрезает берег "+str(p))
 	tap(KEY_N)
 	for j in 120:
 		game._process(0.05)

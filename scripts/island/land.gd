@@ -1,5 +1,9 @@
 extends RefCounted
 const Shapes = preload("res://scripts/island/shapes.gd")
+const RADII := Vector2(30,25)
+const PIER_START := 21
+const PIER_END := 29
+const WALK_EDGE := 0.855
 const SAND := Color("ffdb91")
 const CREAM := Color("ffefd1")
 const LAWN := Color("92cf54")
@@ -12,13 +16,18 @@ var time := 0.0
 
 
 static func radius(x: float, z: float) -> float:
-	return Vector2(x/15.0,z/12.5).length()
+	return (Vector2(x,z)/RADII).length()
+
+
+static func shore(angle: float) -> Vector3:
+	return Vector3(RADII.x*cos(angle),0,RADII.y*sin(angle))
 
 
 static func road(x: int, z: int) -> bool:
-	return (abs(x) <= 1 and z >= -6 and z <= 10) or (abs(z-1)<=1 and abs(x)<=11) or (
-		abs(x)==7 and z>=-5 and z<=6) or (z==-5 and abs(x)<7) or (
-		abs(x)<=2 and z>=-4 and z<=-1)
+	var avenue := (absi(x)<=1 and z>=-6 and z<PIER_START) or (absi(z-1)<=1 and absi(x)<=23)
+	var square := (z==-5 and absi(x)<7) or (absi(x)<=2 and z>=-4 and z<=-1)
+	var blocks := (absi(x) in [7,15] and absi(z)<=12) or (absi(z)==12 and absi(x)<=15)
+	return avenue or square or blocks or (x==0 and z>=-19 and z<=-12)
 
 
 func build(parent: Node3D) -> void:
@@ -28,6 +37,7 @@ func build(parent: Node3D) -> void:
 	ocean.mesh.size = Vector2(280,280)
 	ocean.position.y = -0.51
 	sea.shader = preload("res://scripts/island/sea.gdshader")
+	sea.set_shader_parameter("island_radii",RADII)
 	ocean.material_override = sea
 	ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ocean)
@@ -36,8 +46,8 @@ func build(parent: Node3D) -> void:
 	for i in 64:
 		var a := i*TAU/64
 		var b := (i+1)*TAU/64
-		var u := Vector3(15*cos(a),0,12.5*sin(a))
-		var v := Vector3(15*cos(b),0,12.5*sin(b))
+		var u := shore(a)
+		var v := shore(b)
 		var r := 0.885+0.014*sin(a*8)+0.011*cos(a*13)
 		var s := 0.885+0.014*sin(b*8)+0.011*cos(b*13)
 		m._triangle(Vector3.ZERO,u*r,v*s,LAWN,Vector3.UP)
@@ -47,8 +57,8 @@ func build(parent: Node3D) -> void:
 		m.face(u*1.026+Vector3.DOWN*0.236,v*1.026+Vector3.DOWN*0.236,
 			v*1.058+Vector3.DOWN*0.75,u*1.058+Vector3.DOWN*0.75,Color("ffb472"),Vector3.UP)
 	# Каменная набережная с бордюром.
-	for z in range(-6,11):
-		for x in range(-11,12):
+	for z in range(-int(RADII.y),PIER_START):
+		for x in range(-int(RADII.x),int(RADII.x)+1):
 			if not road(x,z):
 				continue
 			m.box(Vector3(x,0.008,z),Vector3(1,0.014,1),Color("e6ad7d"))
@@ -63,9 +73,9 @@ func build(parent: Node3D) -> void:
 					m.box(Vector3(x+dir.x*0.47,0.037,z+dir.y*0.47),
 						Vector3(0.126 if dir.x else 0.99,0.063,0.126 if dir.y else 0.99),CREAM)
 	# Мелкие мазки травы и соцветия.
-	for j in 820:
-		var x := random.randf_range(-13,13)
-		var z := random.randf_range(-11,11)
+	for j in 2300:
+		var x := random.randf_range(-RADII.x,RADII.x)*0.87
+		var z := random.randf_range(-RADII.y,RADII.y)*0.87
 		if radius(x,z)>0.86 or road(roundi(x),roundi(z)):
 			continue
 		var tint := Color("aadb58") if j%2 else Color("75bd46")
@@ -77,27 +87,30 @@ func build(parent: Node3D) -> void:
 				m.rod(p,p+dir*0.051+Vector3.UP*0.135,0.041,Color("549c42"),0.001,4)
 			if j%8==0:
 				m.ball(Vector3(x,0.131,z),Vector3.ONE*0.064,Color("fff5be") if j%16 else Color("ff7b55"),6,4)
-	for i in 46:
+	for i in 82:
 		var a := random.randf()*TAU
-		var p := Vector3(15*cos(a),-0.372,12.5*sin(a))*random.randf_range(1.018,1.10)
+		var p := shore(a)*random.randf_range(1.018,1.10)+Vector3.DOWN*0.372
+		if absf(p.x)<1.9 and p.z>0:
+			continue
 		var size := random.randf_range(0.17,0.71)
 		m.ball(p,Vector3(size,size*0.73,size*0.83),Color("9e99a5") if i%2 else Color("c2b6aa"),7,4)
 	# Причал с кнехтами и канатами.
-	for j in 17:
-		m.box(Vector3(0,-0.096,10.63+j*0.292),Vector3(2.07,0.15,0.271),Color("c27746") if j%2 else Color("dc9051"))
+	var length := PIER_END-PIER_START+1
+	for j in length*3:
+		m.box(Vector3(0,-0.053,PIER_START+(j-1)/3.0),Vector3(2.07,0.15,0.314),Color("c27746") if j%2 else Color("dc9051"))
 	for side in [-1,1]:
-		for i in 4:
-			var p := Vector3(0.936*side,0.315,10.71+i*1.55)
+		for i in 7:
+			var p := Vector3(0.936*side,0.381,PIER_START-0.42+i*1.47)
 			m.rod(p+Vector3.DOWN,p,0.108,Color("874932"))
 			m.rod(p,p+Vector3.UP*0.071,0.119,CREAM)
 			if i:
-				var mid := p+Vector3(0,-0.157,-0.775)
+				var mid := p+Vector3(0,-0.157,-0.735)
 				m.rod(p,mid,0.023,CREAM)
-				m.rod(mid,p+Vector3.FORWARD*1.55,0.023,CREAM)
+				m.rod(mid,p+Vector3.FORWARD*1.47,0.023,CREAM)
 	# Дальние утёсы расставлены кольцом, чтобы панорама работала при поворотах.
 	for i in 22:
 		var a := i*2.4
-		var p := Vector3(cos(a),0,sin(a))*random.randf_range(36,65)
+		var p := Vector3(cos(a),0,sin(a))*random.randf_range(54,80)
 		p.y = -1.51
 		var size := random.randf_range(3,8)
 		m.ball(p,Vector3(size,size*0.78,size),Color("79bdac"),9,5)
@@ -133,5 +146,5 @@ func animate(delta: float) -> void:
 	for i in boats.size():
 		var a := i*TAU/boats.size()+time*0.027+0.345
 		var boat := boats[i]
-		boat.position = Vector3(sin(a)*(18+i),-0.47+0.061*sin(time*2+i),cos(a)*(16+i))
+		boat.position = Vector3(sin(a)*(RADII.x+4+i),-0.47+0.061*sin(time*2+i),cos(a)*(PIER_END+3+i))
 		boat.rotation = Vector3(0.048*sin(time*2.1+i),a,0.094*sin(time*2.3+i))
