@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Котоград"
 config/description="Уютный пиксельный градостроитель, где живут котики."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/island_3d.tscn"
 config/features=PackedStringArray("4.7")
 boot_splash/bg_color=Color(0.96, 0.6, 0.58, 1)
 boot_splash/stretch_mode=0
@@ -32,6 +32,10 @@ locale/fallback="ru"
 
 [rendering]
 
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=2048
 textures/canvas_textures/default_texture_filter=0
 environment/defaults/default_clear_color=Color(0.4235, 0.7569, 0.8784, 1)
 2d/snap/snap_2d_transforms_to_pixel=true
