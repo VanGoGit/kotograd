@@ -19,7 +19,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2
   # Проверенный коммит codex/kotograd-3d. Обновлять при выпуске новой версии острова.
-  ISLAND_SHA: 76f3946d1aa5c4e8a9308bc3b74739eb11cf6759
+  ISLAND_SHA: 49d992d3fbff24ac34ed3a6fcbb52ce404439fb4
 
 jobs:
   build:
@@ -84,7 +84,7 @@ jobs:
         working-directory: build/island
         run: |
           ~/godot/godot --headless --path . --import
-          for test in island city3d interiors transport scenery maps music; do
+          for test in island city3d interiors transport scenery maps music catalog; do
             timeout 180 ~/godot/godot --headless --path . -s "res://tests/${test}_test.gd"
           done
 
