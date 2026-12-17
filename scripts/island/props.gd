@@ -144,6 +144,25 @@ func shop() -> void:
 
 func ground_tile(kind: String) -> void:
 	match kind:
+		"t_grass","t_dry","t_meadow":
+			var top := Color("ceb16a") if kind=="t_dry" else Color("85cb60") if kind=="t_meadow" else Color("92cf54")
+			m.box(Vector3(0,0.013,0),Vector3(1,0.032,1),top)
+			for j in 6:
+				var p := Vector3(sin(j*2.7)*0.37,0.03,cos(j*1.14)*0.38)
+				if kind=="t_meadow":
+					m.rod(p,p+Vector3.UP*0.1,0.013,LEAF,-1,4)
+					m.disk(p.x,0.124,p.z,0.058,0.032,CREAM if j%2 else CORAL,-1,6)
+					m.disk(p.x,0.151,p.z,0.024,0.018,SUN,-1,5)
+				else:
+					m.rod(p,p+Vector3(0.053,0.09,0),0.042,top.darkened(0.14),0.001,4)
+		"t_water":
+			m.box(Vector3(0,0.008,0),Vector3(1,0.023,1),Color("18a7bf"))
+			for j in 3:
+				m.box(Vector3(0.23*sin(j*4.2),0.022,j*0.31-0.31),Vector3(0.26,0.006,0.037),Color("83e6eb"))
+		"t_mountain":
+			for j in 3:
+				m.box(Vector3(0,0.135+j*0.26,0),Vector3(1,0.262,1),[Color("8b6b61"),Color("ac8770"),Color("ceb08c")][j])
+			m.box(Vector3(0,0.802,0),Vector3(1,0.056,1),Color("a4b361"))
 		"road":
 			m.box(Vector3(0,0.018,0),Vector3(1,0.042,1),BARK)
 			for i in [-1,1]:

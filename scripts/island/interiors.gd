@@ -2,6 +2,7 @@ extends Node3D
 ## Один интерьер за раз. Наряды и обстановка сохраняются независимо от сцены.
 const Cat = preload("res://scripts/island/cat.gd")
 const Room = preload("res://scripts/island/room_model.gd")
+const Catalog = preload("res://scripts/island/catalog.gd")
 const OUTFITS := Cat.OUTFITS
 const FURNITURE := ["Ковёр", "Диван", "Стеллаж", "Фикус", "Глобус"]
 const ORIGIN := Vector3(512,0,0)
@@ -31,7 +32,7 @@ func setup(game) -> void:
 
 
 func enter(building: String) -> void:
-	if active or building not in ["hall","cafe","house","shop"]:
+	if active or Catalog.room(building).is_empty():
 		return
 	kind = building
 	outside_position = _mayor.position
@@ -80,7 +81,7 @@ func _build() -> void:
 	add_child(_scene)
 	_scene.position = ORIGIN
 	var room := Room.new()
-	room.build(_scene,kind,furniture)
+	room.build(_scene,Catalog.room(kind),furniture)
 	_path.clear()
 	_grid.fill_solid_region(_grid.region,false)
 	for obstacle in room.obstacles:

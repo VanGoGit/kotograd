@@ -35,6 +35,10 @@ func build(type: String, paint: Color, coat := "") -> void:
 		"boat":
 			seat = Vector3(0,0.238,-0.17)
 			launch(shell,paint)
+		"train":
+			tram(shell,paint)
+		"plane":
+			plane(shell,paint)
 	shell.instance(self)
 	if not coat.is_empty():
 		passenger(coat,seat)
@@ -196,3 +200,45 @@ func launch(m: Shapes, paint: Color) -> void:
 		var d := 0.242-i*0.025
 		for s in [-1,1]:
 			m.ball(Vector3(s*(0.14+i*0.079),0.023,z),Vector3(d,0.051,d),Color("c4ffff"),7,4)
+
+
+func tram(m: Shapes, paint: Color) -> void:
+	# Обе кабины одинаковые, в конце линии трамвай едет обратно без разворота.
+	m.box(Vector3(0,0.122,0),Vector3(0.512,0.114,1.15),TYRE)
+	m.box(Vector3(0,0.369,0),Vector3(0.695,0.412,1.27),paint)
+	m.box(Vector3(0,0.624,0),Vector3(0.645,0.341,1.224),Color("2e4763"))
+	m.box(Vector3(0,0.821,0),Vector3(0.732,0.095,1.31),CREAM)
+	m.box(Vector3(0,0.892,0),Vector3(0.4,0.074,0.435),paint)
+	for s in [-1,1]:
+		m.box(Vector3(0,0.433,0.638*s),Vector3(0.702,0.086,0.028),CREAM)
+		m.box(Vector3(0,0.735,0.617*s),Vector3(0.277,0.063,0.023),HONEY)
+		m.box(Vector3(0.352*s,0.433,0),Vector3(0.024,0.083,1.27),CREAM)
+		for i in 5:
+			m.box(Vector3(0.321*s,0.625,(i-2)*0.299),Vector3(0.033,0.313,0.04),CREAM)
+		for end in [-1,1]:
+			var p := Vector3(0.273*s,0.098,0.374*end)
+			m.rod(p-Vector3.RIGHT*0.052,p+Vector3.RIGHT*0.052,0.098,TYRE,-1,10)
+			m.box(Vector3(s*0.236,0.301,0.643*end),Vector3(0.085,0.073,0.021),Color("fff69a"))
+			m.box(Vector3(0.35*s,0.326,0.304*end),Vector3(0.035,0.298,0.29),paint.darkened(0.16))
+		var elbow := Vector3(0,1.044,0.186*s)
+		m.rod(elbow,Vector3(0,0.942,0),0.017,TYRE,-1,4)
+		m.rod(elbow,Vector3(0,1.184,0),0.017,TYRE,-1,4)
+	m.box(Vector3(0,1.184,0),Vector3(0.329,0.044,0.07),STEEL)
+
+
+func plane(m: Shapes, paint: Color) -> void:
+	m.ball(Vector3(0,0.229,0),Vector3(0.162,0.166,0.708),CREAM,12,8)
+	m.ball(Vector3(0,0.266,0.426),Vector3(0.14,0.121,0.174),Color("28659a"),10,6)
+	m.box(Vector3(0,0.402,-0.46),Vector3(0.067,0.286,0.195),paint,Basis(Vector3.RIGHT,-0.42))
+	m.box(Vector3(0,0.284,-0.509),Vector3(0.59,0.04,0.185),paint)
+	for s in [-1,1]:
+		var wing := Basis(Vector3.UP,0.29*s)
+		m.box(Vector3(0.342*s,0.203,-0.04),Vector3(0.607,0.049,0.239),CREAM,wing)
+		m.box(Vector3(0.619*s,0.221,-0.122),Vector3(0.064,0.075,0.24),paint,wing)
+		m.rod(Vector3(0.347*s,0.129,-0.18),Vector3(0.347*s,0.129,0.123),0.082,paint,-1,8)
+		m.rod(Vector3(0.347*s,0.129,0.124),Vector3(0.347*s,0.129,0.134),0.059,TYRE,-1,8)
+		m.rod(Vector3(0.073*s,0.063,-0.186),Vector3(0.142*s,0.063,-0.186),0.064,TYRE,-1,8)
+		for i in 4:
+			m.ball(Vector3(0.143*s,0.277,0.227-0.123*i),Vector3(0.023,0.043,0.041),TYRE,6,3)
+	m.rod(Vector3(0,0.073,0.36),Vector3(0,0.16,0.36),0.023,STEEL,-1,5)
+	m.rod(Vector3(-0.032,0.053,0.36),Vector3(0.032,0.053,0.36),0.053,TYRE,-1,8)

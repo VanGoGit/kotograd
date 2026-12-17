@@ -59,7 +59,7 @@ func snapshot(game) -> Dictionary:
 	var rooms = game.rooms
 	var entries := []
 	for b in game.town.placed:
-		entries.append([b.kind,b.tile.x,b.tile.y,b.turn,b.style])
+		entries.append([b.kind,b.tile.x,b.tile.y,b.turn,b.style,b.level])
 	var people := {}
 	for r in city.residents:
 		var profile := {}
@@ -69,13 +69,14 @@ func snapshot(game) -> Dictionary:
 			profile.serial = r.serial
 			profile.title = r.title
 			profile.home = [r.home.x,r.home.y]
+			profile.address = [r.address.x,r.address.y]
 			profile.moving = r.moving
 			var p: Vector3 = game.cats[people.size()].position
 			profile.pos = [p.x,p.z]
 		people[r.id] = profile
 	var queue := []
 	for order in city.orders:
-		queue.append([order.serial,order.title,order.home.x,order.home.y])
+		queue.append([order.serial,order.title,order.home.x,order.home.y,order.address.x,order.address.y])
 	var at: Vector3 = rooms.outside_position if rooms.active else game.transport.safe_position()
 	return {"version":VERSION,"entries":entries,"cash":city.money,"day":city.day,"hour":city.hour,
 		"tax":city.tax_time,"people":people,"queue":queue,"total":city.visitor_total,"locked":city.locked,
@@ -119,10 +120,10 @@ func read_data(source: String) -> Dictionary:
 	if d.mayor.size()!=3:
 		return {}
 	for row in d.entries:
-		if not row is Array or row.size()!=5 or row[0] not in Town.ITEMS:
+		if not row is Array or row.size() not in [5,6] or row[0] not in Town.ITEMS:
 			return {}
 	for row in d.queue:
-		if not row is Array or row.size()!=4:
+		if not row is Array or row.size() not in [4,6]:
 			return {}
 	for r in d.people.values():
 		if not r is Dictionary:
@@ -130,6 +131,17 @@ func read_data(source: String) -> Dictionary:
 		if r.has("serial") and (not r.get("home") is Array or r.home.size()!=2 or not r.get("pos") is Array or r.pos.size()!=2):
 			return {}
 	return d
+
+
+func home_address(game, door: Vector2i, saved: Array) -> Vector2i:
+	if saved.size()==2:
+		return Vector2i(saved[0],saved[1])
+	# В первой версии в файле записывалась только клетка у двери.
+	for b in game.town.placed:
+		if b.kind=="house" and b.door==door and not b.has("matched"):
+			b.matched = true
+			return b.tile
+	return door
 
 
 func restore(game) -> void:
@@ -158,6 +170,11 @@ func restore(game) -> void:
 			game.hud.toast("Карта изменилась. Запись отключена")
 			return
 		game.town.add_prop(row[0],tile,int(row[3])%4,clampi(int(row[4]),0,3),true,true)
+		if row.size()==6:
+			var b: Dictionary = game.town.placed.back()
+			for i in clampi(int(row[5]),0,2):
+				if Town.Catalog.next_cost(b.kind,b.level):
+					game.town.upgrade(b)
 	city.money = maxi(0,int(d.get("cash",480)))
 	city.hour = clampf(float(d.get("hour",10)),0,23.999)
 	city.day = maxi(1,int(d.get("day",1)))
@@ -174,13 +191,16 @@ func restore(game) -> void:
 		if not p.has("serial"):
 			continue
 		var order := {"serial":int(p.serial),"home":Vector2i(p.home[0],p.home[1]),"title":str(p.title),"id":id}
+		order.address = home_address(game,order.home,p.get("address",[]))
 		city.spawn_guest(order,p.moving)
 		var pos := Vector3(p.pos[0],0,p.pos[1])
 		if game.town.can_move(pos):
 			pos.y = game.town.ground_height(pos)
 			game.cats.back().position = pos
 	for row in d.queue:
-		city.orders.append({"serial":int(row[0]),"home":Vector2i(row[2],row[3]),"id":"guest"+str(int(row[0])),"title":row[1]})
+		var door := Vector2i(row[2],row[3])
+		city.orders.append({"serial":int(row[0]),"home":door,"id":"guest"+str(int(row[0])),"title":row[1],
+			"address":home_address(game,door,row.slice(4))})
 	city.assign_jobs()
 	for n in d.owned:
 		if int(n) not in city.wardrobe:

@@ -45,7 +45,7 @@ func run() -> void:
 		check(town.can_move(cat.position),"Житель застрял при появлении")
 	check(town.can_move(origin),"Стартовый участок недоступен")
 	check(not town.open(Vector2i(0,-3)),"Можно пройти сквозь фонтан")
-	check(not town.open(Vector2i(22,20)),"Можно выйти в море")
+	check(not town.open(Vector2i(44,40)),"Можно выйти в море")
 	check(not town.open(Vector2i(0,Land.PIER_END+1)),"Можно сойти за край пирса")
 	check(not town.route(origin,Vector2i(0,Land.PIER_END)).is_empty(),"Нет пути на пирс")
 	for lot in [Vector2i(19,5),Vector2i(-19,5),Vector2i(5,-16),Vector2i(-10,15)]:
@@ -55,6 +55,8 @@ func run() -> void:
 	mayor.position = origin
 	game.route = town.route(origin,Vector2i(0,0))
 	tap(KEY_B)
+	check(game.actions.panel=="catalog" and game.book.selected=="house","Не открылся каталог")
+	tap(KEY_E)
 	check(game.item==0 and game.reason.is_empty(),"Не подобран свободный участок")
 	check(game.route.is_empty(),"Не отменена прогулка при переходе к стройке")
 	var first: Vector2i = game.tile
@@ -107,6 +109,7 @@ func run() -> void:
 	check(game.item==-1 and game.actions.panel=="tasks","Стройка открылась поверх журнала")
 	tap(KEY_ESCAPE)
 	tap(KEY_B)
+	tap(KEY_E)
 	tap(KEY_ESCAPE)
 	key(KEY_W,true)
 	game._process(0.06)
@@ -116,11 +119,32 @@ func run() -> void:
 	for direction in 4:
 		game.yaw = direction*PI/2
 		game.position_camera()
-		for p in [Vector2i(-30,0),Vector2i(30,0),Vector2i(0,-25),Vector2i(0,Land.PIER_END)]:
+		for p in [Vector2i(-60,0),Vector2i(60,0),Vector2i(0,-50),Vector2i(0,Land.PIER_END)]:
 			check(game.camera.is_position_in_frustum(Town.point(p)),"Обзор обрезает берег "+str(p))
 	tap(KEY_N)
 	for j in 120:
 		game._process(0.05)
 	check(game.overview and game.dusk==1.0,"Не включены карта и вечерний свет")
+	tap(KEY_B)
+	game.book.filter("колесо обозрения")
+	game.action("place")
+	check(game.item==Town.ITEMS.find("pier_wheel") and not game.reason.is_empty(),"Пирс в центре города")
+	game.action("coast")
+	for i in 300:
+		game._process(0.06)
+		if game.item>=0:
+			break
+	check(game.item==Town.ITEMS.find("pier_wheel") and game.reason.is_empty(),"Мэр не нашёл свободный берег")
+	game.action("ok")
+	check(town.has_venue("pier_wheel") and not town.wheels.is_empty(),"Не появился пирс с колесом")
+	if town.has_venue("pier_wheel"):
+		game.action("guide")
+		game.action("places")
+		game.action(game.actions.rows()[0][0])
+		for i in 100:
+			game._process(0.05)
+			if game.actions.panel=="venue":
+				break
+		check(game.actions.panel=="venue" and game.actions.inspected.kind=="pier_wheel","Не работает переход к пирсу")
 	print("Проверка 3D-острова. Ошибок — ",failures)
 	quit(1 if failures else 0)

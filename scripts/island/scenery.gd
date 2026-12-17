@@ -1,8 +1,14 @@
 extends RefCounted
 ## Островные достопримечательности. В каждом участке статичные детали собраны в один меш.
 const Shapes = preload("res://scripts/island/shapes.gd")
+const Props = preload("res://scripts/island/props.gd")
 const FALLS := Rect2i(-7,-20,5,8)
-const HILLS := [Rect2i(-19,-9,4,4),Rect2i(17,-7,5,3),Rect2i(8,15,4,3)]
+const HILLS := [
+	Rect2i(-19,-9,4,4), Rect2i(17,-7,5,3), Rect2i(8,15,4,3),
+	Rect2i(-31,-22,5,4), Rect2i(23,-36,6,5), Rect2i(39,-19,5,6),
+	Rect2i(42,9,6,4), Rect2i(-46,2,7,5), Rect2i(-18,31,5,6),
+	Rect2i(17,30,6,5), Rect2i(-10,-39,6,5)
+]
 const FOAM := Color("e1fdff")
 const CREAM := Color("fff3db")
 const WOOD := Color("9d5a39")
@@ -11,6 +17,7 @@ const ROCKS := [Color("717688"),Color("856b70"),Color("9b8583")]
 const GREENS := [Color("367d54"),Color("62af4a"),Color("8ac949")]
 var waterfall := ShaderMaterial.new()
 var flock: Array[Node3D] = []
+var flight_radius: Vector2
 var features: Array[Node3D] = []
 var bounds: Array[AABB] = []
 
@@ -25,6 +32,7 @@ static func blocked(cell: Vector2i) -> bool:
 
 
 func build(parent: Node3D, radii: Vector2, blank := false) -> void:
+	flight_radius = radii*0.924
 	create_gulls(parent)
 	if blank:
 		return
@@ -32,11 +40,40 @@ func build(parent: Node3D, radii: Vector2, blank := false) -> void:
 	for i in HILLS.size():
 		build_hill(parent,HILLS[i],i)
 	# Полосатые зонтики вдоль песчаной полосы. У причала оставлен проход катерам.
-	var angles := [0.09,0.87,1.22,1.38,1.76,1.92,2.71,3.19,-0.65]
+	var angles := [0.09,0.3,0.87,1.22,1.38,1.76,1.92,2.36,2.71,3.19,3.38,3.92,4.38,4.81,5.43,5.69]
 	for i in angles.size():
 		var a: float = angles[i]
 		var p := Vector3(radii.x*cos(a),0,radii.y*sin(a))*0.958
 		beach(parent,p,-PI/2-a+(-0.49 if i%2 else 0.49),i)
+	palm_groves(parent,radii)
+
+
+func palm_groves(parent: Node3D, radii: Vector2) -> void:
+	# Небольшие группы вдоль песка. Копии используют один меш, стволы вне зоны стройки.
+	var props := Props.new()
+	props.palm(3.84)
+	for j in 8:
+		var a := j*2.4
+		var p := Vector3(cos(a)*0.45,0.12,sin(a)*0.45)
+		props.m.ball(p,Vector3(0.35,0.47-0.18*(j%2),0.29),GREENS[j%3],7,4)
+		props.m.ball(p+Vector3.UP*0.369,Vector3.ONE*0.106,CREAM if j%2 else Color("fa6348"),6,3)
+	var sample := props.m.instance(parent)
+	for i in 18:
+		var angle := (i+0.12*sin(2.4*i))*TAU/18
+		for j in 2+(i%3):
+			var a := angle+0.047*j
+			if sin(a)>0.99:
+				continue
+			var p := Vector3(radii.x*cos(a),0,radii.y*sin(a))*(0.913+0.043*(j%2))
+			var tree := sample.duplicate() as MeshInstance3D
+			parent.add_child(tree)
+			tree.position = p+Vector3.DOWN*0.22
+			tree.rotation.y = a+2.38*j
+			var height := 0.76+0.16*((j+i)%4)
+			tree.scale = Vector3(1,height,1)
+			features.append(tree)
+			bounds.append(AABB(p-Vector3(1.02,0,1.02),Vector3(2.04,4.84*height,2.04)))
+	sample.queue_free()
 
 
 func feature(parent: Node3D, area: Rect2i, height: float) -> Node3D:
@@ -59,7 +96,7 @@ func set_daylight(dusk: float, focus: Vector3, overview: bool, camera: Camera3D)
 
 
 func build_hill(parent: Node3D, area: Rect2i, index: int) -> void:
-	var h := 2.6-index*0.45
+	var h := 2.6-(index%3)*0.45+maxi(0,area.size.y-4)*0.85
 	var root := feature(parent,area,h+0.6)
 	var m := Shapes.new()
 	var x := area.size.x*0.49
@@ -71,6 +108,17 @@ func build_hill(parent: Node3D, area: Rect2i, index: int) -> void:
 		var p := Vector3(x*cos(a)*0.72,0.04,z*sin(a)*0.72)
 		m.ball(p,Vector3(0.44,0.66+(i%3)*0.26,0.38),ROCKS[i%3],7,4)
 		m.ball(p+Vector3(0.19,0.17,0.12),Vector3(0.31,0.41,0.32),GREENS[i%3],7,4)
+	if index>=3:
+		# Каменные гребни и цветущая агава на новых склонах.
+		for i in 4:
+			var p := Vector3(x*(i-1.5)*0.33,h*0.59,-z*0.25)
+			var peak := h*(0.41+0.13*sin(i*1.83+index))
+			m.disk(p.x,p.y,p.z,x*0.265,peak,ROCKS[i%3],x*0.152,6)
+			p.y += peak
+			for j in 8:
+				var tip := p+Vector3(0.37*cos(j*2.4),0.28+0.21*(j%3),0.37*sin(j*2.4))
+				m.rod(p,tip,0.134,GREENS[(j+1)%3],0.005,4)
+			m.ball(p+Vector3.UP*0.59,Vector3(0.123,0.213,0.123),Color("ff914e"),6,4)
 	m.instance(root)
 
 
@@ -221,10 +269,11 @@ func create_gulls(parent: Node3D) -> void:
 func animate(time: float) -> void:
 	for i in flock.size():
 		var gull := flock[i]
-		var phase := time*(0.146 if i<3 else 0.18)+i*0.089+(PI if i>=3 else 0.0)
+		var phase := time*(0.146 if i<3 else 0.092)+i*0.089+(PI if i>=3 else 0.0)
 		var glide := sin(phase*3.0+0.193*i)
 		var drift := 1.0+0.028*(i%3)+0.124*glide
-		gull.position = Vector3(28*sin(phase)*drift,5.9+glide*2.04+0.37*(i%3),24*cos(phase)*drift)
+		var orbit := flight_radius*drift*(0.5 if i<3 else 1.0)
+		gull.position = Vector3(orbit.x*sin(phase),6.9+glide*2.04+0.37*(i%3),orbit.y*cos(phase))
 		gull.rotation = Vector3(-0.139*cos(phase*3.0),phase+PI/2,-0.148)
 		var wing := 0.47*sin(time*6.8+i*0.74)*maxf(0,glide)+0.071
 		gull.get_child(1).rotation.z = -wing

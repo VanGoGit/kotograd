@@ -3,6 +3,7 @@ extends Node3D
 const Town = preload("res://scripts/island/town.gd")
 const Cat = preload("res://scripts/island/cat.gd")
 const Land = preload("res://scripts/island/land.gd")
+const Catalog = Town.Catalog
 const DAY := 150.0
 const NAMES := ["Луна","Барсик","Ириска","Маркиз","Соня","Пончик","Рыжик","Снежок","Тучка","Мурка","Уголёк","Пушок"]
 const REQUESTS := ["flowers","bench","palm","road","cafe","shop","house","sand","hill"]
@@ -21,6 +22,8 @@ var hour := 10.0
 var tax_time := 0.0
 var workers := 0
 var jobs := 0
+var bonus := 0
+var outings: Array[Vector2i] = []
 var residents: Array[Dictionary] = []
 var orders: Array[Dictionary] = []
 var wardrobe := [0]
@@ -55,7 +58,7 @@ func setup(main) -> void:
 
 
 func income() -> int:
-	return 2*residents.size()+4*workers
+	return 2*residents.size()+4*workers+bonus
 
 
 func spending_error(cost: int, housing := false) -> String:
@@ -82,18 +85,27 @@ func register(id: String, title: String, home: Vector2i) -> void:
 func assign_jobs() -> void:
 	jobs = 0
 	workers = 0
+	bonus = 0
+	outings.clear()
 	for r in residents:
 		r.work = null
 		r.job = "Пока без работы"
 		r.schedule = -1
 	for v in game.town.venues:
-		for title in JOBS.get(v.kind,[]):
-			jobs += 1
-			if workers<residents.size():
-				var r := residents[workers]
-				r.job = title+" · "+Town.TITLES[v.kind]
-				r.work = v.door
-				workers += 1
+		if v.kind not in ["hall"] and not Catalog.housing(v.kind):
+			outings.append(v.door)
+		var total := Catalog.positions(v.kind,v.level)
+		var d := Catalog.data(v.kind)
+		var titles: Array = JOBS.get(v.kind,[])
+		jobs += total
+		for i in mini(total,residents.size()-workers):
+			var title: String = titles[i%titles.size()] if titles else Catalog.D.PROFESSIONS.get(d.get("job",""),"Сотрудник")
+			var r := residents[workers]
+			r.job = title+" · "+Town.TITLES[v.kind]
+			r.work = v.door
+			workers += 1
+	for entry in game.town.placed:
+		bonus += Catalog.income(entry.kind,entry.level)
 
 
 func tick(delta: float) -> void:
@@ -138,20 +150,28 @@ func new_route(i: int) -> Array[Vector2i]:
 		return []
 	if shift==1 and randf()<0.5:
 		return game.town.route(p,r.work)
-	var dest := Vector2i(randi_range(-19,19),randi_range(-15,18))
-	if i<4:
+	if shift==0 and not outings.is_empty() and randf()<0.65:
+		return game.town.route(p,outings.pick_random())
+	var dest: Vector2i = r.home+Vector2i(randi_range(-16,16),randi_range(-12,12))
+	if i<4 and not game.town.blank:
 		dest = Vector2i(randi_range(-9,9),randi_range(-5,7))
-	if i%3==0:
+	if i%3==0 and not game.town.blank:
 		dest.y = randi_range(0,2)
 	return game.town.route(p,dest)
 
 
-func built(entry: Dictionary) -> void:
-	if entry.kind=="house":
+func invite(entry: Dictionary, count: int) -> void:
+	for n in count:
 		visitor_total += 1
 		var title: String = Cat.Defs.CAT_NAMES[(visitor_total*17+10)%Cat.Defs.CAT_NAMES.size()]
-		orders.append({"id":"guest"+str(visitor_total),"title":title,"home":entry.door,"serial":visitor_total})
-	elif entry.kind in JOBS:
+		orders.append({"id":"guest"+str(visitor_total),"title":title,"home":entry.door,
+			"serial":visitor_total,"address":entry.tile})
+
+
+func built(entry: Dictionary) -> void:
+	if Catalog.housing(entry.kind):
+		invite(entry,Catalog.capacity(entry.kind))
+	if entry.kind in Town.BUILDINGS:
 		assign_jobs()
 	for r in residents:
 		if r.quest==1 and REQUESTS[r.wish]==entry.kind:
@@ -159,32 +179,44 @@ func built(entry: Dictionary) -> void:
 			r.quest_at = game.town.placed.size()
 
 
+func improve(entry: Dictionary) -> String:
+	if not entry.get("built",false):
+		return "Выберите свою постройку"
+	var price := Catalog.next_cost(entry.kind,entry.level)
+	if price<=0:
+		return "Нет улучшений"
+	var error := spending_error(price)
+	if error:
+		return error
+	money -= price
+	game.town.upgrade(entry)
+	if Catalog.housing(entry.kind):
+		invite(entry,1)
+	assign_jobs()
+	game.save_city()
+	return ""
+
+
 func undo(entry: Dictionary) -> void:
-	if entry.kind=="house":
-		# У домов напротив может быть общий выход. Отменяется последний рейс к нему.
-		var pending := false
+	if Catalog.housing(entry.kind):
+		# У двух домов может быть общий вход. Для новых жильцов храним и адрес участка.
 		for j in range(orders.size()-1,-1,-1):
 			var order := orders[j]
-			if order.home==entry.door:
-				if j==0:
+			if order.get("address")==entry.tile:
+				if j==0 and voyage<8:
 					voyage = 0
 					ferry.hide()
 					if is_instance_valid(passenger):
 						passenger.queue_free()
 						passenger = null
 				orders.remove_at(j)
-				pending = true
-				break
-		if not pending:
-			for i in range(residents.size()-1,-1,-1):
-				if residents[i].has("serial") and residents[i].home==entry.door:
-					game.cats[i].queue_free()
-					game.cats.remove_at(i)
-					game.paths.remove_at(i)
-					game.waits.remove_at(i)
-					residents.remove_at(i)
-					break
-	assign_jobs()
+		for i in range(residents.size()-1,-1,-1):
+			if residents[i].get("address")==entry.tile:
+				game.cats[i].queue_free()
+				game.cats.remove_at(i)
+				game.paths.remove_at(i)
+				game.waits.remove_at(i)
+				residents.remove_at(i)
 	for r in residents:
 		if r.quest==2 and r.quest_at==game.town.placed.size():
 			r.quest = 1
@@ -258,6 +290,7 @@ func spawn_guest(order: Dictionary, moving: bool) -> void:
 	register(order.id,order.title,order.home)
 	var r := residents.back() as Dictionary
 	r.serial = order.serial
+	r.address = order.get("address")
 	r.moving = moving
 	if moving:
 		var bag := Town.Props.Shapes.new()
@@ -282,14 +315,17 @@ func arrivals(delta: float) -> void:
 			passenger.rotation.y = PI
 		passenger.animate(delta,0)
 		ferry.show()
-		ferry.position = Vector3(-0.61,-0.46+0.044*sin(voyage*2.7),lerpf(46,30.23,smoothstep(0,8,voyage)))
+		ferry.position = Vector3(-0.61,-0.46+0.044*sin(voyage*2.7),lerpf(Land.PIER_END+17,Land.PIER_END+1.23,smoothstep(0,8,voyage)))
 	elif before<8:
 		var order: Dictionary = orders.pop_front()
 		spawn_guest(order,true)
 		game.hud.toast(order.title+" на причале с чемоданом!")
+		if voyage>=14:
+			ferry.hide()
+			voyage = 0
 		game.save_city()
 	elif voyage<14:
-		ferry.position.z = lerpf(30.23,46,smoothstep(8,14,voyage))
+		ferry.position.z = lerpf(Land.PIER_END+1.23,Land.PIER_END+17,smoothstep(8,14,voyage))
 	else:
 		ferry.hide()
 		voyage = 0

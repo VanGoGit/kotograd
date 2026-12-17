@@ -2,12 +2,35 @@ extends Node3D
 ## Единая сетка для маршрутов, свободного бега и строительства.
 const Props = preload("res://scripts/island/props.gd")
 const Land = preload("res://scripts/island/land.gd")
-const ITEMS := ["house","palm","bench","flowers","shop","cafe","road","hill","sand","hall"]
-const NAMES := ["Домик","Пальма","Скамейка","Клумба","Магазин","Кафе","Улица","Холм","Песок","Мэрия"]
-const PRICES := [65,9,12,6,95,85,3,5,2,110]
-const BUILDINGS := ["house","shop","cafe","hall"]
-const GROUND := ["road","hill","sand"]
-const TITLES := {"house":"Домик","hall":"Мэрия","cafe":"Кафе","shop":"Магазин"}
+const Catalog = preload("res://scripts/island/catalog.gd")
+const Architecture = preload("res://scripts/island/architecture.gd")
+const Attractions = preload("res://scripts/island/attractions.gd")
+const GROUND := Catalog.TERRAIN + Catalog.SURFACES
+const BRIDGES := ["road","rail","path","highway","blvd"]
+static var ITEMS := Catalog.QUICK.duplicate()
+static var NAMES := []
+static var PRICES := []
+static var BUILDINGS := []
+static var TITLES := {}
+var surfaces := {}
+var wheels: Array[Node3D] = []
+var meshes := {}
+
+
+static func _static_init() -> void:
+	for tab in Catalog.TABS:
+		for id in tab.tools:
+			var k := Catalog.kind(id)
+			if k not in ITEMS:
+				ITEMS.append(k)
+	for k in ITEMS:
+		NAMES.append(Catalog.title(k))
+		TITLES[k] = NAMES.back()
+		PRICES.append(Catalog.cost(k))
+		if k=="platform" or (k not in GROUND and k not in Catalog.SMALL):
+			BUILDINGS.append(k)
+
+
 var grid := AStarGrid2D.new()
 var blank := false
 var glow := StandardMaterial3D.new()
@@ -31,8 +54,8 @@ static func point(tile: Vector2i) -> Vector3:
 	return Vector3(tile.x,0.033,tile.y)
 
 
-static func door_at(tile: Vector2i, turn: int) -> Vector2i:
-	return tile + [Vector2i.DOWN,Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT][turn%4]*2
+static func door_at(tile: Vector2i, turn: int, kind := "house") -> Vector2i:
+	return tile + [Vector2i.DOWN,Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT][turn%4]*(radius_of(kind)+1)
 
 
 func _ready() -> void:
@@ -88,27 +111,61 @@ func _ready() -> void:
 		add_prop("flowers",Vector2i(2*s,-6))
 
 
-func model(kind: String, style: int) -> Node3D:
+func model(kind: String, style: int, parent: Node = self) -> Node3D:
 	var root := Node3D.new()
-	add_child(root)
-	var props := Props.new()
-	match kind:
-		"house","cafe": props.house(style,kind=="cafe")
-		"hall": props.hall()
-		"shop": props.shop()
-		"road","sand","hill": props.ground_tile(kind)
-		"palm": props.palm(3.21+style*0.163)
-		"flowers": props.flowers()
-		"bench": props.bench()
-		"fountain": props.fountain()
-		"lamp": props.lamp()
-		"lighthouse": props.lighthouse()
-	props.finish(root,glow)
+	parent.add_child(root)
+	var varied := kind in ["house","cafe","palm","trailer","townhouse","cottage","apartments","umbrella","domino","cushion","jacaranda"]
+	var key := kind+str(style) if varied else kind
+	# Геометрия общая для каталога, проекта и готовых копий.
+	if meshes.has(key):
+		for part in meshes[key]:
+			var instance := MeshInstance3D.new()
+			instance.mesh = part[0]
+			instance.material_override = part[1]
+			root.add_child(instance)
+	else:
+		var props := Props.new()
+		match kind:
+			"house","cafe": props.house(style,kind=="cafe")
+			"hall": props.hall()
+			"shop": props.shop()
+			"road","sand","hill","t_water","t_meadow","t_grass","t_mountain","t_dry": props.ground_tile(kind)
+			"palm": props.palm(3.21+style*0.163)
+			"flowers": props.flowers()
+			"bench": props.bench()
+			"fountain": props.fountain()
+			"lamp","lantern": props.lamp()
+			"lighthouse": props.lighthouse()
+			_:
+				if Catalog.category(kind) in range(2,10):
+					Architecture.draw(props,kind,style)
+				else:
+					Attractions.draw(props,kind,style)
+		props.finish(root,glow)
+		meshes[key] = []
+		for part in root.get_children():
+			meshes[key].append([part.mesh,part.material_override])
+	if kind=="pier_wheel":
+		var wheel := Attractions.add_wheel(root,glow)
+		if parent==self:
+			wheels.append(wheel)
 	return root
 
 
+static func bounds(node: Node3D) -> AABB:
+	var box := AABB()
+	for child in node.get_children():
+		var extent: AABB = child.get_aabb() if child is MeshInstance3D else bounds(child)
+		box = box.merge(child.transform*extent)
+	return box
+
+
+static func radius_of(kind: String) -> int:
+	return 0 if kind in GROUND or kind in Catalog.SMALL or kind=="lamp" else 1
+
+
 func footprint(kind: String, center: Vector2i) -> Rect2i:
-	var radius := 1 if kind in BUILDINGS or kind in ["lighthouse","fountain"] else 0
+	var radius := radius_of(kind)
 	return Rect2i(center-Vector2i.ONE*radius,Vector2i.ONE*(2*radius+1))
 
 
@@ -117,7 +174,7 @@ func mark(area: Rect2i, solid: bool) -> void:
 
 
 func is_road(tile: Vector2i) -> bool:
-	return (not blank and Land.road(tile.x,tile.y)) or terrain.get(tile)=="road"
+	return (not blank and Land.road(tile.x,tile.y)) or terrain.get(tile) in ["road","highway","crossing","blvd"]
 
 
 func has_venue(kind: String) -> bool:
@@ -125,15 +182,11 @@ func has_venue(kind: String) -> bool:
 
 
 func item_count() -> int:
-	return ITEMS.size() if blank and not has_venue("hall") else ITEMS.size()-1
+	return Catalog.QUICK.size() if blank and not has_venue("hall") else Catalog.QUICK.size()-1
 
 
 func ground_height(p: Vector3) -> float:
-	match terrain.get(cell(p),""):
-		"hill": return 0.46
-		"road": return 0.058
-		"sand": return 0.051
-	return 0.033
+	return surfaces.get(cell(p),{}).get("height",0.033)
 
 
 func spot(tile: Vector2i) -> Vector3:
@@ -144,30 +197,52 @@ func spot(tile: Vector2i) -> Vector3:
 
 func tick(delta: float) -> void:
 	wind += delta*1.55
+	for i in range(wheels.size()-1,-1,-1):
+		if is_instance_valid(wheels[i]):
+			wheels[i].rotation.z += 0.25*delta
+		else:
+			wheels.remove_at(i)
 	for palm in palms:
 		palm.rotation.z = sin(wind+palm.position.x*0.41+palm.position.z*0.22)*0.026
 
 
 func add_prop(kind: String, tile: Vector2i, turn := 0, style := 0, new_build := false, instant := false) -> void:
-	var prop := model(kind,style)
+	var previous: Dictionary = surfaces.get(tile,{})
+	var surface: String = terrain.get(tile,"")
+	var crossing := (kind=="rail" and is_road(tile)) or (kind=="road" and surface=="rail")
+	var bridge := surface=="t_water" and kind in BRIDGES
+	var prop := model("crossing" if crossing else kind,style)
 	prop.position = point(tile)
 	prop.position.y = ground_height(prop.position) if terrain.has(tile) else (0.032 if is_road(tile) else 0.0)
-	prop.rotation.y = turn*PI/2
+	prop.rotation.y = (previous.turn if crossing and kind=="road" else turn)*PI/2
 	var area := footprint(kind,tile)
-	var entry := {"node":prop,"area":area,"kind":kind,"tile":tile,"turn":turn,"style":style}
+	var entry := {"node":prop,"area":area,"kind":kind,"tile":tile,"turn":turn,"style":style,
+		"level":0,"cost":Catalog.cost(kind) if new_build else 0,"built":new_build}
 	if kind in GROUND:
-		terrain[tile] = kind
-		grid.set_point_weight_scale(tile,1.0 if kind=="road" else (2.1 if kind=="hill" else 1.6))
+		if previous:
+			entry.under = previous
+			previous.node.visible = bridge
+			if not bridge:
+				prop.position.y = 0.0
+		if bridge:
+			prop.position.y = 0.14
+			var deck := Props.Shapes.new()
+			deck.box(Vector3(0,-0.062,0),Vector3(1,0.12,1),Props.WOOD)
+			deck.instance(prop)
+		entry.surface = "crossing" if crossing else kind
+		entry.height = prop.position.y+float({"hill":0.46,"t_mountain":0.83,"sand":0.051,"road":0.058,
+			"rail":0.123,"crossing":0.123,"highway":0.056}.get(entry.surface,0.06))
+		set_surface(tile,entry)
 	else:
 		mark(area,true)
-	if kind in BUILDINGS:
-		entry.door = door_at(tile,turn)
+	if kind in BUILDINGS and (kind!="fountain" or new_build):
+		entry.door = door_at(tile,turn,kind)
 		venues.append(entry)
 	if kind=="palm":
 		palms.append(prop)
 	if kind not in GROUND and kind not in ["flowers","bench"]:
-		prop.set_meta("height",6.4 if kind=="lighthouse" else (2.76 if kind=="lamp" else 3.65))
-		prop.set_meta("width",1.56 if area.size.x==3 else 0.34)
+		prop.set_meta("height",prop.position.y+bounds(prop).end.y)
+		prop.set_meta("width",1.56 if area.size.x==3 else 0.38)
 		tall.append(prop)
 	if new_build:
 		placed.append(entry)
@@ -177,13 +252,37 @@ func add_prop(kind: String, tile: Vector2i, turn := 0, style := 0, new_build := 
 		tween.tween_property(prop,"scale",Vector3.ONE,0.36)
 
 
+func set_surface(tile: Vector2i, entry: Dictionary) -> void:
+	if entry.is_empty():
+		terrain.erase(tile)
+		surfaces.erase(tile)
+		grid.set_point_weight_scale(tile,1.35)
+	else:
+		surfaces[tile] = entry
+		terrain[tile] = entry.surface
+		entry.node.show()
+		grid.set_point_weight_scale(tile,1.0 if entry.surface in Catalog.SURFACES else 1.5)
+	mark(Rect2i(tile,Vector2i.ONE),terrain.get(tile)=="t_water")
+
+
+func upgrade(entry: Dictionary) -> void:
+	entry.cost += Catalog.next_cost(entry.kind,entry.level)
+	entry.level += 1
+	var badge := Props.Shapes.new()
+	var x: float = -0.31+entry.level*0.19
+	var z := float(radius_of(entry.kind))+0.39
+	var y := 0.17 if entry.kind=="parking" else 0.44
+	badge.rod(Vector3(x,0,z),Vector3(x,y,z),0.026,Props.INK,-1,5)
+	badge.ball(Vector3(x,y,z),Vector3.ONE*0.105,Props.SUN,7,4)
+	badge.instance(entry.node)
+
+
 func undo() -> void:
 	if placed.is_empty():
 		return
 	var last: Dictionary = placed.pop_back()
 	if last.kind in GROUND:
-		terrain.erase(last.tile)
-		grid.set_point_weight_scale(last.tile,1.35)
+		set_surface(last.tile,last.get("under",{}))
 	else:
 		mark(last.area,false)
 	venues.erase(last)
@@ -213,44 +312,72 @@ func route(from: Vector3, to: Vector2i) -> Array[Vector2i]:
 	return result
 
 
+func adjacent(area: Rect2i, types: Array) -> bool:
+	for i in area.size.x:
+		for p in [Vector2i(area.position.x+i,area.position.y-1),Vector2i(area.position.x+i,area.end.y),
+				Vector2i(area.position.x-1,area.position.y+i),Vector2i(area.end.x,area.position.y+i)]:
+			if terrain.get(p,"") in types:
+				return true
+	return false
+
+
 func check_site(kind: String, tile: Vector2i, mayor: Node3D, cats: Array) -> String:
-	if kind=="hall" and has_venue("hall"):
-		return "Мэрия уже построена"
 	if mayor and point(tile).distance_to(mayor.position)>6.6:
 		return "Подойдите поближе"
+	var d := Catalog.data(kind)
+	if (kind=="hall" or d.has("wonder")) and has_venue(kind):
+		return "Мэрия уже построена" if kind=="hall" else "Уже есть на острове"
 	var area := footprint(kind,tile)
+	var base: String = terrain.get(tile,"")
+	if d.has("need_water") and Land.radius(tile.x,tile.y)<0.77 and not adjacent(area,["t_water"]):
+		return "Выберите берег или участок у пруда"
+	if d.has("need_high") and base not in ["hill","t_mountain"]:
+		return "Нужна возвышенность 3 × 3"
+	if d.has("need_blvd") and not adjacent(area,["blvd"]):
+		return "Положите рядом с бульваром"
+	if d.has("need_rail") and not adjacent(area,["rail","crossing"]):
+		return "Нужны рельсы у края участка"
 	for x in range(area.position.x,area.end.x):
 		for z in range(area.position.y,area.end.y):
-			if Land.radius(x,z)>0.84 or z>=Land.PIER_START:
+			if Land.radius(x,z)>0.84 or (abs(x)<=1 and z>=Land.PIER_START):
 				return "Слишком близко к воде"
 			var part := Vector2i(x,z)
-			if is_road(part):
+			var ground: String = terrain.get(part,"")
+			var crossing := (kind=="rail" and is_road(part) and ground!="crossing") or (kind=="road" and ground=="rail")
+			if (is_road(part) or ground in Catalog.SURFACES) and not crossing:
 				return "Оставьте улицу свободной"
-			if terrain.has(part) and (kind in GROUND or terrain.get(part)!=terrain.get(tile)):
-				return "Выберите ровный участок"
-			if terrain.has(tile) and not terrain.has(part):
-				return "Выберите ровный участок"
-			if not open(part):
+			if ground=="t_water" and kind not in BRIDGES and kind not in Catalog.TERRAIN:
+				return "Здесь вода"
+			if ground==kind or (not open(part) and ground!="t_water"):
 				return "Здесь уже занято"
+			if kind not in GROUND and elevation(ground)!=elevation(base):
+				return "Выберите ровный участок 3 × 3"
 	if not mayor:
 		return ""
-	if kind not in GROUND:
+	if kind not in GROUND or kind=="t_water":
 		for v in venues:
 			if area.has_point(v.door):
 				return "Оставьте проход к зданию"
 	for actor in cats + [mayor]:
-		var d: Vector3 = actor.position-point(tile)
-		if maxf(absf(d.x),absf(d.z)) < area.size.x*0.5+0.38:
+		var delta: Vector3 = actor.position-point(tile)
+		if maxf(absf(delta.x),absf(delta.z)) < area.size.x*0.5+0.38:
 			return "Здесь стоит котик"
 	return ""
 
 
+static func elevation(ground: String) -> int:
+	match ground:
+		"hill": return 1
+		"t_mountain": return 2
+	return 0
+
+
 func access_error(kind: String, tile: Vector2i, turn: int, mayor: Node3D) -> String:
-	if kind in GROUND:
+	if kind in GROUND and kind!="t_water":
 		return ""
 	var area := footprint(kind,tile)
 	var pier := Vector2i(0,Land.PIER_START)
-	var door := door_at(tile,turn)
+	var door := door_at(tile,turn,kind)
 	mark(area,true)
 	var error := ""
 	if kind in BUILDINGS and (not open(door) or grid.get_id_path(pier,door).is_empty()):
@@ -308,7 +435,7 @@ func show_preview(kind: String, style: int) -> void:
 		markers.hide()
 		return
 	preview = model(kind,style)
-	for mesh in preview.get_children():
+	for mesh in preview.find_children("*","MeshInstance3D",true,false):
 		mesh.material_override = ghost
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var frame := Props.Shapes.new()

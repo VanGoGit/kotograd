@@ -1,6 +1,7 @@
 extends RefCounted
 ## Контекстные действия и меню. Вся навигация доступна с экрана.
 const Town = preload("res://scripts/island/town.gd")
+const C = Town.Catalog
 const Civic = preload("res://scripts/island/civic.gd")
 const Interiors = preload("res://scripts/island/interiors.gd")
 const RIDES := {"car":"Машина","bike":"Велосипед","bus":"Автобус","boat":"Катер"}
@@ -12,6 +13,11 @@ var game
 var panel := ""
 var nearby := -1
 var building := {}
+var target_building := {}
+var inspected := {}
+var venue_page := 0
+var stop_page := 0
+var stops: Array = []
 var person := -1
 var notice := ""
 
@@ -22,6 +28,10 @@ func show(key: String) -> void:
 		map_page = 0
 		maps = game.storage.slots()
 		maps.reverse()
+	if key=="places":
+		venue_page = 0
+	if key=="stops":
+		stop_page = 0
 	task_page = 0
 	notice = ""
 	game.joystick = Vector2.ZERO
@@ -45,6 +55,9 @@ func proximity() -> void:
 			if d<best:
 				best = d
 				venue = v
+		var parking: Dictionary = game.town.surfaces.get(Town.cell(game.mayor.position),{})
+		if parking.get("kind")=="parking":
+			venue = parking
 	if who!=nearby or venue!=building:
 		nearby = who
 		building = venue
@@ -84,13 +97,37 @@ func enter(kind: String) -> void:
 	show("")
 
 
-func go(target: Vector2i, kind := "") -> void:
+func arrive(kind: String) -> void:
+	if target_building.get("built",false):
+		inspect(target_building)
+	else:
+		enter(kind)
+
+
+func inspect(entry: Dictionary) -> void:
+	inspected = entry
+	stops = []
+	var kind: String = entry.kind
+	if kind in ["metro","airport","helipad","platform","station","marina","boatdock"]:
+		for v in game.town.venues:
+			if v==entry:
+				continue
+			if kind in ["platform","station"]:
+				if v.kind in ["platform","station"] and game.transport.connected(entry,v):
+					stops.append(v)
+			elif v.kind==kind or (kind in ["marina","boatdock"] and v.kind in ["marina","boatdock"]):
+				stops.append(v)
+	show("venue")
+
+
+func go(target: Vector2i, kind := "", venue := {}) -> void:
 	var path: Array[Vector2i] = game.town.route(game.mayor.position,target)
 	if path.is_empty():
 		game.hud.toast("Сюда не пройти")
 		return
 	show("")
 	game.stop_walking()
+	target_building = venue
 	game.destination = kind
 	game.route = path
 	game.marker.position = game.town.spot(target)
@@ -106,7 +143,7 @@ func visit(kind: String) -> void:
 				choice = v
 				best = d
 	if not choice.is_empty():
-		go(choice.door,kind)
+		go(choice.door,kind,choice)
 		game.hud.toast("Идём в здание · "+Town.TITLES[kind])
 
 
@@ -168,9 +205,22 @@ func handle(key: String) -> void:
 			show("")
 			game.select(0)
 		"next_tasks": task_page += 1
+		"places","stops": show(key)
+		"next_places": venue_page += 1
+		"next_stops": stop_page += 1
+		"inside": enter(inspected.kind)
+		"improve":
+			notice = game.city.improve(inspected)
+			if notice.is_empty():
+				notice = "Улучшено! Уровень %d" % (inspected.level+1)
+		"inspect":
+			if building.get("built",false):
+				inspect(building)
 		"meet": meet(nearby)
 		"enter":
-			if not building.is_empty():
+			if building.get("built",false):
+				inspect(building)
+			elif not building.is_empty():
 				enter(building.kind)
 		"exit":
 			game.rooms.leave()
@@ -222,7 +272,18 @@ func handle(key: String) -> void:
 			game.hud.toast(result)
 			game.position_camera()
 		_:
-			if key.begins_with("track_"):
+			if key.begins_with("place_"):
+				var v: Dictionary = game.town.venues[int(key.trim_prefix("place_"))]
+				go(v.door,v.kind,v)
+			elif key.begins_with("ride_"):
+				var v: Dictionary = stops[int(key.trim_prefix("ride_"))]
+				game.stop_walking()
+				game.mayor.position = game.town.spot(v.door)
+				game.position_camera()
+				show("")
+				game.hud.toast("Приехали! "+C.title(v.kind))
+				game.save_city()
+			elif key.begins_with("track_"):
 				game.music.choose(key.trim_prefix("track_"))
 				show("music")
 			elif key.begins_with("slot_"):
@@ -259,6 +320,28 @@ func rows() -> Array:
 				["house","Домик","В гости"],["pier","Причал","Встретить новосёла"],["falls","Водопад","Прогуляться"]]
 			if game.town.blank:
 				menu = menu.filter(func(row): return row[0]=="pier" or game.town.has_venue(row[0]))
+			if not game.town.venues.is_empty():
+				menu.push_front(["places","Все адреса","%d мест" % game.town.venues.size()])
+		"places","stops":
+			var ride := panel=="stops"
+			var sites: Array = stops if ride else game.town.venues
+			var pages := maxi(1,ceili(float(sites.size())/5))
+			var page := (stop_page if ride else venue_page)%pages
+			for j in range(page*5,mini(sites.size(),page*5+5)):
+				var index := j if ride else sites.size()-1-j
+				var entry: Dictionary = sites[index]
+				menu.append([("ride_" if ride else "place_")+str(index),C.title(entry.kind),"%d, %d" % [entry.tile.x,entry.tile.y]])
+			if pages>1:
+				menu.append(["next_"+panel,"Дальше" if page+1<pages else "В начало","Стр. %d из %d" % [page+1,pages]])
+		"venue":
+			if C.room(inspected.kind):
+				menu.append(["inside","Войти",""])
+			if stops:
+				menu.append(["stops","Поехать","%d направлений" % stops.size()])
+			var cost := C.next_cost(inspected.kind,inspected.level)
+			if cost:
+				menu.append(["improve","Улучшить до ур. %d" % (inspected.level+2),"%d монет" % cost])
+			menu.append(["cancel","Вернуться на улицу",""])
 		"music":
 			menu = [["toggle_music","Выключить музыку" if game.music.audible() else "Включить музыку",""],
 				["tracks","Выбрать трек",""],["softer","Тише","−10%"],["louder","Громче","+10%"]]

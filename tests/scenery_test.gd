@@ -23,10 +23,22 @@ func run() -> void:
 	land.build(island)
 	for material in [land.sea,land.scenery.waterfall]:
 		check(not material.shader.get_shader_uniform_list().is_empty(),"Не прочитан шейдер "+material.shader.resource_path)
-	for z in range(-25,26):
-		for x in range(-30,31):
+	check(Land.RADII==Vector2(30,25)*2,"Остров должен быть вдвое шире и длиннее")
+	check(Land.PIER_START<=Land.RADII.y*Land.WALK_EDGE and Land.PIER_END>Land.RADII.y*1.1,
+		"Причал не соединяет город и море")
+	var original := 0
+	var current := 0
+	for z in range(-50,51):
+		for x in range(-60,61):
+			if Land.radius(x,z)<=Land.WALK_EDGE:
+				current += 1
+			if (Vector2(x,z)/Vector2(30,25)).length()<=Land.WALK_EDGE:
+				original += 1
 			check(not (Land.road(x,z) and Land.scenic_blocked(x,z)), "Занята дорога %d, %d" % [x,z])
-	for p in [Vector2i(-5,-17),Vector2i(-17,-8),Vector2i(19,-6),Vector2i(9,16)]:
+			if Land.road(x,z):
+				check(Land.radius(x,z)<=Land.WALK_EDGE,"Дорога уходит под воду")
+	check(absf(float(current)/original-4.0)<0.04,"Площадь суши не выросла вчетверо")
+	for p in [Vector2i(-5,-17),Vector2i(-17,-8),Vector2i(19,-6),Vector2i(9,16),Vector2i(41,-17),Vector2i(-16,34)]:
 		check(Land.scenic_blocked(p.x,p.y),"Под скалой можно строить "+str(p))
 	var focus := Vector3(-5,0,-12)
 	camera.position = focus+Vector3(0,2,6)
@@ -45,5 +57,12 @@ func run() -> void:
 	land.set_daylight(1,focus,true,camera)
 	check(land.scenery.features[0].visible,"Водопад не виден на карте")
 	check(land.sea.get_shader_parameter("evening")==1.0,"Океан остался дневным")
+	var all_afloat := true
+	for i in 240:
+		land.animate(1.0)
+		for sailboat in land.boats:
+			var p := sailboat.position
+			all_afloat = all_afloat and Land.radius(p.x,p.z)>1.1 and (p.z>Land.PIER_END+1 or absf(p.x)>2 or p.z<0)
+	check(all_afloat,"Парусник на суше или на причале")
 	print("Проверка побережья. Ошибок — ",failures)
 	quit(1 if failures else 0)

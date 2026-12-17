@@ -3,18 +3,28 @@ extends Node3D
 const Vehicle = preload("res://scripts/island/vehicle_models.gd")
 const Land = preload("res://scripts/island/land.gd")
 const Town = preload("res://scripts/island/town.gd")
+const Routes = preload("res://scripts/island/service_routes.gd")
 const HINTS := {
 	"car": "Авто · WASD или стрелки",
 	"bike": "Велосипед · WASD или стрелки",
 	"bus": "Автобус № 1 · кольцевая",
 	"boat": "Прогулка вокруг острова"
 }
+const CRUISE_RADIUS := Land.RADII.x+8.0
+const RING := Land.RING
 const CORNERS := [
 	Vector3(7,0,1), Vector3(-7,0,1), Vector3(-7,0,-12), Vector3(-15,0,-12),
-	Vector3(-15,0,12), Vector3(15,0,12), Vector3(15,0,-12), Vector3(7,0,-12)
+	Vector3(-15,0,12),
+	# Две полосы проспекта связывают центральные кварталы с внешним кольцом.
+	Vector3(-0.75,0,12), Vector3(-0.75,0,RING.y),
+	Vector3(-RING.x,0,RING.y), Vector3(-RING.x,0,-RING.y),
+	Vector3(RING.x,0,-RING.y), Vector3(RING.x,0,RING.y),
+	Vector3(0.75,0,RING.y), Vector3(0.75,0,12),
+	Vector3(15,0,12), Vector3(15,0,-12), Vector3(7,0,-12)
 ]
 
 var mode := ""
+var routes := Routes.new()
 var game
 var _driver: Vehicle
 var _bus: Vehicle
@@ -30,6 +40,8 @@ var _angle := 0.0
 
 func setup(world) -> void:
 	game = world
+	routes.town = game.town
+	add_child(routes)
 	_boat = _model("boat",Color("218ec9"))
 	_cruise()
 	if game.town.blank:
@@ -49,6 +61,9 @@ func setup(world) -> void:
 		_model("bike",Color("fcaf33"),"gray"),
 		_bus,
 		_model("car",Color("68c5c2"),"ginger"),
+		_model("bike",Color("b273ff"),"siamese"),
+		_model("car",Color("ffb64f"),"gray"),
+		_model("car",Color("4b95d1"),"white"),
 		_model("car",Color("ab82d2"),"siamese")
 	]
 	for i in _traffic.size():
@@ -65,6 +80,10 @@ func _model(type: String, paint: Color, coat := "") -> Vehicle:
 
 func can_exit() -> bool:
 	return not mode.is_empty()
+
+
+func connected(a: Dictionary,b: Dictionary) -> bool:
+	return routes.connected(a,b)
 
 
 func safe_position() -> Vector3:
@@ -105,7 +124,7 @@ func toggle(kind: String) -> String:
 		_driver = _bus
 	else:
 		# У правого борта пирса. Подход с торца остаётся свободен для парома.
-		_angle = 0.09
+		_angle = 0.045
 		_cruise()
 		_driver = _boat
 	mode = kind
@@ -157,6 +176,9 @@ func _clear(p: Vector3, yaw: float, kind: String) -> bool:
 			return false
 	for vehicle in _traffic:
 		if _approaching(p,vehicle.position,1.56 if vehicle==_bus else 1.25):
+			return false
+	for train in routes.trains:
+		if _approaching(p,train.model.position,1.34):
 			return false
 	for cat in game.cats:
 		if _approaching(p,cat.position,1.047 if kind=="car" else 0.77):
@@ -230,17 +252,23 @@ func _cruise() -> void:
 	var x := sin(_angle)
 	var z := cos(_angle)
 	var extra := 1.5*smoothstep(0.94,1,z)
-	_boat.position = Vector3((Land.RADII.x+2.86)*x,-0.501+sin(_clock*2.44)*0.034,Land.PIER_END*z+extra)
-	_boat.rotation = Vector3(0.026*sin(_clock*2.31),atan2(z,-x),0.052*sin(_clock*2.97))
+	_boat.position = Vector3(CRUISE_RADIUS*x,-0.501+sin(_clock*2.44)*0.034,Land.PIER_END*z+extra)
+	_boat.rotation = Vector3(0.026*sin(_clock*2.31),atan2(CRUISE_RADIUS*z,-Land.PIER_END*x),0.052*sin(_clock*2.97))
 
 
 func tick(delta: float) -> void:
 	_clock += delta
+	routes.tick(delta)
 	var length := _street.get_baked_length() if not _traffic.is_empty() else 0.0
 	for i in _traffic.size():
 		var vehicle := _traffic[i]
 		var gap := fposmod(_distances[(i+1)%_traffic.size()]-_distances[i],length)
 		var step := clampf(gap-2.37,0,3.8*delta)
+		for train in routes.trains:
+			var approaching := vehicle.to_local(train.model.position)
+			if approaching.z>0 and approaching.z<2.1 and absf(approaching.x)<1.9:
+				step = 0
+				break
 		# Транспорт пропускает мэра, включая его машину и велосипед.
 		if mode not in ["bus","boat"]:
 			var relative: Vector3 = vehicle.to_local(game.mayor.position)
@@ -258,9 +286,9 @@ func tick(delta: float) -> void:
 		vehicle.roll(step)
 		_on_street(i)
 	var ferry = game.city.ferry if "city" in game and game.city else null
-	var occupied: bool = ferry!=null and ferry.visible and ferry.position.z<35.0
-	if not (occupied and _angle>TAU-0.133 and _angle<TAU-0.094):
-		_angle = fposmod(_angle+delta*(0.238 if mode=="boat" else 0.105),TAU)
+	var occupied: bool = ferry!=null and ferry.visible and ferry.position.z<Land.PIER_END+6
+	if not (occupied and _angle>TAU-0.075 and _angle<TAU-0.049):
+		_angle = fposmod(_angle+delta*(0.153 if mode=="boat" else 0.075),TAU)
 	_cruise()
 	if not mode.is_empty():
 		_seat_mayor()

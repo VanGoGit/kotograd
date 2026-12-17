@@ -9,7 +9,10 @@ const Transport = preload("res://scripts/island/transport.gd")
 const Interiors = preload("res://scripts/island/interiors.gd")
 const Actions = preload("res://scripts/island/actions.gd")
 const Music = preload("res://scripts/island/music.gd")
+const Book = preload("res://scripts/island/build_book.gd")
+const Catalog = Town.Catalog
 
+var book := Book.new()
 var music: Music
 var city := Civic.new()
 var storage := IslandSave.new()
@@ -23,6 +26,7 @@ var vertical_speed := 0.0
 var focus := Vector3.ZERO
 var follow_cat := -1
 var destination := ""
+var coast_project := -1
 var joystick := Vector2.ZERO
 var stick_id := -1
 var stick_center := Vector2.ZERO
@@ -128,6 +132,7 @@ func setup_player() -> void:
 	add_child(layer)
 	hud.game = self
 	layer.add_child(hud)
+	book.setup(self)
 	add_child(city)
 	city.setup(self)
 	add_child(rooms)
@@ -223,6 +228,7 @@ func lighting() -> void:
 
 
 func position_camera(delta := 0.0) -> void:
+	camera.near = 2.0 if overview and not rooms.active else 0.05
 	if rooms.active:
 		rooms.position_camera()
 		return
@@ -233,13 +239,18 @@ func position_camera(delta := 0.0) -> void:
 	var target := focus+Vector3.UP*(1.32 if item<0 else 0.5)
 	if overview:
 		# Оставляем запас снизу под панель стройки, в том числе при поворотах карты.
-		distance = minf(250,Land.RADII.x*2.7*maxf(1,1.02/aspect))
+		distance = Land.RADII.x*2.7*maxf(1,1.02/aspect)
 		target = Vector3.BACK.rotated(Vector3.UP,yaw)*Land.RADII.x*0.15
 	elif item>=0:
 		distance = maxf(zoom,16.3*maxf(1,0.91/aspect))
+		if Catalog.data(Town.ITEMS[item]).has("need_water") and Land.radius(focus.x,focus.z)>0.66:
+			# В кадр должны попасть сам участок, полоса песка и океан.
+			distance = maxf(distance,22.0)
+			target += Vector3.FORWARD.rotated(Vector3.UP,yaw)*2.8
 	elif transport.mode:
 		distance = maxf(8.5,zoom)
 		angle = maxf(0.42,pitch)
+	camera.far = maxf(300.0,distance+100.0)
 	land.clouds.visible = not overview
 	camera.position = target+Vector3(0,sin(angle),cos(angle)).rotated(Vector3.UP,yaw)*distance
 	camera.look_at(target)
@@ -249,6 +260,9 @@ func position_camera(delta := 0.0) -> void:
 
 func _process(delta: float) -> void:
 	delta = minf(delta,0.08)
+	if actions.panel=="catalog":
+		book.tick(delta)
+		return
 	if hud.help or actions.panel:
 		return
 	city.tick(delta)
@@ -304,11 +318,17 @@ func _process(delta: float) -> void:
 				else:
 					marker.position = town.spot(route.back())
 		if not route.is_empty():
-			walk(mayor,route,(6.4 if follow_cat>=0 else 4.8)*delta)
-			if route.is_empty() and destination:
+			var speed := 6.4 if follow_cat>=0 else 4.8
+			if route.back()==Civic.PIER+Vector2i.UP*2 or coast_project>=0:
+				speed = 9.5
+			walk(mayor,route,speed*delta)
+			if route.is_empty() and coast_project>=0:
+				yaw = atan2(-mayor.position.x,-mayor.position.z)
+				select(coast_project)
+			elif route.is_empty() and destination:
 				var building := destination
 				stop_walking()
-				actions.enter(building)
+				actions.arrive(building)
 	marker.visible = not route.is_empty()
 	if not rooms.active and not transport.mode:
 		if leap>0 or vertical_speed>0:
@@ -344,6 +364,7 @@ func stop_walking() -> void:
 	route.clear()
 	follow_cat = -1
 	destination = ""
+	coast_project = -1
 
 
 func walk(actor: Node3D, path: Array, distance: float) -> void:
@@ -375,6 +396,9 @@ func select(index: int) -> void:
 		key_repeat = 0.28
 		var sites := town.show_sites(Town.ITEMS[item],mayor,cats)
 		var preferred := Town.cell(mayor.position+Vector3(2.5,0,-1.7).rotated(Vector3.UP,yaw))
+		var coastal := Catalog.data(Town.ITEMS[item]).has("need_water") and Land.radius(mayor.position.x,mayor.position.z)>0.66
+		if coastal:
+			preferred = Town.cell(mayor.position+mayor.position.normalized()*4.6)
 		if was_building:
 			preferred = tile
 		tile = preferred
@@ -382,8 +406,9 @@ func select(index: int) -> void:
 		for site in sites:
 			var score := float(site.distance_squared_to(preferred))
 			if score < best:
-				for facing in (4 if Town.ITEMS[item] in Town.BUILDINGS else 1):
-					if Town.ITEMS[item] in Town.BUILDINGS and not town.open(Town.door_at(site,facing)):
+				for i in (4 if Town.ITEMS[item] in Town.BUILDINGS else 1):
+					var facing := posmod(i+roundi(yaw/(PI/2)),4) if coastal else i
+					if Town.ITEMS[item] in Town.BUILDINGS and not town.open(Town.door_at(site,facing,Town.ITEMS[item])):
 						continue
 					tile = site
 					turn = facing
@@ -409,11 +434,36 @@ func move_site(direction: Vector3) -> void:
 		hud.toast("Выйдите из стройки и подойдите ближе")
 
 
+func go_to_coast() -> void:
+	# Сохраняем выбранный проект, пока мэр идёт к ближайшему свободному берегу.
+	var kind: String = Town.ITEMS[item]
+	var best := INF
+	var target := Vector2i.ZERO
+	for i in 180:
+		var ray := Land.shore(TAU*i/180.0)
+		var site := Town.cell(ray*0.794)
+		var approach := Town.cell(ray*0.722)
+		var distance := mayor.position.distance_squared_to(Town.point(approach))
+		if distance>=best or not town.open(approach):
+			continue
+		if town.check_site(kind,site,null,[]).is_empty() and not town.route(mayor.position,approach).is_empty():
+			best = distance
+			target = approach
+	if best==INF:
+		hud.toast("На берегу тесно. Попробуйте создать пруд")
+		return
+	var project := item
+	select(-1)
+	actions.go(target)
+	coast_project = project
+	hud.toast("Идём к берегу с проектом")
+
+
 func update_site() -> void:
 	var result := town.check_site(Town.ITEMS[item],tile,mayor,cats)
-	if result.is_empty() and Town.ITEMS[item] in Town.BUILDINGS and not town.open(Town.door_at(tile,turn)):
+	if result.is_empty() and Town.ITEMS[item] in Town.BUILDINGS and not town.open(Town.door_at(tile,turn,Town.ITEMS[item])):
 		result = "Поверните вход к свободной клетке"
-	var cost_error := city.spending_error(Town.PRICES[item],item==0)
+	var cost_error := city.spending_error(Town.PRICES[item],Catalog.housing(Town.ITEMS[item]))
 	if cost_error:
 		result = cost_error
 	if reason!=result:
@@ -438,10 +488,15 @@ func construct() -> void:
 	city.built(town.placed.back())
 	for path in paths:
 		path.clear()
-	hud.toast("Новосёл плывёт к причалу!" if item==0 else Town.NAMES[item]+" — готово!")
+	hud.toast("Новосёл плывёт к причалу!" if Catalog.housing(Town.ITEMS[item]) else Town.NAMES[item]+" — готово!")
 	if Town.ITEMS[item] in Town.GROUND:
 		site_refresh = 0.0
-		move_site(Vector3.RIGHT)
+		if Town.ITEMS[item] in ["rail","highway"]:
+			var step: Vector2i = [Vector2i.DOWN,Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT][turn]
+			tile += step
+			update_site()
+		else:
+			move_site(Vector3.RIGHT)
 	else:
 		select(-1)
 	save_city()
@@ -450,6 +505,8 @@ func construct() -> void:
 func action(key: String) -> void:
 	if hud.help:
 		hud.help = false
+	elif actions.panel=="catalog":
+		book.handle(key)
 	elif actions.panel:
 		actions.handle(key)
 	elif key=="help":
@@ -480,7 +537,12 @@ func action(key: String) -> void:
 				stop_walking()
 				select(-1)
 				overview = false
-			"build": select(-1 if item>=0 else 0)
+			"build":
+				overview = false
+				book.open()
+			"coast":
+				if item>=0:
+					go_to_coast()
 			"rotate":
 				if item>=0:
 					turn = (turn+1)%4
@@ -500,9 +562,18 @@ func action(key: String) -> void:
 			"undo":
 				if town.placed.size()>city.locked:
 					var last: Dictionary = town.placed.back()
-					city.money += Town.PRICES[Town.ITEMS.find(last.kind)]
+					if last.get("under",{}).get("kind")=="t_water":
+						for actor in cats+[mayor]:
+							if Town.cell(actor.position)==last.tile:
+								hud.toast("Подождите, пока участок освободится")
+								return
+					city.money += last.cost
 					city.undo(last)
 					town.undo()
+					city.assign_jobs()
+					actions.proximity()
+					for path in paths:
+						path.clear()
 					stop_walking()
 					hud.toast("Постройка убрана, монеты возвращены")
 					if item>=0:
@@ -546,8 +617,12 @@ func target_at(screen: Vector2) -> void:
 				return
 		for v in town.venues:
 			if v.area.has_point(Town.cell(p)):
-				actions.go(v.door,v.kind)
+				actions.go(v.door,v.kind,v)
 				return
+		var surface: Dictionary = town.surfaces.get(Town.cell(p),{})
+		if surface.get("kind")=="parking":
+			actions.go(surface.tile,"parking",surface)
+			return
 		actions.go(Town.cell(p))
 
 
@@ -589,6 +664,11 @@ func change_zoom(factor: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if not is_node_ready():
+		return
+	if actions.panel=="catalog":
+		book.input(event)
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
 			return
@@ -618,6 +698,7 @@ func _input(event: InputEvent) -> void:
 			KEY_T: action("rides")
 			KEY_G: action("guide")
 			KEY_J: action("tasks")
+			KEY_U: action("inspect")
 			KEY_P: action("music")
 			KEY_F: action("meet")
 			KEY_Z: action("undo")
