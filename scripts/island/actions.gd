@@ -139,6 +139,10 @@ func shop(index: int, decor: bool) -> void:
 func handle(key: String) -> void:
 	match key:
 		"close","dismiss","cancel": show("")
+		"open_classic":
+			if game.has_classic:
+				game.save_city()
+				JavaScriptBridge.get_interface("window").location.assign("2d.html")
 		"city","rides","guide","wardrobe","decor","tasks","weather": show(key)
 		"next_tasks": task_page += 1
 		"meet": meet(nearby)
@@ -210,6 +214,8 @@ func rows() -> Array:
 	var city = game.city
 	var menu := []
 	match panel:
+		"classic":
+			menu = [["open_classic","Открыть 2D","Классический город"],["cancel","Остаться на острове","3D"]]
 		"rides":
 			for k in RIDES:
 				menu.append([k,RIDES[k], "За руль" if k in ["car","bike"] else ("Кольцевой маршрут" if k=="bus" else "Вокруг острова")])

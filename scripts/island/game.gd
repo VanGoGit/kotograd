@@ -57,6 +57,7 @@ var fingers := {}
 var pinching := false
 var key_repeat := 0.0
 var site_refresh := 0.0
+var has_classic := OS.has_feature("web") and "--pages" in OS.get_cmdline_user_args()
 
 
 func _ready() -> void:
@@ -410,6 +411,8 @@ func action(key: String) -> void:
 		actions.handle(key)
 	elif key=="help":
 		hud.help = true
+	elif key=="classic" and has_classic:
+		actions.show("classic")
 	elif key=="night":
 		city.hour = 10.0 if darkness()>=0.5 else 21.0
 	elif key in ["city","weather"]:
