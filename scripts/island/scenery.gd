@@ -10,8 +10,6 @@ const INK := Color("353248")
 const ROCKS := [Color("717688"),Color("856b70"),Color("9b8583")]
 const GREENS := [Color("367d54"),Color("62af4a"),Color("8ac949")]
 var waterfall := ShaderMaterial.new()
-var drops := ShaderMaterial.new()
-var shower: MeshInstance3D
 var flock: Array[Node3D] = []
 var features: Array[Node3D] = []
 var bounds: Array[AABB] = []
@@ -28,7 +26,6 @@ static func blocked(cell: Vector2i) -> bool:
 
 func build(parent: Node3D, radii: Vector2, blank := false) -> void:
 	create_gulls(parent)
-	create_rain(parent)
 	if blank:
 		return
 	build_falls(parent)
@@ -52,14 +49,9 @@ func feature(parent: Node3D, area: Rect2i, height: float) -> Node3D:
 	return root
 
 
-func weather(rain: float, dusk: float, focus: Vector3, overview: bool) -> void:
-	shower.visible = rain>0.015 and not overview
-	if shower.visible:
-		shower.position = Vector3(focus.x,0,focus.z)
-		drops.set_shader_parameter("strength",rain)
+func set_daylight(dusk: float, focus: Vector3, overview: bool, camera: Camera3D) -> void:
 	if waterfall.shader:
 		waterfall.set_shader_parameter("evening",dusk)
-	var camera := shower.get_viewport().get_camera_3d()
 	# Вблизи выступов камера иногда проходит сквозь скалу за спиной мэра.
 	for i in features.size():
 		features[i].visible = overview or camera==null or bounds[i].intersects_segment(
@@ -237,18 +229,3 @@ func animate(time: float) -> void:
 		var wing := 0.47*sin(time*6.8+i*0.74)*maxf(0,glide)+0.071
 		gull.get_child(1).rotation.z = -wing
 		gull.get_child(2).rotation.z = wing
-
-
-func create_rain(parent: Node3D) -> void:
-	var m := Shapes.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4207
-	# Цвет каждой капли хранит её начальную позицию, скорость и длину.
-	for i in 810:
-		var seed_color := Color(rng.randf(),rng.randf(),rng.randf(),rng.randf())
-		m.face(Vector3(-1,0,0),Vector3(1,0,0),Vector3(1,1,0),Vector3(-1,1,0),seed_color,Vector3.BACK)
-	drops.shader = preload("res://scripts/island/scenery_rain.gdshader")
-	shower = m.instance(parent,drops)
-	shower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shower.custom_aabb = AABB(Vector3(-14,-0.5,-14),Vector3(28,13,28))
-	shower.hide()

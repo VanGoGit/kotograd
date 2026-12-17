@@ -150,7 +150,16 @@ func handle(key: String) -> void:
 			if game.has_classic:
 				game.save_city()
 				JavaScriptBridge.get_interface("window").location.assign("2d.html")
-		"city","rides","guide","wardrobe","decor","tasks","weather","maps": show(key)
+		"city","rides","guide","wardrobe","decor","tasks","maps": show(key)
+		"music","tracks":
+			if game.music:
+				show(key)
+		"toggle_music":
+			if game.music.audible():
+				game.music.set_music(false)
+			else:
+				game.music.enable()
+		"softer","louder": game.music.adjust(-10 if key=="softer" else 10)
 		"new_map":
 			var slots: Array = game.storage.slots()
 			game.switch_map.call_deferred(slots.back()+1)
@@ -212,12 +221,11 @@ func handle(key: String) -> void:
 			show("")
 			game.hud.toast(result)
 			game.position_camera()
-		"sun","rain","auto":
-			game.weather_override = ["auto","sun","rain"].find(key)-1
-			show("")
-			game.save_city()
 		_:
-			if key.begins_with("slot_"):
+			if key.begins_with("track_"):
+				game.music.choose(key.trim_prefix("track_"))
+				show("music")
+			elif key.begins_with("slot_"):
 				game.switch_map.call_deferred(int(key.trim_prefix("slot_")))
 			elif key.begins_with("buy"):
 				shop(int(key.substr(3)),panel=="decor")
@@ -251,9 +259,13 @@ func rows() -> Array:
 				["house","Домик","В гости"],["pier","Причал","Встретить новосёла"],["falls","Водопад","Прогуляться"]]
 			if game.town.blank:
 				menu = menu.filter(func(row): return row[0]=="pier" or game.town.has_venue(row[0]))
-		"weather":
-			for i in 3:
-				menu.append([["auto","sun","rain"][i],["По времени суток","Ясно","Дождь"][i],"Выбрано" if game.weather_override==i-1 else ""])
+		"music":
+			menu = [["toggle_music","Выключить музыку" if game.music.audible() else "Включить музыку",""],
+				["tracks","Выбрать трек",""],["softer","Тише","−10%"],["louder","Громче","+10%"]]
+		"tracks":
+			for track in game.music.TRACKS:
+				var title: String = "По времени суток" if track.id=="auto" else track.name
+				menu.append(["track_"+track.id,title,"Выбран" if game.music.track==track.id else ""])
 		"wardrobe","decor":
 			var decor := panel=="decor"
 			var labels := Interiors.FURNITURE if decor else Interiors.OUTFITS
@@ -293,5 +305,6 @@ func rows() -> Array:
 		"city":
 			if not game.rooms.active and not game.transport.mode and game.item<0:
 				menu.append_array([["guide","Куда пойти","Маршруты"],["find","Навестить жителя","Поговорить"],["tasks","Просьбы жителей","Журнал"]])
-			menu.append(["weather","Погода",["Авто","Ясно","Дождь"][game.weather_override+1]])
+			if game.music:
+				menu.append(["music","Музыка","Включена" if game.music.audible() else "Выключена"])
 	return menu

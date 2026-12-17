@@ -81,7 +81,7 @@ func snapshot(game) -> Dictionary:
 		"tax":city.tax_time,"people":people,"queue":queue,"total":city.visitor_total,"locked":city.locked,
 		"outfit":rooms.outfit,"owned":city.wardrobe,"furniture":rooms.furniture,
 		"mayor":[at.x,at.z,rooms.outside_yaw if rooms.active else game.mayor.rotation.y],"yaw":game.yaw,
-		"pitch":game.pitch,"zoom":game.zoom,"rain":game.weather_override}
+		"pitch":game.pitch,"zoom":game.zoom}
 
 
 func write(game) -> bool:
@@ -196,4 +196,3 @@ func restore(game) -> void:
 	game.yaw = float(d.get("yaw",0))
 	game.pitch = float(d.get("pitch",0.274))
 	game.zoom = float(d.get("zoom",5.85))
-	game.weather_override = int(d.get("rain",-1))

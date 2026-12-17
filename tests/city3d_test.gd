@@ -83,7 +83,16 @@ func run() -> void:
 	check(game.city.money==cash,"Неверная стоимость дома с магазином")
 	check(game.city.jobs==jobs+Civic.JOBS.shop.size(),"Магазин не добавил рабочие места")
 	check(FileAccess.file_exists(save_path),"Стройка не вызвала автосохранение")
+	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	legacy.rain = 1
+	legacy.hour = 15.0
+	var file := FileAccess.open(save_path,FileAccess.WRITE)
+	file.store_string(JSON.stringify(legacy))
+	file.close()
 	launch()
+	game.update_daylight(1.0)
+	check(is_equal_approx(game.sun.light_energy,0.542) and game.dusk==0.0,"В старом городе после обеда темно")
+	check(not game.storage.snapshot(game).has("rain"),"В новом сохранении остался дождь")
 	check(game.city.orders.size()==1 and game.city.residents.size()==initial,"При загрузке до парома потерян заказ или появился лишний житель")
 	check(game.town.placed.size()==2 and game.city.money==cash,"При загрузке списали средства повторно или забыли постройку")
 	for i in 9:

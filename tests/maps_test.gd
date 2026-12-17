@@ -52,9 +52,12 @@ func run() -> void:
 	change_scene_to_file(ISLAND)
 	await after_load()
 	check(not game.town.blank and game.cats.size()==12,"Нет исходного города")
+	var player = game.music
+	check(is_instance_valid(player),"Нет проигрывателя острова")
 	place("house",Vector2i(4,6))
 	check(game.city.money==415 and game.city.orders.size()==1,"Не создан заказ в исходном городе")
 	await change("new_map")
+	check(is_instance_valid(player) and game.music==player,"При смене карты проигрыватель перезапущен")
 	check(game.storage.slot==1 and game.town.blank,"Не открылся пустой остров")
 	check(game.cats.is_empty() and game.city.residents.is_empty() and game.city.jobs==0,"В новом городе есть жители или работа")
 	check(game.town.placed.is_empty() and game.town.venues.is_empty() and game.town.tall.is_empty(),"На карте остались здания")

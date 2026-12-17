@@ -98,6 +98,13 @@ func icon(key: String, p: Vector2, tint := INK) -> void:
 					var d := Vector2.RIGHT.rotated(i*PI/4)
 					draw_line(p+d*8,p+d*12,ORANGE,2.4,true)
 		"help": label("?",p+Vector2(0,8),23,tint,true,true)
+		"music":
+			draw_circle(p+Vector2(-7,7),4.6,tint,true,-1,true)
+			draw_circle(p+Vector2(6,4),4.6,tint,true,-1,true)
+			path(p,[Vector2(-4,7),Vector2(-4,-7),Vector2(9,-10),Vector2(9,4)],tint,3)
+			draw_line(p+Vector2(-4,-4),p+Vector2(9,-7),tint,2.4,true)
+			if not game.music.audible():
+				draw_line(p+Vector2(-12,-12),p+Vector2(12,12),Color("e15547"),3,true)
 		"build":
 			path(p,[Vector2(-10,10),Vector2(5,-5)],tint,5.5)
 			path(p,[Vector2(-4,-7),Vector2(1,-10),Vector2(12,1)],tint,6)
@@ -182,7 +189,7 @@ func _draw() -> void:
 		draw_construction(margin,small)
 	if not message.is_empty():
 		var w := minf(384,width-16)
-		var y := margin+66 if width<1130 else margin+10
+		var y := margin+66 if width<1160 else margin+10
 		card(Rect2(center-w*0.5,y,w,38),INK,18)
 		label(message,Vector2(center,y+25),14,PAPER)
 	if game.stick_id>=0:
@@ -222,8 +229,12 @@ func draw_header(margin: float, small: bool) -> void:
 		button(key,Vector2(width-margin-22-i*50,margin+26),key=="map" and game.overview)
 	if not small:
 		chip("maps","Карты",width-margin-(261 if game.has_classic else 199),margin+26,94)
+		if game.music:
+			button("music",Vector2(width-margin-(338 if game.has_classic else 276),margin+26))
 	elif message.is_empty():
 		chip("maps","Карты",margin+45,margin+80,90)
+		if game.music:
+			button("music",Vector2(margin+120,margin+80))
 	if game.has_classic and game.item<0 and not game.rooms.active and not game.transport.mode:
 		if width>=440:
 			chip("classic","2D",width-margin-178,margin+26,56)
@@ -339,11 +350,14 @@ func draw_panel() -> void:
 	var city = game.city
 	var panel: String = "help" if help else act.panel
 	var titles := {"help":"Как играть","chat":"","city":"Городская казна","rides":"Транспорт",
-		"guide":"Куда пойти","tasks":"Просьбы жителей","wardrobe":"Гардероб","decor":"Кабинет мэра","weather":"Погода"}
+		"guide":"Куда пойти","tasks":"Просьбы жителей","wardrobe":"Гардероб","decor":"Кабинет мэра","music":"Музыка","tracks":"Выбор трека"}
 	var title: String = titles.get(panel,"Котоград")
 	var lines := []
 	var rows: Array = [] if help else act.rows()
 	match panel:
+		"music":
+			var track: String = "По времени суток" if game.music.track=="auto" else game.music.track_name()
+			lines = [track, "Громкость  %d%%" % roundi(game.music.music_vol*100)]
 		"maps":
 			title = "Мои карты"
 			lines = ["На новом острове будут только мэр и причал.","Каждая карта сохраняется отдельно."]
@@ -353,7 +367,7 @@ func draw_panel() -> void:
 		"help":
 			lines = ["WASD, стрелки или клик по земле — идти","Shift — ускорение, пробел — прыжок",
 				"Тяните для поворота, колесо — масштаб","На телефоне ведите пальцем внизу слева",
-				"K — мои карты, M — обзор, N — свет, P — погода","G — маршруты, T — транспорт, J — просьбы",
+				"K — мои карты, M — обзор, N — свет, P — музыка","G — маршруты, T — транспорт, J — просьбы",
 				"E — войти или поговорить, F — к котику","B — стройка, 1–9 — выбрать объект",
 				"WASD двигает проект, R — поворот","E — построить, Z — отменить, Esc — выйти",
 				"Нажмите на казну, чтобы узнать доход"]
@@ -379,7 +393,8 @@ func draw_panel() -> void:
 	if act.notice and not help:
 		lines.append(act.notice)
 	var w := minf(456,width-20)
-	var h := 82+lines.size()*25+rows.size()*48
+	var row_height := minf(48.0,(height-90-lines.size()*25)/maxi(rows.size(),1))
+	var h := 82+lines.size()*25+rows.size()*row_height
 	var box := Rect2((width-w)*0.5,(height-h)*0.5,w,h)
 	draw_rect(Rect2(0,0,width,height),Color("142d4f77"))
 	card(box,PAPER,25)
@@ -393,10 +408,10 @@ func draw_panel() -> void:
 		label(s,Vector2(width*0.5,y),pixels,Color("415773"))
 		y += 25
 	for row in rows:
-		var rect := Rect2(box.position.x+17,y-5,w-34,42)
+		var rect := Rect2(box.position.x+17,y-5,w-34,row_height-6)
 		hits[row[0]] = rect
 		card(rect,HONEY if hover==row[0] or row[0]=="new_map" else Color("f6e8cd"),13,false)
 		label(row[1],rect.position+Vector2(14,26),14,INK,false,true)
 		var text_w := font.get_string_size(row[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
 		label(row[2],rect.position+Vector2(rect.size.x-14-text_w,26),13,Color("48605e"),false)
-		y += 48
+		y += row_height

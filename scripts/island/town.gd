@@ -142,10 +142,10 @@ func spot(tile: Vector2i) -> Vector3:
 	return p
 
 
-func tick(delta: float, rain: float) -> void:
-	wind += delta*(1.55+rain)
+func tick(delta: float) -> void:
+	wind += delta*1.55
 	for palm in palms:
-		palm.rotation.z = sin(wind+palm.position.x*0.41+palm.position.z*0.22)*(0.026+rain*0.036)
+		palm.rotation.z = sin(wind+palm.position.x*0.41+palm.position.z*0.22)*0.026
 
 
 func add_prop(kind: String, tile: Vector2i, turn := 0, style := 0, new_build := false, instant := false) -> void:

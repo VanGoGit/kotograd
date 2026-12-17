@@ -8,15 +8,15 @@ const IslandSave = preload("res://scripts/island/island_save.gd")
 const Transport = preload("res://scripts/island/transport.gd")
 const Interiors = preload("res://scripts/island/interiors.gd")
 const Actions = preload("res://scripts/island/actions.gd")
+const Music = preload("res://scripts/island/music.gd")
 
+var music: Music
 var city := Civic.new()
 var storage := IslandSave.new()
 var rooms := Interiors.new()
 var transport := Transport.new()
 var actions := Actions.new()
 var autosave := 0.0
-var weather_override := -1
-var rain := 0.0
 var sunset := 0.0
 var leap := 0.0
 var vertical_speed := 0.0
@@ -73,6 +73,7 @@ func _ready() -> void:
 		add_locals()
 	setup_player()
 	storage.restore(self)
+	setup_music.call_deferred()
 	if OS.has_feature("web") and not OS.is_userfs_persistent():
 		hud.toast("Браузер не сохраняет этот сеанс")
 	focus = mayor.position
@@ -100,6 +101,18 @@ func add_locals() -> void:
 		cats.append(cat)
 		paths.append([])
 		waits.append(randf()*2.2)
+
+
+func setup_music() -> void:
+	var root := get_tree().root
+	music = root.get_node_or_null("IslandMusic") as Music
+	if not music:
+		music = Music.new()
+		music.name = "IslandMusic"
+	music.hour = city.hour
+	if not music.is_inside_tree():
+		root.add_child(music)
+	hud.queue_redraw()
 
 
 func setup_player() -> void:
@@ -164,15 +177,13 @@ func darkness() -> float:
 	return 1.0-smoothstep(5.2,7.6,city.hour)+smoothstep(17.6,20.0,city.hour)
 
 
-func weather(delta: float) -> void:
-	var wet := float(weather_override) if weather_override>=0 else float(city.hour>=14 and city.hour<16)
-	rain = move_toward(rain,wet,delta*0.7)
+func update_daylight(delta: float) -> void:
 	dusk = move_toward(dusk,darkness(),delta*1.35)
 	night = dusk>0.5
 	sunset = 1.0-absf(dusk*2.0-1.0)
 	lighting()
-	land.set_weather(0 if rooms.active else rain,dusk,mayor.position,overview or rooms.active)
-	town.tick(delta,rain)
+	land.set_daylight(dusk,mayor.position,overview or rooms.active,camera)
+	town.tick(delta)
 
 
 func setup_light() -> void:
@@ -194,13 +205,13 @@ func setup_light() -> void:
 
 
 func lighting() -> void:
-	sky.sky_top_color = Color("3886ea").lerp(Color("131633"),dusk).lerp(Color("6b80a1"),rain*0.75)
-	sky.sky_horizon_color = Color("b7efff").lerp(Color("464677"),dusk).lerp(Color("ff9766"),sunset).lerp(Color("99aec2"),rain*0.63)
+	sky.sky_top_color = Color("338feb").lerp(Color("151943"),dusk).lerp(Color("795dc1"),sunset*0.48)
+	sky.sky_horizon_color = Color("b7efff").lerp(Color("53598a"),dusk).lerp(Color("ff9c81"),sunset)
 	sky.ground_horizon_color = sky.sky_horizon_color
 	sky.ground_bottom_color = sky.sky_horizon_color
 	env.ambient_light_color = Color("e6edff").lerp(Color("a0a9ef"),dusk)
 	env.ambient_light_energy = lerpf(0.576,0.45,dusk)
-	sun.light_energy = lerpf(0.542,0.236,dusk)*(1.0-rain*0.56)
+	sun.light_energy = lerpf(0.542,0.236,dusk)
 	sun.light_color = Color("fff1d2").lerp(Color("a0baff"),dusk).lerp(Color("ff905d"),sunset)
 	sun.rotation_degrees = Vector3(lerpf(-47,-22,sunset),-38+22*sin((city.hour-10)*PI/12),0)
 	if rooms.active:
@@ -241,7 +252,9 @@ func _process(delta: float) -> void:
 	if hud.help or actions.panel:
 		return
 	city.tick(delta)
-	weather(delta)
+	update_daylight(delta)
+	if music:
+		music.hour = city.hour
 	autosave += delta
 	if autosave>7.5:
 		save_city()
@@ -445,7 +458,7 @@ func action(key: String) -> void:
 		actions.show("classic")
 	elif key=="night":
 		city.hour = 10.0 if darkness()>=0.5 else 21.0
-	elif key in ["city","weather","maps"]:
+	elif key in ["city","music","maps"]:
 		actions.handle(key)
 	elif rooms.active:
 		if key in ["cancel","ok","exit"]:
@@ -580,7 +593,7 @@ func _input(event: InputEvent) -> void:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
 			return
 		if actions.panel or hud.help:
-			if event.physical_keycode in [KEY_ESCAPE,KEY_H]:
+			if event.physical_keycode in [KEY_ESCAPE,KEY_H] or (event.physical_keycode==KEY_P and actions.panel in ["music","tracks"]):
 				action("cancel")
 			return
 		if item>=0 and not hud.help and not actions.panel:
@@ -605,7 +618,7 @@ func _input(event: InputEvent) -> void:
 			KEY_T: action("rides")
 			KEY_G: action("guide")
 			KEY_J: action("tasks")
-			KEY_P: action("weather")
+			KEY_P: action("music")
 			KEY_F: action("meet")
 			KEY_Z: action("undo")
 			KEY_R: action("rotate")

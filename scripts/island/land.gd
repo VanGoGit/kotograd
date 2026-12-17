@@ -14,7 +14,6 @@ var sea := ShaderMaterial.new()
 var boats: Array[Node3D] = []
 var clouds: MeshInstance3D
 var scenery := Scenery.new()
-var rain_level := 0.0
 var wind := 0.0
 var time := 0.0
 
@@ -151,19 +150,18 @@ func build(parent: Node3D, blank := false) -> void:
 		boats.append(m.instance(parent))
 
 
-func set_weather(rain: float, dusk: float, focus: Vector3, overview: bool) -> void:
-	rain_level = rain
-	sea.set_shader_parameter("rain",rain)
+func set_daylight(dusk: float, focus: Vector3, overview: bool, camera: Camera3D) -> void:
 	sea.set_shader_parameter("evening",dusk)
-	clouds.material_override.albedo_color = Color.WHITE.lerp(Color("8c9bbb"),rain)
-	scenery.weather(rain,dusk,focus,overview)
+	var sunset := 1.0-absf(2.0*dusk-1.0)
+	clouds.material_override.albedo_color = Color.WHITE.lerp(Color("ffd2c3"),sunset)
+	scenery.set_daylight(dusk,focus,overview,camera)
 
 
 func animate(delta: float) -> void:
 	time += delta
-	wind += delta*(0.012+rain_level*0.021)
+	wind += delta*0.012
 	clouds.rotation.y = wind
-	clouds.position.y = -2.0*rain_level+0.65*sin(wind*4)
+	clouds.position.y = 0.65*sin(wind*4)
 	scenery.animate(time)
 	for i in boats.size():
 		var a := i*TAU/boats.size()+time*0.027+0.345
