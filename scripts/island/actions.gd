@@ -6,6 +6,8 @@ const Interiors = preload("res://scripts/island/interiors.gd")
 const RIDES := {"car":"Машина","bike":"Велосипед","bus":"Автобус","boat":"Катер"}
 const TASKS_PER_PAGE := 5
 var task_page := 0
+var map_page := 0
+var maps: Array[int] = []
 var game
 var panel := ""
 var nearby := -1
@@ -16,6 +18,10 @@ var notice := ""
 
 func show(key: String) -> void:
 	panel = key
+	if key=="maps":
+		map_page = 0
+		maps = game.storage.slots()
+		maps.reverse()
 	task_page = 0
 	notice = ""
 	game.joystick = Vector2.ZERO
@@ -121,8 +127,9 @@ func shop(index: int, decor: bool) -> void:
 	var owned: Array = rooms.furniture if decor else city.wardrobe
 	var price: int = Civic.FURNITURE_PRICES[index] if decor else Civic.CLOTH_PRICES[index]
 	if index not in owned:
-		if city.money<price:
-			notice = "Не хватает %d монет" % (price-city.money)
+		var error: String = city.spending_error(price)
+		if error:
+			notice = error
 			game.hud.queue_redraw()
 			return
 		city.money -= price
@@ -143,7 +150,14 @@ func handle(key: String) -> void:
 			if game.has_classic:
 				game.save_city()
 				JavaScriptBridge.get_interface("window").location.assign("2d.html")
-		"city","rides","guide","wardrobe","decor","tasks","weather": show(key)
+		"city","rides","guide","wardrobe","decor","tasks","weather","maps": show(key)
+		"new_map":
+			var slots: Array = game.storage.slots()
+			game.switch_map.call_deferred(slots.back()+1)
+		"next_maps": map_page += 1
+		"first_house":
+			show("")
+			game.select(0)
 		"next_tasks": task_page += 1
 		"meet": meet(nearby)
 		"enter":
@@ -177,7 +191,7 @@ func handle(key: String) -> void:
 				if next>=0:
 					approach(next)
 				else:
-					notice = "У всех жителей всё хорошо"
+					notice = "Постройте дом для первого жителя" if game.cats.is_empty() else "У всех жителей всё хорошо"
 		"pier":
 			game.yaw = PI-0.22
 			game.pitch = 0.41
@@ -203,7 +217,9 @@ func handle(key: String) -> void:
 			show("")
 			game.save_city()
 		_:
-			if key.begins_with("buy"):
+			if key.begins_with("slot_"):
+				game.switch_map.call_deferred(int(key.trim_prefix("slot_")))
+			elif key.begins_with("buy"):
 				shop(int(key.substr(3)),panel=="decor")
 			elif key.begins_with("friend"):
 				approach(int(key.substr(6)))
@@ -214,14 +230,27 @@ func rows() -> Array:
 	var city = game.city
 	var menu := []
 	match panel:
+		"maps":
+			menu.append(["new_map","Чистая карта","Создать остров"])
+			var pages := ceili(float(maps.size())/4)
+			map_page %= pages
+			for id in maps.slice(map_page*4,map_page*4+4):
+				var current: bool = id==game.storage.slot
+				menu.append(["slot_"+str(id),game.storage.slot_name(id),"Вы здесь" if current else "Продолжить"])
+			if pages>1:
+				menu.append(["next_maps","Дальше" if map_page+1<pages else "В начало","Стр. %d из %d" % [map_page+1,pages]])
 		"classic":
 			menu = [["open_classic","Открыть 2D","Классический город"],["cancel","Остаться на острове","3D"]]
 		"rides":
 			for k in RIDES:
+				if game.town.blank and k=="bus":
+					continue
 				menu.append([k,RIDES[k], "За руль" if k in ["car","bike"] else ("Кольцевой маршрут" if k=="bus" else "Вокруг острова")])
 		"guide":
 			menu = [["hall","Мэрия","Обустроить кабинет"],["shop","Магазин","Наряды мэра"],["cafe","Кафе","Зайти внутрь"],
 				["house","Домик","В гости"],["pier","Причал","Встретить новосёла"],["falls","Водопад","Прогуляться"]]
+			if game.town.blank:
+				menu = menu.filter(func(row): return row[0]=="pier" or game.town.has_venue(row[0]))
 		"weather":
 			for i in 3:
 				menu.append([["auto","sun","rain"][i],["По времени суток","Ясно","Дождь"][i],"Выбрано" if game.weather_override==i-1 else ""])
@@ -257,7 +286,9 @@ func rows() -> Array:
 				var start := task_page*TASKS_PER_PAGE
 				menu = menu.slice(start,start+TASKS_PER_PAGE)
 				menu.append(["next_tasks","Дальше" if task_page+1<pages else "В начало","Стр. %d из %d" % [task_page+1,pages]])
-			if menu.is_empty():
+			if city.residents.is_empty():
+				menu.append(["first_house","Построить дом","65 монет"] if city.orders.is_empty() else ["pier","Встретить на причале","Паром в пути"])
+			elif menu.is_empty():
 				menu.append(["find","Найти жителя","Познакомиться"])
 		"city":
 			if not game.rooms.active and not game.transport.mode and game.item<0:

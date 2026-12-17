@@ -30,6 +30,10 @@ var _angle := 0.0
 
 func setup(world) -> void:
 	game = world
+	_boat = _model("boat",Color("218ec9"))
+	_cruise()
+	if game.town.blank:
+		return
 	# Дуги на поворотах, общая шкала в метрах для колёс и интервалов движения.
 	_street.bake_interval = 0.09
 	for i in CORNERS.size():
@@ -40,7 +44,6 @@ func setup(world) -> void:
 		_street.add_point(corner+outgoing*0.81,-outgoing*0.45)
 	_street.add_point(_street.get_point_position(0))
 	_bus = _model("bus",Color("ffad30"))
-	_boat = _model("boat",Color("218ec9"))
 	_traffic = [
 		_model("car",Color("ed5447"),"white"),
 		_model("bike",Color("fcaf33"),"gray"),
@@ -51,7 +54,6 @@ func setup(world) -> void:
 	for i in _traffic.size():
 		_distances.append(1.0+i*_street.get_baked_length()/_traffic.size())
 		_on_street(i)
-	_cruise()
 
 
 func _model(type: String, paint: Color, coat := "") -> Vehicle:
@@ -79,6 +81,8 @@ func safe_position() -> Vector3:
 
 
 func toggle(kind: String) -> String:
+	if kind=="bus" and not _bus:
+		return "На этом острове нет автобусного маршрута"
 	if not kind.is_empty() and not HINTS.has(kind):
 		return "Выберите транспорт"
 	if not mode.is_empty():
@@ -232,7 +236,7 @@ func _cruise() -> void:
 
 func tick(delta: float) -> void:
 	_clock += delta
-	var length := _street.get_baked_length()
+	var length := _street.get_baked_length() if not _traffic.is_empty() else 0.0
 	for i in _traffic.size():
 		var vehicle := _traffic[i]
 		var gap := fposmod(_distances[(i+1)%_traffic.size()]-_distances[i],length)

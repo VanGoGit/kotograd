@@ -26,7 +26,11 @@ static func blocked(cell: Vector2i) -> bool:
 	return false
 
 
-func build(parent: Node3D, radii: Vector2) -> void:
+func build(parent: Node3D, radii: Vector2, blank := false) -> void:
+	create_gulls(parent)
+	create_rain(parent)
+	if blank:
+		return
 	build_falls(parent)
 	for i in HILLS.size():
 		build_hill(parent,HILLS[i],i)
@@ -36,8 +40,6 @@ func build(parent: Node3D, radii: Vector2) -> void:
 		var a: float = angles[i]
 		var p := Vector3(radii.x*cos(a),0,radii.y*sin(a))*0.958
 		beach(parent,p,-PI/2-a+(-0.49 if i%2 else 0.49),i)
-	create_gulls(parent)
-	create_rain(parent)
 
 
 func feature(parent: Node3D, area: Rect2i, height: float) -> Node3D:
@@ -55,7 +57,8 @@ func weather(rain: float, dusk: float, focus: Vector3, overview: bool) -> void:
 	if shower.visible:
 		shower.position = Vector3(focus.x,0,focus.z)
 		drops.set_shader_parameter("strength",rain)
-	waterfall.set_shader_parameter("evening",dusk)
+	if waterfall.shader:
+		waterfall.set_shader_parameter("evening",dusk)
 	var camera := shower.get_viewport().get_camera_3d()
 	# Вблизи выступов камера иногда проходит сквозь скалу за спиной мэра.
 	for i in features.size():

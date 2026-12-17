@@ -58,6 +58,14 @@ func income() -> int:
 	return 2*residents.size()+4*workers
 
 
+func spending_error(cost: int, housing := false) -> String:
+	if money<cost:
+		return "Не хватает %d монет" % (cost-money)
+	if not housing and residents.is_empty() and orders.is_empty() and money-cost<Town.PRICES[0]:
+		return "Оставьте %d монет на первый дом" % Town.PRICES[0]
+	return ""
+
+
 func register(id: String, title: String, home: Vector2i) -> void:
 	var r := {"id":id,"title":title,"home":home,"job":"Пока без работы","work":null,
 		"love":0,"pet_day":0,"talk_day":0,"quest":0,"wish":residents.size()%REQUESTS.size(),
@@ -168,8 +176,8 @@ func undo(entry: Dictionary) -> void:
 				pending = true
 				break
 		if not pending:
-			for i in range(residents.size()-1,NAMES.size()-1,-1):
-				if residents[i].home==entry.door:
+			for i in range(residents.size()-1,-1,-1):
+				if residents[i].has("serial") and residents[i].home==entry.door:
 					game.cats[i].queue_free()
 					game.cats.remove_at(i)
 					game.paths.remove_at(i)

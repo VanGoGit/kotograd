@@ -3,8 +3,55 @@ extends RefCounted
 const Town = preload("res://scripts/island/town.gd")
 const VERSION := 1
 var path := "user://kotograd_3d_v1.json" if DisplayServer.get_name()!="headless" else ""
+var original := ""
+var slot := 0
 var blocked := false
 var failed := false
+
+
+func slot_path(id: int) -> String:
+	return original if id==0 else original.get_basename()+"_island_%d.json" % id
+
+
+func slot_name(id: int) -> String:
+	return "Котоград" if id==0 else "Остров %d" % id
+
+
+func slots() -> Array[int]:
+	var result: Array[int] = [0]
+	if original.is_empty():
+		return result
+	var prefix := original.get_file().get_basename()+"_island_"
+	for file in DirAccess.get_files_at(original.get_base_dir()):
+		var name := file.trim_suffix(".bak")
+		if name.begins_with(prefix) and name.ends_with(".json"):
+			var id := name.trim_prefix(prefix).trim_suffix(".json").to_int()
+			if id>0 and name==slot_path(id).get_file() and id not in result:
+				result.append(id)
+	if slot not in result:
+		result.append(slot)
+	result.sort()
+	return result
+
+
+func open_selected() -> void:
+	original = path
+	if original.is_empty():
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(original+".cfg")==OK:
+		var id := int(cfg.get_value("maps","selected",0))
+		if id>=0:
+			slot = id
+			path = slot_path(slot)
+
+
+func choose(id: int) -> bool:
+	if original.is_empty() or id<0:
+		return false
+	var cfg := ConfigFile.new()
+	cfg.set_value("maps","selected",id)
+	return cfg.save(original+".cfg")==OK
 
 
 func snapshot(game) -> Dictionary:

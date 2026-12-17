@@ -61,12 +61,30 @@ var has_classic := OS.has_feature("web") and "--pages" in OS.get_cmdline_user_ar
 
 
 func _ready() -> void:
+	storage.open_selected()
+	town.blank = storage.slot>0
 	setup_light()
-	land.build(self)
+	land.build(self,town.blank)
 	add_child(town)
 	add_child(mayor)
 	mayor.setup("ginger",Cat.TUXEDO,true)
 	mayor.position = Town.point(Vector2i(0,5))
+	if not town.blank:
+		add_locals()
+	setup_player()
+	storage.restore(self)
+	if OS.has_feature("web") and not OS.is_userfs_persistent():
+		hud.toast("Браузер не сохраняет этот сеанс")
+	focus = mayor.position
+	dusk = darkness()
+	night = dusk>0.5
+	lighting()
+	position_camera()
+	if town.blank and not storage.blocked and not FileAccess.file_exists(storage.path):
+		save_city.call_deferred()
+
+
+func add_locals() -> void:
 	for data in [
 		["white","f45767",-2,1], ["gray","24b6a2",2,0], ["calico","926ada",4,2],
 		["black","ff9d41",-5,2], ["siamese","56b6e2",2,-4], ["tabby","f68288",0,8],
@@ -82,6 +100,9 @@ func _ready() -> void:
 		cats.append(cat)
 		paths.append([])
 		waits.append(randf()*2.2)
+
+
+func setup_player() -> void:
 	var circle := Town.Props.Shapes.new()
 	circle.disk(0,0.048,0,0.21,0.017,Color("ff9542"))
 	circle.disk(0,0.066,0,0.123,0.012,Color("fff0b5"))
@@ -101,14 +122,22 @@ func _ready() -> void:
 	add_child(transport)
 	transport.setup(self)
 	actions.game = self
-	storage.restore(self)
-	if OS.has_feature("web") and not OS.is_userfs_persistent():
-		hud.toast("Браузер не сохраняет этот сеанс")
-	focus = mayor.position
-	dusk = darkness()
-	night = dusk>0.5
-	lighting()
-	position_camera()
+
+
+func switch_map(id: int) -> void:
+	if id==storage.slot:
+		actions.show("")
+		return
+	save_city()
+	if storage.failed or not storage.choose(id):
+		actions.notice = "Не удалось записать карту. Вы остались здесь."
+		hud.queue_redraw()
+		return
+	var tree := get_tree()
+	if tree.reload_current_scene()!=OK:
+		storage.choose(storage.slot)
+		actions.notice = "Не удалось открыть карту"
+		hud.queue_redraw()
 
 
 func save_city() -> void:
@@ -371,8 +400,9 @@ func update_site() -> void:
 	var result := town.check_site(Town.ITEMS[item],tile,mayor,cats)
 	if result.is_empty() and Town.ITEMS[item] in Town.BUILDINGS and not town.open(Town.door_at(tile,turn)):
 		result = "Поверните вход к свободной клетке"
-	if city.money<Town.PRICES[item]:
-		result = "Не хватает %d монет" % (Town.PRICES[item]-city.money)
+	var cost_error := city.spending_error(Town.PRICES[item],item==0)
+	if cost_error:
+		result = cost_error
 	if reason!=result:
 		reason = result
 		hud.queue_redraw()
@@ -415,7 +445,7 @@ func action(key: String) -> void:
 		actions.show("classic")
 	elif key=="night":
 		city.hour = 10.0 if darkness()>=0.5 else 21.0
-	elif key in ["city","weather"]:
+	elif key in ["city","weather","maps"]:
 		actions.handle(key)
 	elif rooms.active:
 		if key in ["cancel","ok","exit"]:
@@ -425,7 +455,7 @@ func action(key: String) -> void:
 	elif transport.mode and key!="map":
 		if key in ["cancel","ok","rides","walk"]:
 			actions.handle("walk")
-	elif key.is_valid_int() and int(key)>=0 and int(key)<Town.ITEMS.size():
+	elif key.is_valid_int() and int(key)>=0 and int(key)<town.item_count():
 		select(int(key))
 	else:
 		match key:
@@ -569,6 +599,7 @@ func _input(event: InputEvent) -> void:
 			KEY_B: action("build")
 			KEY_N: action("night")
 			KEY_M: action("map")
+			KEY_K: action("maps")
 			KEY_H: action("help")
 			KEY_SPACE: action("jump")
 			KEY_T: action("rides")
@@ -579,6 +610,7 @@ func _input(event: InputEvent) -> void:
 			KEY_Z: action("undo")
 			KEY_R: action("rotate")
 			KEY_E,KEY_ENTER: action("ok")
+			KEY_0: action("9")
 			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9: action(str(event.physical_keycode-KEY_1))
 	elif event is InputEventScreenTouch:
 		if event.index==stick_id:

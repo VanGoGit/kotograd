@@ -143,6 +143,11 @@ func icon(key: String, p: Vector2, tint := INK) -> void:
 				draw_circle(p+Vector2(j*13-6,offset),10,Color("439350") if key=="7" else Color("e4a03e"))
 			if key=="8":
 				draw_circle(p+Vector2(7,-7),6,Color("f37944"))
+		"9":
+			draw_colored_polygon([p+Vector2(-16,-4),p+Vector2(0,-14),p+Vector2(16,-4)],Color("427eab"))
+			for i in [-1,0,1]:
+				draw_rect(Rect2(p+Vector2(i*10-2,-3),Vector2(4,13)),INK)
+			draw_line(p+Vector2(-15,11),p+Vector2(15,11),INK,3)
 
 
 func button(key: String, center: Vector2, active := false) -> void:
@@ -197,7 +202,7 @@ func draw_header(margin: float, small: bool) -> void:
 	if not small:
 		draw_circle(origin+Vector2(29,28),20,ORANGE,true,-1,true)
 		icon("paw",origin+Vector2(29,28),PAPER)
-		label("Котоград",origin+Vector2(58,26),19,INK,false,true)
+		label(game.storage.slot_name(game.storage.slot),origin+Vector2(58,26),18,INK,false,true)
 		label("День %d   ·   %s" % [city.day,time],origin+Vector2(58,44),12,Color("637085"),false)
 		origin.x += 169
 		draw_line(origin+Vector2(0,12),origin+Vector2(0,44),Color("eadaa9"),1.5)
@@ -215,6 +220,10 @@ func draw_header(margin: float, small: bool) -> void:
 		if key=="map" and game.rooms.active:
 			continue
 		button(key,Vector2(width-margin-22-i*50,margin+26),key=="map" and game.overview)
+	if not small:
+		chip("maps","Карты",width-margin-(261 if game.has_classic else 199),margin+26,94)
+	elif message.is_empty():
+		chip("maps","Карты",margin+45,margin+80,90)
 	if game.has_classic and game.item<0 and not game.rooms.active and not game.transport.mode:
 		if width>=440:
 			chip("classic","2D",width-margin-178,margin+26,56)
@@ -278,6 +287,8 @@ func draw_walk(margin: float, small: bool) -> void:
 		chip("pier","Встретить на причале",center,y-116,212,true,14)
 	var has_cat: bool = act.nearby>=0
 	var has_door: bool = not act.building.is_empty()
+	if game.city.residents.is_empty() and game.city.orders.is_empty() and not has_door:
+		chip("first_house","Построить первый дом  ·  65",center,y-62,260,true,14)
 	if has_cat:
 		chip("meet","Поговорить",center-(84 if has_door else 0),y-62,155,true)
 	if has_door:
@@ -286,13 +297,14 @@ func draw_walk(margin: float, small: bool) -> void:
 
 func draw_construction(margin: float,small: bool) -> void:
 	var center := width*0.5
-	var cols := 5 if small else 9
+	var total: int = game.town.item_count()
+	var cols := 5 if small else total
 	var gap := minf((width-20)/cols,81)
 	var y := height-margin-36
 	var row0 := y-(72 if small else 0)
 	card(Rect2(center-gap*cols/2-4,row0-38,gap*cols+8,y-row0+76),PAPER,19)
-	for i in Town.ITEMS.size():
-		var count := 4 if small and i>=5 else cols
+	for i in total:
+		var count := total-5 if small and i>=5 else cols
 		var p := Vector2(center+gap*(i%cols-(count-1)*0.5),row0+floori(float(i)/cols)*72)
 		var rect := Rect2(p-Vector2(gap*0.5-1,34),Vector2(gap-2,68))
 		hits[str(i)] = rect
@@ -332,13 +344,16 @@ func draw_panel() -> void:
 	var lines := []
 	var rows: Array = [] if help else act.rows()
 	match panel:
+		"maps":
+			title = "Мои карты"
+			lines = ["На новом острове будут только мэр и причал.","Каждая карта сохраняется отдельно."]
 		"classic":
 			title = "Котоград в 2D"
 			lines = ["У каждой версии свой город и свои сохранения."]
 		"help":
 			lines = ["WASD, стрелки или клик по земле — идти","Shift — ускорение, пробел — прыжок",
 				"Тяните для поворота, колесо — масштаб","На телефоне ведите пальцем внизу слева",
-				"M — карта, N — свет, P — погода","G — маршруты, T — транспорт, J — просьбы",
+				"K — мои карты, M — обзор, N — свет, P — погода","G — маршруты, T — транспорт, J — просьбы",
 				"E — войти или поговорить, F — к котику","B — стройка, 1–9 — выбрать объект",
 				"WASD двигает проект, R — поворот","E — построить, Z — отменить, Esc — выйти",
 				"Нажмите на казну, чтобы узнать доход"]
@@ -347,7 +362,7 @@ func draw_panel() -> void:
 				"Налоги +%d через %d с   ·   Вакансий %d" % [city.income(),ceili(city.DAY-city.tax_time),city.jobs-city.workers],
 				"2 за жителя и 4 за рабочее место с сотрудником",
 				"Сохранение недоступно" if game.storage.failed or game.storage.blocked else "Автосохранение в этом браузере"]
-		"rides": lines = ["WASD — управление. В автобусе и катере","можно просто любоваться островом."]
+		"rides": lines = ["WASD — управление. Катер идёт по кругу."] if game.town.blank else ["WASD — управление. В автобусе и катере","можно просто любоваться островом."]
 		"guide": lines = ["Персик сам дойдёт до выбранного места."]
 		"chat":
 			var r = city.residents[act.person]
@@ -359,7 +374,7 @@ func draw_panel() -> void:
 				lines.append("Как здорово получилось! Вот ваша награда.")
 			else:
 				lines.append("Спасибо, мэр! Приятно видеть вас снова.")
-		"tasks": lines = ["Выберите жителя, чтобы подойти к нему."]
+		"tasks": lines = ["Жители приплывают после постройки дома."] if city.residents.is_empty() else ["Выберите жителя, чтобы подойти к нему."]
 		"wardrobe","decor": lines = ["В казне %d монет" % city.money]
 	if act.notice and not help:
 		lines.append(act.notice)
@@ -380,7 +395,7 @@ func draw_panel() -> void:
 	for row in rows:
 		var rect := Rect2(box.position.x+17,y-5,w-34,42)
 		hits[row[0]] = rect
-		card(rect,HONEY if hover==row[0] else Color("f6e8cd"),13,false)
+		card(rect,HONEY if hover==row[0] or row[0]=="new_map" else Color("f6e8cd"),13,false)
 		label(row[1],rect.position+Vector2(14,26),14,INK,false,true)
 		var text_w := font.get_string_size(row[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
 		label(row[2],rect.position+Vector2(rect.size.x-14-text_w,26),13,Color("48605e"),false)

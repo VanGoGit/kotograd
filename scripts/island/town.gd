@@ -2,13 +2,14 @@ extends Node3D
 ## Единая сетка для маршрутов, свободного бега и строительства.
 const Props = preload("res://scripts/island/props.gd")
 const Land = preload("res://scripts/island/land.gd")
-const ITEMS := ["house","palm","bench","flowers","shop","cafe","road","hill","sand"]
-const NAMES := ["Домик","Пальма","Скамейка","Клумба","Магазин","Кафе","Улица","Холм","Песок"]
-const PRICES := [65,9,12,6,95,85,3,5,2]
+const ITEMS := ["house","palm","bench","flowers","shop","cafe","road","hill","sand","hall"]
+const NAMES := ["Домик","Пальма","Скамейка","Клумба","Магазин","Кафе","Улица","Холм","Песок","Мэрия"]
+const PRICES := [65,9,12,6,95,85,3,5,2,110]
 const BUILDINGS := ["house","shop","cafe","hall"]
 const GROUND := ["road","hill","sand"]
 const TITLES := {"house":"Домик","hall":"Мэрия","cafe":"Кафе","shop":"Магазин"}
 var grid := AStarGrid2D.new()
+var blank := false
 var glow := StandardMaterial3D.new()
 var placed: Array[Dictionary] = []
 var venues: Array[Dictionary] = []
@@ -49,10 +50,12 @@ func _ready() -> void:
 	for x in range(grid.region.position.x,grid.region.end.x):
 		for z in range(grid.region.position.y,grid.region.end.y):
 			var on_pier := x==0 and z>=Land.PIER_START and z<=Land.PIER_END
-			if Land.scenic_blocked(x,z) or (Land.radius(x,z)>Land.WALK_EDGE and not on_pier):
+			if (not blank and Land.scenic_blocked(x,z)) or (Land.radius(x,z)>Land.WALK_EDGE and not on_pier):
 				grid.set_point_solid(Vector2i(x,z))
-			elif not Land.road(x,z):
+			elif not is_road(Vector2i(x,z)):
 				grid.set_point_weight_scale(Vector2i(x,z),1.35)
+	if blank:
+		return
 	for data in [
 		["cafe",-4,-2,1], ["hall",4,-2,0], ["house",-4,-8,2], ["house",0,-8,0],
 		["house",4,-8,3], ["shop",-10,-2,3], ["lighthouse",17,-13,0], ["fountain",0,-3,0],
@@ -114,7 +117,15 @@ func mark(area: Rect2i, solid: bool) -> void:
 
 
 func is_road(tile: Vector2i) -> bool:
-	return Land.road(tile.x,tile.y) or terrain.get(tile)=="road"
+	return (not blank and Land.road(tile.x,tile.y)) or terrain.get(tile)=="road"
+
+
+func has_venue(kind: String) -> bool:
+	return venues.any(func(v): return v.kind==kind)
+
+
+func item_count() -> int:
+	return ITEMS.size() if blank and not has_venue("hall") else ITEMS.size()-1
 
 
 func ground_height(p: Vector3) -> float:
@@ -140,7 +151,7 @@ func tick(delta: float, rain: float) -> void:
 func add_prop(kind: String, tile: Vector2i, turn := 0, style := 0, new_build := false, instant := false) -> void:
 	var prop := model(kind,style)
 	prop.position = point(tile)
-	prop.position.y = ground_height(prop.position) if terrain.has(tile) else (0.032 if Land.road(tile.x,tile.y) else 0.0)
+	prop.position.y = ground_height(prop.position) if terrain.has(tile) else (0.032 if is_road(tile) else 0.0)
 	prop.rotation.y = turn*PI/2
 	var area := footprint(kind,tile)
 	var entry := {"node":prop,"area":area,"kind":kind,"tile":tile,"turn":turn,"style":style}
@@ -203,6 +214,8 @@ func route(from: Vector3, to: Vector2i) -> Array[Vector2i]:
 
 
 func check_site(kind: String, tile: Vector2i, mayor: Node3D, cats: Array) -> String:
+	if kind=="hall" and has_venue("hall"):
+		return "Мэрия уже построена"
 	if mayor and point(tile).distance_to(mayor.position)>6.6:
 		return "Подойдите поближе"
 	var area := footprint(kind,tile)

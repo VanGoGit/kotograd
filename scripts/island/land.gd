@@ -38,7 +38,7 @@ static func road(x: int, z: int) -> bool:
 	return avenue or square or blocks or (x==0 and z>=-19 and z<=-12)
 
 
-func build(parent: Node3D) -> void:
+func build(parent: Node3D, blank := false) -> void:
 	random.seed = 97
 	var ocean := MeshInstance3D.new()
 	ocean.mesh = PlaneMesh.new()
@@ -69,7 +69,7 @@ func build(parent: Node3D) -> void:
 	# Каменная набережная с бордюром.
 	for z in range(-int(RADII.y),PIER_START):
 		for x in range(-int(RADII.x),int(RADII.x)+1):
-			if not road(x,z):
+			if blank or not road(x,z):
 				continue
 			m.box(Vector3(x,0.008,z),Vector3(1,0.014,1),Color("e6ad7d"))
 			for j in 2:
@@ -86,7 +86,7 @@ func build(parent: Node3D) -> void:
 	for j in 2300:
 		var x := random.randf_range(-RADII.x,RADII.x)*0.87
 		var z := random.randf_range(-RADII.y,RADII.y)*0.87
-		if radius(x,z)>0.86 or road(roundi(x),roundi(z)):
+		if radius(x,z)>0.86 or (not blank and road(roundi(x),roundi(z))):
 			continue
 		var tint := Color("aadb58") if j%2 else Color("75bd46")
 		m.disk(x,0.001,z,random.randf_range(0.05,0.19),0.004,tint,-1,6)
@@ -134,7 +134,7 @@ func build(parent: Node3D) -> void:
 			m.ball(p+offset,Vector3(2.48,random.randf_range(1,2.4),2.48),Color("fff7ec"),9,6)
 	clouds = m.instance(parent)
 	clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	scenery.build(parent,RADII)
+	scenery.build(parent,RADII,blank)
 	for i in 7:
 		m = Shapes.new()
 		var tint := Color("f45347") if i%2 else Color("1e80b0")
