@@ -2,6 +2,7 @@ extends RefCounted
 ## Английский перевод: русская строка -> английская. Сгенерировано из таблицы перевода.
 
 const EN := {
+	"Котоград 3D": "Kotograd 3D",
 	"Терраса с домино · +2 к уюту рядом": "Domino terrace · +2 comfort nearby",
 	"Читальный уголок · +2 к уюту рядом": "Reading corner · +2 comfort nearby",
 	"Рубашка с гибискусами": "Hibiscus shirt",

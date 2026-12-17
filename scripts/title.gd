@@ -93,6 +93,8 @@ func setup(user_interface, w, spr) -> void:
 	_menu_box.add_child(_big("Как играть", func(): ui.open_modal(ui.help_modal)))
 	if not OS.has_feature("web"):
 		_menu_box.add_child(_big("Выйти", _quit))
+	elif "--pages" in OS.get_cmdline_user_args():
+		_menu_box.add_child(_big("Котоград 3D", _open_island))
 
 	# выбор названия нового города
 	_name_box = VBoxContainer.new()
@@ -205,6 +207,12 @@ static func make_logo() -> Control:
 	sub.add_theme_constant_override("outline_size", 9)
 	vb.add_child(sub)
 	return vb
+
+
+func _open_island() -> void:
+	if _btn_continue.visible:
+		world.saves.save_game()
+	JavaScriptBridge.get_interface("window").location.assign("./")
 
 
 func _quit() -> void:

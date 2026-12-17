@@ -18,6 +18,8 @@ concurrency:
 
 env:
   GODOT_VERSION: 4.7.2
+  # Проверенный коммит codex/kotograd-3d. Обновлять при выпуске новой версии острова.
+  ISLAND_SHA: f497d3d002516fc72bb84114646332564fa8b5a4
 
 jobs:
   build:
@@ -65,17 +67,32 @@ jobs:
       - name: Пройтись по интерфейсу
         run: timeout 600 ~/godot/godot --headless --path . -s res://tests/ui_test.gd
 
-      - name: Собрать веб-версию
+      - name: Собрать классический город из main
         run: |
           mkdir -p build/web
-          ~/godot/godot --headless --path . --export-release "Web" build/web/index.html
-          test -f build/web/index.wasm
+          touch build/.gdignore
+          ~/godot/godot --headless --path . --export-pack "Web" build/web/classic.pck
+          test -s build/web/classic.pck
 
-      - name: Метка версии, чтобы браузер не брал старую игру из кэша
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ISLAND_SHA }}
+          path: build/island
+          persist-credentials: false
+
+      - name: Проверить 3D-остров
+        working-directory: build/island
         run: |
-          v=${GITHUB_SHA::8}
-          sed -i "s/\"executable\":\"index\",/\"executable\":\"index\",\"mainPack\":\"index.pck?v=$v\",/; s/\"fileSizes\":{\"index.pck\":/\"fileSizes\":{\"index.pck?v=$v\":/" build/web/index.html
-          grep -q "index.pck?v=$v" build/web/index.html
+          ~/godot/godot --headless --path . --import
+          for test in island city3d interiors transport scenery; do
+            timeout 180 ~/godot/godot --headless --path . -s "res://tests/${test}_test.gd"
+          done
+
+      - name: Собрать 3D и подготовить обе страницы
+        run: |
+          ~/godot/godot --headless --path build/island --export-release "Web" "$GITHUB_WORKSPACE/build/web/index.html"
+          test -s build/web/index.wasm
+          python3 .github/prepare_pages.py
 
       - uses: actions/upload-pages-artifact@v3
         with:
