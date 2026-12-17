@@ -85,6 +85,27 @@ func run() -> void:
 		tap(KEY_E)
 		check(not town.open(spot) and game.item==-1,"Не построен объект с клавишей "+str(code))
 		tap(KEY_Z)
+	for code in [KEY_7,KEY_8,KEY_9]:
+		tap(code)
+		var tile: Vector2i = game.tile
+		var balance: int = game.city.money
+		var kind: String = Town.ITEMS[game.item]
+		tap(KEY_E)
+		check(town.terrain.get(tile)==kind and town.can_move(town.spot(tile)),"Нельзя пройти по участку "+kind)
+		check(game.item>=0 and game.tile!=tile,"Не продолжена укладка покрытия")
+		check(town.is_road(tile)==(kind=="road"),"Неверный тип покрытия")
+		tap(KEY_Z)
+		check(game.city.money==balance and not town.terrain.has(tile),"Не отменено покрытие "+kind)
+		tap(KEY_ESCAPE)
+	tap(KEY_SPACE)
+	check(mayor.position.y>origin.y,"Мэр не прыгнул")
+	for i in 20:
+		game._process(0.05)
+	check(mayor.position.is_equal_approx(origin),"Мэр не приземлился")
+	tap(KEY_J)
+	tap(KEY_B)
+	check(game.item==-1 and game.actions.panel=="tasks","Стройка открылась поверх журнала")
+	tap(KEY_ESCAPE)
 	tap(KEY_B)
 	tap(KEY_ESCAPE)
 	key(KEY_W,true)

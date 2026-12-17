@@ -1,5 +1,6 @@
 extends RefCounted
 const Shapes = preload("res://scripts/island/shapes.gd")
+const Scenery = preload("res://scripts/island/scenery.gd")
 const RADII := Vector2(30,25)
 const PIER_START := 21
 const PIER_END := 29
@@ -12,6 +13,9 @@ var random := RandomNumberGenerator.new()
 var sea := ShaderMaterial.new()
 var boats: Array[Node3D] = []
 var clouds: MeshInstance3D
+var scenery := Scenery.new()
+var rain_level := 0.0
+var wind := 0.0
 var time := 0.0
 
 
@@ -21,6 +25,10 @@ static func radius(x: float, z: float) -> float:
 
 static func shore(angle: float) -> Vector3:
 	return Vector3(RADII.x*cos(angle),0,RADII.y*sin(angle))
+
+
+static func scenic_blocked(x: int, z: int) -> bool:
+	return Scenery.blocked(Vector2i(x,z))
 
 
 static func road(x: int, z: int) -> bool:
@@ -35,6 +43,8 @@ func build(parent: Node3D) -> void:
 	var ocean := MeshInstance3D.new()
 	ocean.mesh = PlaneMesh.new()
 	ocean.mesh.size = Vector2(280,280)
+	ocean.mesh.subdivide_width = 103
+	ocean.mesh.subdivide_depth = 103
 	ocean.position.y = -0.51
 	sea.shader = preload("res://scripts/island/sea.gdshader")
 	sea.set_shader_parameter("island_radii",RADII)
@@ -124,6 +134,7 @@ func build(parent: Node3D) -> void:
 			m.ball(p+offset,Vector3(2.48,random.randf_range(1,2.4),2.48),Color("fff7ec"),9,6)
 	clouds = m.instance(parent)
 	clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scenery.build(parent,RADII)
 	for i in 7:
 		m = Shapes.new()
 		var tint := Color("f45347") if i%2 else Color("1e80b0")
@@ -140,9 +151,20 @@ func build(parent: Node3D) -> void:
 		boats.append(m.instance(parent))
 
 
+func set_weather(rain: float, dusk: float, focus: Vector3, overview: bool) -> void:
+	rain_level = rain
+	sea.set_shader_parameter("rain",rain)
+	sea.set_shader_parameter("evening",dusk)
+	clouds.material_override.albedo_color = Color.WHITE.lerp(Color("8c9bbb"),rain)
+	scenery.weather(rain,dusk,focus,overview)
+
+
 func animate(delta: float) -> void:
 	time += delta
-	clouds.rotation.y = time*0.006
+	wind += delta*(0.012+rain_level*0.021)
+	clouds.rotation.y = wind
+	clouds.position.y = -2.0*rain_level+0.65*sin(wind*4)
+	scenery.animate(time)
 	for i in boats.size():
 		var a := i*TAU/boats.size()+time*0.027+0.345
 		var boat := boats[i]

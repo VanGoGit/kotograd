@@ -2,11 +2,19 @@ extends Node3D
 ## Единая сетка для маршрутов, свободного бега и строительства.
 const Props = preload("res://scripts/island/props.gd")
 const Land = preload("res://scripts/island/land.gd")
-const ITEMS := ["house","palm","bench","flowers"]
-const NAMES := ["Домик","Пальма","Скамейка","Клумба"]
+const ITEMS := ["house","palm","bench","flowers","shop","cafe","road","hill","sand"]
+const NAMES := ["Домик","Пальма","Скамейка","Клумба","Магазин","Кафе","Улица","Холм","Песок"]
+const PRICES := [65,9,12,6,95,85,3,5,2]
+const BUILDINGS := ["house","shop","cafe","hall"]
+const GROUND := ["road","hill","sand"]
+const TITLES := {"house":"Домик","hall":"Мэрия","cafe":"Кафе","shop":"Магазин"}
 var grid := AStarGrid2D.new()
 var glow := StandardMaterial3D.new()
 var placed: Array[Dictionary] = []
+var venues: Array[Dictionary] = []
+var terrain := {}
+var palms: Array[Node3D] = []
+var wind := 0.0
 var tall: Array[Node3D] = []
 var preview: Node3D
 var ghost := StandardMaterial3D.new()
@@ -20,6 +28,10 @@ static func cell(p: Vector3) -> Vector2i:
 
 static func point(tile: Vector2i) -> Vector3:
 	return Vector3(tile.x,0.033,tile.y)
+
+
+static func door_at(tile: Vector2i, turn: int) -> Vector2i:
+	return tile + [Vector2i.DOWN,Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT][turn%4]*2
 
 
 func _ready() -> void:
@@ -37,11 +49,13 @@ func _ready() -> void:
 	for x in range(grid.region.position.x,grid.region.end.x):
 		for z in range(grid.region.position.y,grid.region.end.y):
 			var on_pier := x==0 and z>=Land.PIER_START and z<=Land.PIER_END
-			if Land.radius(x,z)>Land.WALK_EDGE and not on_pier:
+			if Land.scenic_blocked(x,z) or (Land.radius(x,z)>Land.WALK_EDGE and not on_pier):
 				grid.set_point_solid(Vector2i(x,z))
+			elif not Land.road(x,z):
+				grid.set_point_weight_scale(Vector2i(x,z),1.35)
 	for data in [
-		["cafe",-4,-2,1], ["house",4,-2,0], ["house",-4,-8,2], ["house",0,-8,0],
-		["house",4,-8,3], ["house",-10,-2,3], ["lighthouse",17,-13,0], ["fountain",0,-3,0],
+		["cafe",-4,-2,1], ["hall",4,-2,0], ["house",-4,-8,2], ["house",0,-8,0],
+		["house",4,-8,3], ["shop",-10,-2,3], ["lighthouse",17,-13,0], ["fountain",0,-3,0],
 		["house",9,5,1], ["house",-9,5,0], ["house",10,-6,2], ["cafe",-18,-2,3],
 		["house",-10,-14,1], ["house",10,-14,0], ["cafe",4,15,2], ["house",-5,15,3]
 	]:
@@ -77,6 +91,9 @@ func model(kind: String, style: int) -> Node3D:
 	var props := Props.new()
 	match kind:
 		"house","cafe": props.house(style,kind=="cafe")
+		"hall": props.hall()
+		"shop": props.shop()
+		"road","sand","hill": props.ground_tile(kind)
 		"palm": props.palm(3.21+style*0.163)
 		"flowers": props.flowers()
 		"bench": props.bench()
@@ -88,7 +105,7 @@ func model(kind: String, style: int) -> Node3D:
 
 
 func footprint(kind: String, center: Vector2i) -> Rect2i:
-	var radius := 1 if kind in ["house","cafe","lighthouse","fountain"] else 0
+	var radius := 1 if kind in BUILDINGS or kind in ["lighthouse","fountain"] else 0
 	return Rect2i(center-Vector2i.ONE*radius,Vector2i.ONE*(2*radius+1))
 
 
@@ -96,19 +113,54 @@ func mark(area: Rect2i, solid: bool) -> void:
 	grid.fill_solid_region(area,solid)
 
 
-func add_prop(kind: String, tile: Vector2i, turn := 0, style := 0, new_build := false) -> void:
+func is_road(tile: Vector2i) -> bool:
+	return Land.road(tile.x,tile.y) or terrain.get(tile)=="road"
+
+
+func ground_height(p: Vector3) -> float:
+	match terrain.get(cell(p),""):
+		"hill": return 0.46
+		"road": return 0.058
+		"sand": return 0.051
+	return 0.033
+
+
+func spot(tile: Vector2i) -> Vector3:
+	var p := point(tile)
+	p.y = ground_height(p)
+	return p
+
+
+func tick(delta: float, rain: float) -> void:
+	wind += delta*(1.55+rain)
+	for palm in palms:
+		palm.rotation.z = sin(wind+palm.position.x*0.41+palm.position.z*0.22)*(0.026+rain*0.036)
+
+
+func add_prop(kind: String, tile: Vector2i, turn := 0, style := 0, new_build := false, instant := false) -> void:
 	var prop := model(kind,style)
 	prop.position = point(tile)
-	prop.position.y = 0.0 if not Land.road(tile.x,tile.y) else 0.032
+	prop.position.y = ground_height(prop.position) if terrain.has(tile) else (0.032 if Land.road(tile.x,tile.y) else 0.0)
 	prop.rotation.y = turn*PI/2
 	var area := footprint(kind,tile)
-	mark(area,true)
-	if kind not in ["flowers","bench"]:
+	var entry := {"node":prop,"area":area,"kind":kind,"tile":tile,"turn":turn,"style":style}
+	if kind in GROUND:
+		terrain[tile] = kind
+		grid.set_point_weight_scale(tile,1.0 if kind=="road" else (2.1 if kind=="hill" else 1.6))
+	else:
+		mark(area,true)
+	if kind in BUILDINGS:
+		entry.door = door_at(tile,turn)
+		venues.append(entry)
+	if kind=="palm":
+		palms.append(prop)
+	if kind not in GROUND and kind not in ["flowers","bench"]:
 		prop.set_meta("height",6.4 if kind=="lighthouse" else (2.76 if kind=="lamp" else 3.65))
 		prop.set_meta("width",1.56 if area.size.x==3 else 0.34)
 		tall.append(prop)
 	if new_build:
-		placed.append({"node":prop,"area":area})
+		placed.append(entry)
+	if new_build and not instant and kind not in GROUND:
 		prop.scale = Vector3.ONE*0.01
 		var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tween.tween_property(prop,"scale",Vector3.ONE,0.36)
@@ -118,7 +170,13 @@ func undo() -> void:
 	if placed.is_empty():
 		return
 	var last: Dictionary = placed.pop_back()
-	mark(last.area,false)
+	if last.kind in GROUND:
+		terrain.erase(last.tile)
+		grid.set_point_weight_scale(last.tile,1.35)
+	else:
+		mark(last.area,false)
+	venues.erase(last)
+	palms.erase(last.node)
 	tall.erase(last.node)
 	last.node.queue_free()
 
@@ -145,22 +203,54 @@ func route(from: Vector3, to: Vector2i) -> Array[Vector2i]:
 
 
 func check_site(kind: String, tile: Vector2i, mayor: Node3D, cats: Array) -> String:
-	if point(tile).distance_to(mayor.position)>6.6:
+	if mayor and point(tile).distance_to(mayor.position)>6.6:
 		return "Подойдите поближе"
 	var area := footprint(kind,tile)
 	for x in range(area.position.x,area.end.x):
 		for z in range(area.position.y,area.end.y):
 			if Land.radius(x,z)>0.84 or z>=Land.PIER_START:
 				return "Слишком близко к воде"
-			if Land.road(x,z):
+			var part := Vector2i(x,z)
+			if is_road(part):
 				return "Оставьте улицу свободной"
-			if not open(Vector2i(x,z)):
+			if terrain.has(part) and (kind in GROUND or terrain.get(part)!=terrain.get(tile)):
+				return "Выберите ровный участок"
+			if terrain.has(tile) and not terrain.has(part):
+				return "Выберите ровный участок"
+			if not open(part):
 				return "Здесь уже занято"
+	if not mayor:
+		return ""
+	if kind not in GROUND:
+		for v in venues:
+			if area.has_point(v.door):
+				return "Оставьте проход к зданию"
 	for actor in cats + [mayor]:
 		var d: Vector3 = actor.position-point(tile)
 		if maxf(absf(d.x),absf(d.z)) < area.size.x*0.5+0.38:
 			return "Здесь стоит котик"
 	return ""
+
+
+func access_error(kind: String, tile: Vector2i, turn: int, mayor: Node3D) -> String:
+	if kind in GROUND:
+		return ""
+	var area := footprint(kind,tile)
+	var pier := Vector2i(0,Land.PIER_START)
+	var door := door_at(tile,turn)
+	mark(area,true)
+	var error := ""
+	if kind in BUILDINGS and (not open(door) or grid.get_id_path(pier,door).is_empty()):
+		error = "Поверните вход к свободной клетке"
+	elif grid.get_id_path(pier,cell(mayor.position)).is_empty():
+		error = "Не перекрывайте дорогу к причалу"
+	else:
+		for v in venues:
+			if area.has_point(v.door) or grid.get_id_path(pier,v.door).is_empty():
+				error = "Оставьте проход к зданию"
+				break
+	mark(area,false)
+	return error
 
 
 func setup_markers() -> void:
@@ -190,7 +280,7 @@ func show_sites(kind: String, mayor: Node3D, cats: Array) -> Array[Vector2i]:
 		for z in range(-7,8):
 			var tile := origin+Vector2i(x,z)
 			if check_site(kind,tile,mayor,cats).is_empty():
-				markers.multimesh.set_instance_transform(sites.size(),Transform3D(Basis.IDENTITY,point(tile)+Vector3.UP*0.042))
+				markers.multimesh.set_instance_transform(sites.size(),Transform3D(Basis.IDENTITY,spot(tile)+Vector3.UP*0.042))
 				sites.append(tile)
 	markers.multimesh.visible_instance_count = sites.size()
 	markers.show()
@@ -218,7 +308,7 @@ func show_preview(kind: String, style: int) -> void:
 
 
 func update_preview(tile: Vector2i, turn: int, valid: bool) -> void:
-	preview.position = point(tile)
+	preview.position = spot(tile)
 	preview.rotation.y = turn*PI/2
 	ghost.albedo_color = Color("b0ffe4bd") if valid else Color("ff615579")
 	outline.albedo_color = Color("00bd73") if valid else Color("f3343f")

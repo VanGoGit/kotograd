@@ -109,6 +109,56 @@ func house(style: int, cafe := false) -> void:
 			m.ball(Vector3(x,1.53,1.75),Vector3(0.122,0.104,0.045),tint,8,4)
 
 
+func hall() -> void:
+	house(0)
+	for s in [-1,1]:
+		m.disk(1.165*s,0,1.405,0.101,1.78,CREAM)
+		m.disk(1.165*s,0,1.405,0.154,0.205,WOOD)
+	m.box(Vector3(0,1.755,1.334),Vector3(2.69,0.154,0.601),CREAM)
+	m.box(Vector3(0,1.787,1.683),Vector3(1.45,0.207,0.105),JADE)
+	for s in [-1,1]:
+		m.ball(Vector3(s*0.62,1.79,1.751),Vector3.ONE*0.049,SUN)
+	m.rod(Vector3(0,2.25,1.324),Vector3(0,2.25,1.49),0.408,WOOD,-1,20)
+	m.rod(Vector3(0,2.25,1.49),Vector3(0,2.25,1.50),0.355,CREAM,-1,20)
+	for i in 12:
+		m.ball(Vector3(sin(i*PI/6)*0.304,2.25+cos(i*PI/6)*0.304,1.513),Vector3.ONE*0.021,INK,6,4)
+	for p in [Vector3(0.167,2.39,1.529),Vector3(-0.2,2.4,1.529)]:
+		m.rod(Vector3(0,2.25,1.529),p,0.024,INK)
+	m.disk(0,3.073,0,0.035,1.23,INK)
+	m.box(Vector3(0.46,4.027,0),Vector3(0.921,0.50,0.051),JADE)
+	for s in [-1,1]:
+		paw(Vector3(0.469,4.0,0.04*s),0.133,CREAM)
+	m.ball(Vector3(0,4.323,0),Vector3.ONE*0.089,SUN)
+
+
+func shop() -> void:
+	house(3)
+	for i in 9:
+		var tint := JADE if i%2==0 else CREAM
+		m.box(Vector3((i-4)*0.294,1.61,1.396),Vector3(0.295,0.119,0.506),tint,Basis(Vector3.RIGHT,0.38))
+	for s in [-1,1]:
+		m.box(Vector3(0.863*s,0.264,1.463),Vector3(0.709,0.413,0.376),WOOD)
+		for i in 4:
+			m.ball(Vector3(0.863*s+(i-1.5)*0.166,0.507,1.464),Vector3.ONE*0.115,CORAL if s==1 else SUN,7,5)
+
+
+func ground_tile(kind: String) -> void:
+	match kind:
+		"road":
+			m.box(Vector3(0,0.018,0),Vector3(1,0.042,1),BARK)
+			for i in [-1,1]:
+				for j in [-1,1]:
+					m.box(Vector3(i*0.25,0.045,j*0.25),Vector3(0.486,0.019,0.486),
+						Color("ffc992") if i==j else Color("f5bd82"))
+		"sand":
+			m.box(Vector3(0,0.024,0),Vector3(1,0.049,1),Color("ffdb91"))
+			for j in 3:
+				m.disk(j*0.224-0.207,0.05,cos(j*3.1)*0.23,0.06,0.005,CREAM,-1,6)
+		"hill":
+			m.box(Vector3(0,0.187,0),Vector3(1,0.374,1),Color("bd8054"))
+			m.box(Vector3(0,0.388,0),Vector3(1,0.14,1),Color("79bb51"))
+
+
 func palm(height := 3.2) -> void:
 	var prev := Vector3.ZERO
 	for j in 8:

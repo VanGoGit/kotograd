@@ -6,7 +6,6 @@ if not exist "build\3d\index.html" (
   pause
   exit /b 1
 )
-cd build\3d
-python -c "import http.server as http, webbrowser; server = http.ThreadingHTTPServer(('127.0.0.1',0),http.SimpleHTTPRequestHandler); url = f'http://127.0.0.1:{server.server_port}/'; print(url, ' - Ctrl+C to stop'); webbrowser.open(url); server.serve_forever()"
+python play_3d.py
 if errorlevel 1 pause
 popd

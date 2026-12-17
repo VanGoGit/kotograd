@@ -5,7 +5,8 @@ const PAPER := Color("fff9e9")
 const HONEY := Color("ffcb51")
 const ORANGE := Color("ea7946")
 const SHADOW := Color("24314e3e")
-const LABELS := ["Домик","Пальма","Скамейка","Клумба"]
+const Town = preload("res://scripts/island/town.gd")
+const Civic = preload("res://scripts/island/civic.gd")
 var game
 var hits := {}
 var font := FontVariation.new()
@@ -47,7 +48,7 @@ func hit(p: Vector2) -> String:
 	for key in hits:
 		if hits[key].has_point(p/unit):
 			return key
-	return "dismiss" if help else ""
+	return "dismiss" if help or game.actions.panel else ""
 
 
 func label(s: String, p: Vector2, pixels := 16, tint := INK, center := true, bold := false) -> void:
@@ -126,6 +127,22 @@ func icon(key: String, p: Vector2, tint := INK) -> void:
 			for i in 6:
 				draw_circle(p+Vector2(0,-3)+Vector2.RIGHT.rotated(i*PI/3)*8,5.5,Color("f45e79"),true,-1,true)
 			draw_circle(p+Vector2(0,-3),5,HONEY)
+		"4","5":
+			draw_rect(Rect2(p+Vector2(-13,-8),Vector2(26,21)),Color("fdcb80"))
+			draw_rect(Rect2(p+Vector2(-9,0),Vector2(18,9)),Color("2d6079"))
+			for j in 5:
+				var c := Color("158777") if key=="4" else Color("f24e4c")
+				draw_rect(Rect2(p+Vector2(-15+6*j,-12),Vector2(6,11)),c if j%2==0 else PAPER)
+		"6":
+			draw_rect(Rect2(p+Vector2(-12,-14),Vector2(24,28)),Color("686f84"))
+			for j in 3:
+				draw_rect(Rect2(p+Vector2(-2,-13+j*10),Vector2(4,6)),PAPER)
+		"7","8":
+			for j in 2:
+				var offset := 1-j*5 if key=="7" else 7-j*2
+				draw_circle(p+Vector2(j*13-6,offset),10,Color("439350") if key=="7" else Color("e4a03e"))
+			if key=="8":
+				draw_circle(p+Vector2(7,-7),6,Color("f37944"))
 
 
 func button(key: String, center: Vector2, active := false) -> void:
@@ -143,73 +160,220 @@ func _draw() -> void:
 		return
 	hits.clear()
 	unit = clampf(minf(size.x/1130.0,size.y/710.0),0.94,1.52)
-	unit = minf(unit,minf(size.x/366.0,size.y/340.0))
+	unit = minf(unit,minf(size.x/372.0,size.y/408.0))
 	width = size.x/unit
 	height = size.y/unit
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*unit)
-	var small := width<710
-	var margin := 12.0 if small else 24.0
+	var small := width<795
+	var margin := 12.0 if small else 22.0
 	var center := width*0.5
-	var corner := Vector2(margin,margin)
-	card(Rect2(corner,Vector2(173,57)),PAPER,23)
-	draw_circle(corner+Vector2(29,28),20,ORANGE,true,-1,true)
-	icon("paw",corner+Vector2(29,28),PAPER)
-	label("Котоград",corner+Vector2(57,27),20,INK,false,true)
-	label("Мэр Персик",corner+Vector2(58,44),12,Color("657586"),false)
-	var right := width-margin-22
-	if not help:
-		for i in 3:
-			var key: String = ["help","night","map"][i]
-			button(key,Vector2(right-i*53,margin+23),key=="map" and game.overview)
-		if game.item==-1:
-			var rect := Rect2(center-87,height-margin-55,174,55)
-			hits["build"] = rect
-			card(rect,Color("ffdc79") if hover=="build" else HONEY,21)
-			icon("build",rect.position+Vector2(30,28))
-			label("Строить",rect.position+Vector2(54,35),20,INK,false,true)
-			if not small:
-				var p := Vector2(margin,height-margin-40)
-				card(Rect2(p,Vector2(232,40)),Color("1e3244cf"),17,false)
-				label("WASD  ·  Бег     ЛКМ  ·  Идти",p+Vector2(116,25),14,PAPER)
-				p.x = width-margin-219
-				card(Rect2(p,Vector2(219,40)),Color("1e3244cf"),17,false)
-				label("Тяните для поворота камеры",p+Vector2(109,25),13,PAPER)
-		else:
-			var gap := 65.0 if small else 82.0
-			var y := height-margin-34
-			card(Rect2(center-gap*2-5,y-37,gap*4+10,74),PAPER,20)
-			for i in 4:
-				var pos := Vector2(center+gap*(i-1.5),y)
-				var rect := Rect2(pos-Vector2(gap*0.5-2,32),Vector2(gap-4,64))
-				hits[str(i)] = rect
-				if game.item==i or hover==str(i):
-					card(rect,HONEY if game.item==i else Color("fae3c2"),16,false)
-				icon(str(i),pos-Vector2(0,8))
-				label(LABELS[i],pos+Vector2(0,22),11 if small else 13)
-			for i in 4:
-				var key: String = ["cancel","undo","rotate","ok"][i]
-				var pos := Vector2(center+gap*(i-1.5),y-70) if small else Vector2(
-					center+signf(i-1.5)*(gap*2+37+(54 if i in [0,3] else 0)),y)
-				if key!="undo" or not game.town.placed.is_empty():
-					button(key,pos)
-			var hint := "Нажмите на + или двигайте стрелками" if small else "Щёлкните по земле или двигайте постройку клавишами WASD и стрелками"
-			var detail: String = game.reason if game.reason else ("Нажмите ✓, чтобы построить" if small else "R  Повернуть      E  Построить      Esc  Выйти")
-			var w := 324 if small else 590
-			var yy := y-157 if small else y-108
-			card(Rect2(center-w*0.5,yy,w,57),Color("23364af2"),17,false)
-			label(hint,Vector2(center,yy+22),13 if small else 14,PAPER)
-			label(detail,Vector2(center,yy+43),14,HONEY if not game.reason else Color("ffac93"))
-		if not message.is_empty():
-			var w := minf(328,width-16)
-			card(Rect2(center-w/2,margin+66 if small else margin,w,38),INK,18)
-			label(message,Vector2(center,margin+(91 if small else 25)),15,PAPER)
+	if help or game.actions.panel:
+		draw_panel()
+		return
+	draw_header(margin,small)
+	if game.item==-1:
+		draw_walk(margin,small)
 	else:
-		draw_rect(Rect2(0,0,width,height),Color("17344f77"))
-		var p := Vector2(center,height*0.5)
-		var w := minf(480,width-18)
-		card(Rect2(p-Vector2(w/2,157),Vector2(w,314)),PAPER,27)
-		button("cancel",p+Vector2(w/2-32,-124))
-		label("Как играть",p-Vector2(0,107),24,INK,true,true)
-		var lines := ["WASD или стрелки — бежать", "Нажмите на землю, чтобы идти", "Тяните для поворота, колесо — масштаб", "M — обзор острова, N — смена света", "B — стройка, 1–4 — выбор, R — поворот", "В стройке WASD и стрелки двигают проект", "Нажмите на + и подтвердите ✓ или E", "Z — отмена постройки, Esc — выход"]
-		for i in lines.size():
-			label(lines[i],p+Vector2(0,i*28-64),14 if small else 16)
+		draw_construction(margin,small)
+	if not message.is_empty():
+		var w := minf(384,width-16)
+		var y := margin+66 if width<1130 else margin+10
+		card(Rect2(center-w*0.5,y,w,38),INK,18)
+		label(message,Vector2(center,y+25),14,PAPER)
+	if game.stick_id>=0:
+		var at: Vector2 = game.stick_center/unit
+		draw_circle(at,51,Color("28496477"))
+		draw_circle(at+game.joystick*36,21,PAPER)
+
+
+func draw_header(margin: float, small: bool) -> void:
+	var city = game.city
+	var origin := Vector2(margin,margin)
+	var w := 199 if small else 353
+	var rect := Rect2(origin,Vector2(w,56))
+	hits["city"] = rect
+	card(rect,PAPER,21)
+	var time := "%02d:%02d" % [int(city.hour),int(city.hour*60)%60]
+	if not small:
+		draw_circle(origin+Vector2(29,28),20,ORANGE,true,-1,true)
+		icon("paw",origin+Vector2(29,28),PAPER)
+		label("Котоград",origin+Vector2(58,26),19,INK,false,true)
+		label("День %d   ·   %s" % [city.day,time],origin+Vector2(58,44),12,Color("637085"),false)
+		origin.x += 169
+		draw_line(origin+Vector2(0,12),origin+Vector2(0,44),Color("eadaa9"),1.5)
+	var coin := origin+Vector2(22,27)
+	draw_circle(coin,12,Color("dd8828"),true,-1,true)
+	draw_circle(coin,9,HONEY,true,-1,true)
+	draw_line(coin-Vector2(0,5),coin+Vector2(0,5),Color("c97819"),3)
+	label(str(city.money),origin+Vector2(40,31 if small else 35),18,INK,false,true)
+	icon("paw",origin+Vector2(121,26),ORANGE)
+	label(str(city.residents.size()),origin+Vector2(142,31 if small else 35),18,INK,false,true)
+	if small:
+		label("День %d   ·   %s" % [city.day,time],origin+Vector2(98,49),11)
+	for i in 3:
+		var key: String = ["help","night","map"][i]
+		if key=="map" and game.rooms.active:
+			continue
+		button(key,Vector2(width-margin-22-i*50,margin+26),key=="map" and game.overview)
+	if not small and game.item<0 and not game.rooms.active and not game.transport.mode:
+		var p := Vector2(margin,margin+67)
+		var text := "+%d за день   ·   %d/%d рабочих мест" % [city.income(),city.workers,city.jobs]
+		card(Rect2(p,Vector2(252,32)),Color("20364ad9"),14,false)
+		label(text,p+Vector2(126,21),13,PAPER)
+
+
+func chip(key: String, title: String, x: float, y: float, w: float, main := false, pixels := 15) -> void:
+	var rect := Rect2(x-w/2,y-22,w,44)
+	hits[key] = rect
+	card(rect,HONEY if main or hover==key else PAPER,16)
+	if key=="jump":
+		path(Vector2(x,y),[Vector2(-9,-1),Vector2(0,-10),Vector2(9,-1)],INK,3)
+		draw_line(Vector2(x,y-10),Vector2(x,y+7),INK,3,true)
+		draw_line(Vector2(x-8,y+11),Vector2(x+8,y+11),INK,2,true)
+	else:
+		label(title,Vector2(x,y+5),pixels,INK,true,main)
+
+
+func draw_walk(margin: float, small: bool) -> void:
+	var center := width*0.5
+	var y := height-margin-23
+	var act = game.actions
+	if game.rooms.active:
+		var room: String = game.rooms.kind
+		card(Rect2(center-86,margin+67,172,40),INK,17)
+		label(Town.TITLES[room],Vector2(center,margin+94),19,PAPER,true,true)
+		if room in ["hall","shop"]:
+			chip("exit","На улицу",center-92,y,130)
+			chip("decor" if room=="hall" else "wardrobe","Обставить" if room=="hall" else "Гардероб",center+71,y,177,true)
+		else:
+			chip("exit","На улицу",center,y,151,true)
+		return
+	if game.transport.mode:
+		chip("walk","Выйти  ·  "+game.actions.RIDES[game.transport.mode],center,y,236,true)
+		return
+	if small:
+		chip("guide","Куда",center-143,y,60,false,13)
+		chip("rides","Ехать",center-75,y,66,false,13)
+		chip("build","Строить",center+9,y,92,true,14)
+		chip("tasks","Дела",center+93,y,62,false,13)
+		chip("jump","",center+153,y,44)
+	else:
+		chip("guide","Куда пойти",center-236,y,139)
+		chip("rides","Транспорт",center-96,y,126)
+		var rect := Rect2(center-22,y-26,161,52)
+		hits["build"] = rect
+		card(rect,Color("ffdf80") if hover=="build" else HONEY,19)
+		icon("build",rect.position+Vector2(28,27))
+		label("Строить",rect.position+Vector2(52,33),19,INK,false,true)
+		chip("tasks","Просьбы",center+207,y,115)
+		chip("jump","",center+299,y,49)
+	if game.overview:
+		return
+	if game.city.orders.size()>0:
+		chip("pier","Встретить на причале",center,y-116,212,true,14)
+	var has_cat: bool = act.nearby>=0
+	var has_door: bool = not act.building.is_empty()
+	if has_cat:
+		chip("meet","Поговорить",center-(84 if has_door else 0),y-62,155,true)
+	if has_door:
+		chip("enter","Войти · "+Town.TITLES[act.building.kind],center+(81 if has_cat else 0),y-62,160,true,14)
+
+
+func draw_construction(margin: float,small: bool) -> void:
+	var center := width*0.5
+	var cols := 5 if small else 9
+	var gap := minf((width-20)/cols,81)
+	var y := height-margin-36
+	var row0 := y-(72 if small else 0)
+	card(Rect2(center-gap*cols/2-4,row0-38,gap*cols+8,y-row0+76),PAPER,19)
+	for i in Town.ITEMS.size():
+		var count := 4 if small and i>=5 else cols
+		var p := Vector2(center+gap*(i%cols-(count-1)*0.5),row0+floori(float(i)/cols)*72)
+		var rect := Rect2(p-Vector2(gap*0.5-1,34),Vector2(gap-2,68))
+		hits[str(i)] = rect
+		if game.item==i or hover==str(i):
+			card(rect,HONEY if game.item==i else Color("fae3c2"),13,false)
+		draw_set_transform((p-Vector2(0,15))*unit,0,Vector2.ONE*unit*0.82)
+		icon(str(i),Vector2.ZERO)
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*unit)
+		label(Town.NAMES[i],p+Vector2(0,12),11 if small else 12,INK,true,true)
+		label(str(Town.PRICES[i])+" м.",p+Vector2(0,27),11,Color("70512d"))
+	var hint := "Место — «+» или стрелки.  R — поворот" if small else "Выберите «+» или двигайте проект стрелками"
+	var detail: String = game.reason if game.reason else ("Галочка — построить" if small else "R   Повернуть      E   Построить      Esc   Выйти")
+	if game.town.markers.multimesh.visible_instance_count==0:
+		hint = "Рядом нет свободного участка"
+		detail = "Нажмите крестик и подойдите к газону" if small else "Нажмите Esc и подойдите к свободному газону"
+	var w := 334 if small else 424
+	var yy := row0-(148 if small else 109)
+	card(Rect2(center-w/2,yy,w,55),Color("23364af2"),17,false)
+	label(hint,Vector2(center,yy+22),13 if small else 14,PAPER)
+	label(detail,Vector2(center,yy+42),13,HONEY if not game.reason else Color("ffac93"))
+	for i in 4:
+		var key: String = ["cancel","undo","rotate","ok"][i]
+		if key=="undo" and game.town.placed.size()<=game.city.locked:
+			continue
+		var pos := Vector2(center+gap*(i-1.5),row0-66) if small else Vector2(
+			center+signf(i-1.5)*(w/2+34+(52 if i in [0,3] else 0)),row0-80)
+		button(key,pos)
+
+
+func draw_panel() -> void:
+	var act = game.actions
+	var city = game.city
+	var panel: String = "help" if help else act.panel
+	var titles := {"help":"Как играть","chat":"","city":"Городская казна","rides":"Транспорт",
+		"guide":"Куда пойти","tasks":"Просьбы жителей","wardrobe":"Гардероб","decor":"Кабинет мэра","weather":"Погода"}
+	var title: String = titles.get(panel,"Котоград")
+	var lines := []
+	var rows: Array = [] if help else act.rows()
+	match panel:
+		"help":
+			lines = ["WASD, стрелки или клик по земле — идти","Shift — ускорение, пробел — прыжок",
+				"Тяните для поворота, колесо — масштаб","На телефоне ведите пальцем внизу слева",
+				"M — карта, N — свет, P — погода","G — маршруты, T — транспорт, J — просьбы",
+				"E — войти или поговорить, F — к котику","B — стройка, 1–9 — выбрать объект",
+				"WASD двигает проект, R — поворот","E — построить, Z — отменить, Esc — выйти",
+				"Нажмите на казну, чтобы узнать доход"]
+		"city":
+			lines = ["День %d   ·   %d монет   ·   %d жителей" % [city.day,city.money,city.residents.size()],
+				"Налоги +%d через %d с   ·   Вакансий %d" % [city.income(),ceili(city.DAY-city.tax_time),city.jobs-city.workers],
+				"2 за жителя и 4 за рабочее место с сотрудником",
+				"Сохранение недоступно" if game.storage.failed or game.storage.blocked else "Автосохранение в этом браузере"]
+		"rides": lines = ["WASD — управление. В автобусе и катере","можно просто любоваться островом."]
+		"guide": lines = ["Персик сам дойдёт до выбранного места."]
+		"chat":
+			var r = city.residents[act.person]
+			title = r.title
+			lines = [r.job+("   ·   Друг" if r.love>=3 else "")]
+			if r.quest in [0,1]:
+				lines.append(Civic.WISHES[r.wish])
+			elif r.quest==2:
+				lines.append("Как здорово получилось! Вот ваша награда.")
+			else:
+				lines.append("Спасибо, мэр! Приятно видеть вас снова.")
+		"tasks": lines = ["Выберите жителя, чтобы подойти к нему."]
+		"wardrobe","decor": lines = ["В казне %d монет" % city.money]
+	if act.notice and not help:
+		lines.append(act.notice)
+	var w := minf(456,width-20)
+	var h := 82+lines.size()*25+rows.size()*48
+	var box := Rect2((width-w)*0.5,(height-h)*0.5,w,h)
+	draw_rect(Rect2(0,0,width,height),Color("142d4f77"))
+	card(box,PAPER,25)
+	button("cancel",box.position+Vector2(w-33,32))
+	label(title,box.position+Vector2(w*0.5,40),21,INK,true,true)
+	var y := box.position.y+73
+	for s in lines:
+		var pixels := 15 if w>405 else 13
+		while font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x>w-22 and pixels>10:
+			pixels -= 1
+		label(s,Vector2(width*0.5,y),pixels,Color("415773"))
+		y += 25
+	for row in rows:
+		var rect := Rect2(box.position.x+17,y-5,w-34,42)
+		hits[row[0]] = rect
+		card(rect,HONEY if hover==row[0] else Color("f6e8cd"),13,false)
+		label(row[1],rect.position+Vector2(14,26),14,INK,false,true)
+		var text_w := font.get_string_size(row[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+		label(row[2],rect.position+Vector2(rect.size.x-14-text_w,26),13,Color("48605e"),false)
+		y += 48
