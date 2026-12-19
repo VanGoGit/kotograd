@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="672" height="96" viewBox="0 0 224 32">
+ <g stroke="#163d49" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="#fff7de">
+  <!-- Garden bungalow -->
+  <path d="M5 13h22v14H5Z" fill="#ffb675"/>
+  <path d="M3 15 7 4h18l4 11z" fill="#fa7254"/>
+  <path d="M3 15 16 4l13 11h-4L16 8l-9 7z"/>
+  <path d="M13 27v-6a3 3 0 0 1 6 0v6" fill="#149d96"/>
+  <path d="M4 28h24M9 19v2m14-2v2"/>
+  <!-- Road -->
+  <g transform="translate(32)">
+   <path d="M3 27 10 5h12l7 22z"/>
+   <path d="M7 27 12 5h8l5 22z" fill="#516479"/>
+   <path d="M16 9v3m0 7v4" stroke="#ffcd64" stroke-width="3"/>
+  </g>
+  <!-- Promenade tiles -->
+  <g transform="translate(64)">
+   <path d="M3 24 11 5h17L20 26H3Z" fill="#e1a15e"/>
+   <path d="M3 23 11 5h17L20 23Z" fill="#ffdf91"/>
+   <path d="M6 17h16m-13-6h16M19 5l-3 6m-2 6-3 6m1-12-3 6m12-6-2 6" stroke-width="1.5"/>
+  </g>
+  <!-- Palm -->
+  <g transform="translate(96)">
+   <path d="M11 28Q16 20 15 11h3q2 11-2 17Z" fill="#e29559"/>
+   <path d="M6 28h16m-8-7 3 1"/>
+   <path d="M16 9Q9-2 4 9l8 1Q2 11 3 20l10-6 4-2 10 8q2-9-6-10l8-2Q24-1 16 9Z" fill="#5ed293"/>
+   <circle cx="16" cy="12" r="3" fill="#ffbb52"/>
+  </g>
+  <!-- Bench -->
+  <g transform="translate(128)">
+   <path d="M7 12v15m18-15v15" stroke-width="3"/>
+   <rect x="4" y="6" width="24" height="9" rx="2" fill="#ffb765"/>
+   <path d="M5 18h22l2 4H3z" fill="#ed8056"/>
+   <path d="M8 10h10" stroke="#fff1ba"/>
+  </g>
+  <!-- Flower -->
+  <g transform="translate(160)">
+   <path d="M16 14v14M16 28Q5 29 5 20q11-1 11 8Zm0 0q1-9 11-8q0 8-11 8Z" fill="#7ad28c"/>
+   <path d="M12 7c0-6 8-6 8 0 7-2 8 6 2 7 3 5-4 8-6 3-4 5-10 0-6-4-7-2-4-9 2-6Z" fill="#ff8090"/>
+   <circle cx="16" cy="11.5" r="3.5" fill="#ffcf63" stroke-width="1.5"/>
+  </g>
+  <!-- Spade -->
+  <g transform="translate(192)">
+   <path d="M12 18 23 6" stroke-width="6"/><path d="M12 18 23 6" stroke="#ffb360" stroke-width="2.5"/>
+   <path d="M20 5q-5 8 6 7l3-4-6-6zM9 14l10 9q-5 7-15 5-2-9 5-14Z" fill="#ff816d"/>
+   <path d="M12 19 9 23" stroke="#ffe0bf"/>
+  </g>
+ </g>
+</svg>

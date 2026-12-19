@@ -1,6 +1,6 @@
 extends Control
-## Waterfront wayfinding signs. Pixel art from the city atlas is always drawn
-## at integer scale, including the small status symbols and map swatches.
+## Waterfront signs. All geometry and input use the same local coordinates,
+## including when the UI is scaled down for a phone.
 const D = preload("res://scripts/defs.gd")
 const SEA := Color("163d49")
 const TEAL := Color("156a68")
@@ -9,25 +9,57 @@ const FOAM := Color("fff7de")
 const CORAL := Color("ed704a")
 const SUN := Color("ffcd64")
 const SHADE := Color("15354852")
+const RULE := Color("dfd3b3")
+const ATLAS = preload("res://assets/hud_icons.svg")
+const QUICK_ART = preload("res://assets/quick_tools.svg")
+const TOOLS := ["house","road","path","palm","bench","flowers","bulldoze"]
+const SYMBOLS := [
+	"mayor","coin","fish","cat","job","heart",
+	"build","map","rides","guide","maps","music",
+	"goal","clock","catalog","rotate","undo","confirm",
+	"back","outfit","room_menu","leave","furnish","paw",
+]
 var ui
 var g
 var w
 var font: Font
 var hits := []
+var panels: Array[Rect2] = []
 var armed := ""
+var chart_start := Vector2.ZERO
+var zoom_track := Rect2()
 var stamp := -1
 var chart: Texture2D
 var chart_pos := Rect2()
 var timer := 0.0
+var skins := {}
+var small := false
+var short := false
+var margin := 0.0
+var cursor := Vector2.ZERO
+var hint_area := Rect2()
+
+
+static func region(id: String) -> Rect2:
+	var i := SYMBOLS.find(id)
+	var side := ATLAS.get_width()/6
+	return Rect2((i%6)*side,(i/6)*side,side,side)
+
+
+static func icon(id: String) -> AtlasTexture:
+	var texture := AtlasTexture.new()
+	texture.atlas = ATLAS
+	texture.region = region(id)
+	return texture
 
 
 func setup(host) -> void:
 	ui = host
 	g = ui.stage
 	w = ui.world
-	font = host.ui_font
+	font = host.root.theme.default_font
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _process(dt: float) -> void:
@@ -45,42 +77,95 @@ func hit(p: Vector2) -> String:
 
 
 func _has_point(p: Vector2) -> bool:
+	# Don't let a click on a toolbar rim place a building underneath.
+	for rect in panels:
+		if rect.has_point(p):
+			return true
 	return hit(p) != ""
 
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+	if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		if e.pressed and not g.rooms.active:
+			g.controls.wheel(e,Vector2(-1,-1))
+		accept_event()
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			armed = hit(e.position)
-		elif armed != "" and hit(e.position) == armed:
+			chart_start = e.position
+			if armed == "scale":
+				_slide(e.position.y)
+		else:
 			var action := armed
 			armed = ""
-			ui._click()
-			if action == "chart":
-				var uv: Vector2 = (e.position-chart_pos.position)/chart_pos.size
-				g.show_at(uv*Vector2(D.W,D.H)*16)
-			else:
-				ui.action(action)
+			if action == "scale":
+				_slide(e.position.y)
+			elif action != "" and hit(e.position) == action:
+				ui._click()
+				if action == "chart":
+					var uv: Vector2 = (e.position-chart_pos.position)/chart_pos.size
+					g.show_at(uv*Vector2(D.W,D.H)*D.T,minf(g.altitude,80))
+				else:
+					ui.action(action)
 		queue_redraw()
 	elif e is InputEventMouseMotion:
+		if armed == "scale":
+			_slide(e.position.y)
+		if armed == "chart" and e.position.distance_to(chart_start) > 6:
+			armed = ""
 		queue_redraw()
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_MOUSE_EXIT:
+	if what == NOTIFICATION_MOUSE_EXIT and armed != "scale":
 		armed = ""
 		queue_redraw()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		armed = ""
 
 
-func panel(r: Rect2, col: Color) -> void:
-	var shadow := Rect2(r.position+Vector2(1,3),r.size)
-	draw_rect(shadow.grow_individual(-2,0,-2,0),SHADE)
-	draw_rect(r.grow_individual(0,-3,0,-3),col)
-	draw_rect(Rect2(r.position+Vector2(3,0),Vector2(r.size.x-6,3)),col)
-	draw_rect(Rect2(r.position+Vector2(3,r.size.y-3),Vector2(r.size.x-6,3)),col)
+func _slide(y: float) -> void:
+	var level := clampf((y-zoom_track.position.y)/zoom_track.size.y,0,1)
+	var distance: float = g.view.NEAREST*pow(g.view.limit()/g.view.NEAREST,level)
+	g.controls.scale_camera(distance/g.view.target_span())
+
+
+func _skin(col: Color, radius: int, raised: bool) -> StyleBoxFlat:
+	var id := Vector3i(col.to_rgba32(),radius,int(raised))
+	if not skins.has(id):
+		var style := StyleBoxFlat.new()
+		style.set_corner_radius_all(radius)
+		style.bg_color = col
+		if raised:
+			style.set_border_width_all(2)
+			style.border_color = SEA
+			style.shadow_color = SHADE
+			style.shadow_offset = Vector2(0,2)
+			style.shadow_size = 3
+		skins[id] = style
+	return skins[id]
+
+
+func _fill(r: Rect2, col: Color, radius := 10) -> void:
+	draw_style_box(_skin(col,radius,false),r)
+
+
+func panel(r: Rect2, col: Color, radius := 16) -> void:
+	panels.append(r)
+	# Two nested shapes leave a coloured lip along the bottom edge.
+	var edge := col.lerp(Color("833c22"),0.18) if col == SUN or col == FOAM else col.darkened(0.18)
+	draw_style_box(_skin(edge,radius,true),r)
+	_fill(r.grow_individual(-2,-2,-2,-5),col,radius-2)
 
 
 func label(txt: String, p: Vector2, height: int, color: Color, width := -1.0, center := false) -> void:
+	if width >= 0 and _width(txt,height) > width:
+		var line := TextLine.new()
+		line.add_string(txt,font,height)
+		line.width = width
+		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		line.draw(get_canvas_item(),(p-Vector2(0,line.get_line_ascent())).round(),color)
+		return
 	draw_string(font,p.round(),txt,HORIZONTAL_ALIGNMENT_CENTER if center else HORIZONTAL_ALIGNMENT_LEFT,width,height,color)
 
 
@@ -90,184 +175,418 @@ func art(texture: Texture2D, center: Vector2, extent: float) -> void:
 	draw_texture_rect(texture,Rect2((center-side/2).round(),side.round()),false)
 
 
-func key(r: Rect2, action: String, caption: String, color := SEA, icon = null, height := 15) -> void:
+func badge(id: String, center: Vector2, extent: float) -> void:
+	var side := Vector2.ONE*extent
+	draw_texture_rect_region(ATLAS,Rect2((center-side/2).round(),side),region(id))
+
+
+func _width(txt: String, height: int) -> float:
+	return font.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,height).x
+
+
+func _content(r: Rect2, caption: String, symbol, height: int, color := SEA, extent := 26.0) -> void:
+	var gap := 5 if symbol != null and not caption.is_empty() else 0
+	var space := extent + gap if symbol != null else 0.0
+	var available := r.size.x - space - 8
+	while height > 12 and available < _width(caption,height):
+		height -= 1
+	var width := minf(available,_width(caption,height))
+	var center := r.get_center() - Vector2(0,1 if r.size.y > 32 else 0)
+	var x := center.x - (width + space)/2
+	if symbol != null:
+		var at := Vector2(x+extent/2,center.y)
+		if symbol is String:
+			badge(symbol,at,extent)
+		else:
+			art(symbol,at,extent)
+	if not caption.is_empty():
+		label(caption,Vector2(x+space,center.y+height*0.35),height,color,width)
+
+
+func _tint(col: Color, r: Rect2) -> Color:
+	if not r.has_point(cursor):
+		return col
+	return col.lerp(MINT,0.66) if col == FOAM else col.lightened(0.17)
+
+
+func key(r: Rect2, action: String, caption: String, color := FOAM, symbol = null, height := 16) -> void:
 	hits.append([r,action])
-	if r.has_point(get_local_mouse_position()):
-		color = color.lightened(0.13)
-	panel(r,color)
-	var offset := 0
-	if icon != null:
-		offset = 24
-		art(icon,Vector2(r.position.x+20,r.get_center().y),22)
-	label(caption,Vector2(r.position.x+offset,r.get_center().y+height*0.36),height,FOAM if color.get_luminance() < 0.42 else SEA,r.size.x-offset,true)
+	if armed == action:
+		r.position.y += 2
+	panel(r,_tint(color,r),mini(16,int(r.size.y/2)))
+	_content(r,caption,symbol,height,FOAM if color.get_luminance() < 0.42 else SEA)
+
+
+func _brand(r: Rect2) -> void:
+	hits.append([r,"menu"])
+	panel(r,_tint(FOAM,r))
+	var p := r.position
+	var cy := r.get_center().y-1
+	var start := 36 if small else 52
+	badge("mayor",Vector2(p.x+start*0.55,cy),29 if small else 40)
+	var clock: float = w.hour()
+	var day: String = ui.l("День ","Day ")+str(w.day)
+	var time := "%02d:%02d" % [int(clock),floori(clock*6)%6*10]
+	var width := r.size.x-start-31
+	label(tr(w.city_name),Vector2(p.x+start,cy-1),15 if small else 18,SEA,width)
+	label(day+"  ·  "+time,Vector2(p.x+start,cy+14),12 if small else 13,TEAL,width)
+	for i in 3:
+		var a := Vector2(r.end.x-26,cy-6+i*6)
+		draw_line(a,a+Vector2(12 if i == 1 else 15,0),SEA,2.4,true)
+
+
+func _stats(r: Rect2) -> void:
+	hits.append([r,"stats"])
+	panel(r,_tint(FOAM,r))
+	var icons := ["coin","fish","cat","job","heart"]
+	var amounts := ["∞" if w.unlimited else ui._fmt(w.coins),ui._fmt(w.food),
+		str(w.cats.size()),str(w.economy.employed_count()),str(int(w.happy))+"%"]
+	var n := 5 if r.size.x >= 374 else (3 if r.size.x >= 242 else 1)
+	var cell := (r.size.x-22)/n
+	var x := r.position.x
+	for i in n:
+		var rect := Rect2(x,r.position.y,cell+(22 if i == 0 else 0),r.size.y)
+		if i:
+			draw_rect(Rect2(x,r.position.y+12,1.5,r.size.y-26),RULE)
+		_content(rect,amounts[i],icons[i],16,SEA,23 if cell < 85 else 26)
+		x = rect.end.x
+
+
+func _goal(p: Vector2) -> void:
+	var ev = w.events.active
+	var goal: Dictionary = w.goals.quest()
+	if ev == null and goal.is_empty():
+		return
+	var title := tr(ev.name if ev != null else goal.name)
+	var count: String = str(ceili(ev.left))+ui.l(" ч"," h") if ev != null else "%d/%d" % [w.goals.progress(goal,w.goals.metrics()),goal.n]
+	var width := minf(275,_width(title,14)+106)
+	var r := Rect2(p,Vector2(width,36))
+	hint_area = hint_area.grow_individual(-r.size.x-10,0,0,0)
+	hits.append([r,"event" if ev != null else "goals"])
+	panel(r,_tint(TEAL,r))
+	badge("goal",p+Vector2(19,17),22)
+	label(title,p+Vector2(35,22),14,FOAM,width-98)
+	var counter := Rect2(r.end.x-55,p.y+5,48,23)
+	_fill(counter,SUN,10)
+	_content(counter,count,null,13)
+
+
+func _header() -> float:
+	var y := 10 if small or short else 14
+	var h := 44 if small or short else 50
+	var brand := 168 if small else 202
+	var right := size.x-margin
+	var speed := 56 if small else 73
+	var audio := size.x >= 930
+	_brand(Rect2(margin,y,brand,h))
+	var x := margin+brand+9
+	var end := right-speed-(131 if audio else 9)
+	var group := minf(514,end-x)
+	var pos := clampf((size.x-group)/2,x,end-group)
+	_stats(Rect2(pos,y,group,h))
+	if audio:
+		key(Rect2(right-speed-122,y,114,h),"music",ui.l("Радио","Radio") if g.music.audible() else ui.l("Тихо","Muted"),FOAM,"music")
+	key(Rect2(right-speed,y,speed,h),"speed",[ui.l("Стоп","II"),"1×","2×","3×"][w.speed],SUN,null,16 if small else 18)
+	var edge := y+h+10
+	hint_area = Rect2(margin,edge+2,size.x-2*margin-184,32)
+	if not ui.zen and not short and not g.rooms.active and (not small or w.info_target == null):
+		_goal(Vector2(margin,edge))
+	return edge
+
+
+func _zoom(top: float, yy: float) -> void:
+	var side := 42 if short or small else 46
+	var available := yy-top-60
+	var height := minf(146,maxf(side*2,available))
+	var y := clampf((size.y-height)/2,top,yy-58-height)
+	var r := Rect2(size.x-margin-side,y,side,height)
+	panel(r,FOAM,side/2)
+	for i in 2:
+		var action := "zoom_in" if i == 0 else "zoom_out"
+		var pos := Rect2(r.position.x,y if i == 0 else r.end.y-side,side,side)
+		hits.append([pos,action])
+		var center := pos.get_center()+Vector2(0,1 if i == 0 else -3)
+		var hot := pos.has_point(cursor)
+		draw_circle(center,side/2-5,SUN if hot else MINT,true,-1,true)
+		draw_line(center-Vector2(7,0),center+Vector2(7,0),SEA,2.6,true)
+		if i == 0:
+			draw_line(center-Vector2(0,7),center+Vector2(0,7),SEA,2.6,true)
+	if height >= side*2+16:
+		var a := Vector2(r.get_center().x,y+side)
+		var b := Vector2(r.get_center().x,r.end.y-side-2)
+		zoom_track = Rect2(r.position.x,a.y,side,b.y-a.y)
+		hits.append([zoom_track,"scale"])
+		draw_line(a,b,SEA,2,true)
+		var mark := a.lerp(b,g.view_level())
+		var radius := 8 if armed == "scale" or zoom_track.has_point(cursor) else 6
+		draw_circle(mark,radius,SEA,true,-1,true)
+		draw_circle(mark,radius-2,CORAL,true,-1,true)
+
+
+func _dock(row: Array, yy: float, height: float) -> void:
+	var width := minf(size.x-margin*2,row.size()*128+12)
+	var dock := Rect2((size.x-width)/2,yy,width,height)
+	var cell := (width-12)/row.size()
+	panel(dock,FOAM,19)
+	for i in row.size():
+		var action: String = row[i][0]
+		var caption: String = row[i][1]
+		var symbol: String = row[i][2]
+		var r := Rect2(dock.position.x+6+i*cell,yy+5,cell,height-13)
+		hits.append([r.grow_individual(0,4,0,6),action])
+		var hot := r.has_point(cursor)
+		var accent := action in ["build","room_menu","confirm","off"]
+		var active: bool = action == "map" and g.overview
+		if i > 0 and not hot:
+			draw_rect(Rect2(r.position.x-1,yy+14,1.5,height-31),RULE)
+		if accent or active or hot or armed == action:
+			var bg := SUN if accent else MINT
+			if hot:
+				bg = bg.lightened(0.18)
+			if armed == action:
+				r.position.y += 2
+				bg = bg.darkened(0.08)
+			_fill(r.grow_individual(-2,0,-2,0),bg,13)
+		var use_icon := cell >= 107 or (cell >= 84 and _width(caption,14) < cell-41)
+		_content(r,caption,symbol if use_icon else null,14 if cell < 107 else 17,SEA,29 if cell >= 121 else 24)
+	if not small and not short and not ui.zen and not g.rooms.active and size.x > width + 210:
+		key(Rect2(margin,yy+4,50,50),"help","?",FOAM,null,23)
+		key(Rect2(size.x-margin-50,yy+4,50,50),"goals","",FOAM,"heart")
+
+
+func _hint(text: String, bottom: float, width: float, centered_x: float) -> void:
+	var span := minf(width,_width(text,14)+28)
+	var x := clampf(centered_x-span/2,margin,size.x-margin-span)
+	var r := Rect2(x,bottom-32,span,32)
+	panel(r,TEAL)
+	_content(r,text,null,14,FOAM)
+
+
+func _strategy_hint(text: String) -> void:
+	var half := _width(text,14)*0.5+14
+	if half*2 <= hint_area.size.x:
+		var center := clampf(size.x*0.5,hint_area.position.x+half,hint_area.end.x-half)
+		_hint(text,hint_area.end.y,half*2,center)
+
+
+func _indoor(yy: float) -> Array:
+	var row := [["leave",ui.l("На улицу","Outside"),"leave"],["room_menu",ui.l("Занятия","Activities"),"room_menu"],["outfit",ui.l("Наряды","Outfits"),"outfit"]]
+	if g.rooms.kind == "hall":
+		row.append(["furnish",ui.l("Мебель","Furniture"),"furnish"])
+	var available := size.x-2*margin
+	if not w.mobile and g.rooms.selected < 0 and not ui.busy() and cursor.y > 105 and cursor.y < yy-45:
+		var hovered: int = g.rooms.pick(get_viewport().get_mouse_position())
+		if hovered >= 0:
+			_hint(g.rooms.caption(hovered),cursor.y-8,available,cursor.x)
+	if g.rooms.selected >= 0 or g.rooms.nearby() >= 0:
+		var caption: String = g.rooms.prompt()
+		if not w.mobile:
+			caption = "E   ·   "+caption
+		var length := minf(282,available)
+		key(Rect2((size.x-length)*0.5,yy-50,length,42),"room_use",caption,MINT,null,15)
+	elif not short:
+		_hint(ui.l("Нажмите на мебель или выберите занятие","Tap furniture or choose an activity"),yy-8,available,size.x/2)
+	return row
+
+
+func _rest(yy: float) -> void:
+	var i: int = w.cats_ai.mayor_spot if g.activity.kind != "" else g.activity.nearest()
+	if i < 0:
+		return
+	var caption: String = ui.spot_caption(i)
+	if not w.mobile:
+		caption = "E   ·   "+caption
+	if g.mayor.resting == "bench" and not w.cats.is_empty() and w.cats_ai.can_invite(i):
+		var pair := minf(360,size.x-2*margin)
+		var x := (size.x-pair)/2
+		key(Rect2(x,yy-50,pair*0.4-3,42),"activity",caption,MINT,null,15)
+		key(Rect2(x+pair*0.4+3,yy-50,pair*0.6-3,42),"invite",ui.l("Позвать котика","Invite a cat"),SUN,"cat",15)
+	else:
+		key(Rect2((size.x-232)/2,yy-50,232,42),"activity",caption,MINT,"paw",15)
+
+
+func _construction(yy: float, map_button: Array) -> Array:
+	var p = g.planner
+	var drawing: bool = not p.stroke.is_empty()
+	var ok: bool = p.status.get("ok",false) or drawing
+	var tool_name := tr(D.def(w.tool).name)
+	var cost: float = p.stroke_cost if drawing else p.status.get("cost",0)
+	if drawing:
+		tool_name += "  ×  "+str(p.stroke.size())
+	var error: String = "" if ok else p.status.get("reason",ui.l("Выберите место","Select a site"))
+	var quick: bool = g.overview and size.x >= 900 and size.y >= 570
+	if quick:
+		draw_shortcuts(yy+44)
+	var width := minf(516,size.x-2*margin)
+	var r := Rect2((size.x-width)/2,yy-(116 if quick else 45),width,39)
+	if not p.brush():
+		r.size.x -= 92
+		key(Rect2(r.end.x+6,r.position.y,86,39),"fit",ui.l("Найти","Find"),SUN,null,15)
+	hits.append([r,"build"])
+	panel(r,_tint(FOAM,r))
+	var cy := r.get_center().y-1
+	if w.tool in TOOLS:
+		_tool_icon(TOOLS.find(w.tool),Vector2(r.position.x+23,cy),26)
+	else:
+		art(ui.spr.tool_texture(w.tool),Vector2(r.position.x+23,cy),25)
+	var x := r.position.x+42
+	var right := r.end.x-12
+	var extra := error if not ok else (str(int(cost)) if cost > 0 else "")
+	var side := minf(r.size.x*0.55,_width(extra,14)+(2 if not ok else 28)) if extra else 0.0
+	label(tool_name,Vector2(x,cy+5),15,SEA,right-x-side-8)
+	if side > 0:
+		_content(Rect2(right-side-4,cy-14,side+8,28),extra,"coin" if ok else null,14,TEAL if ok else Color("af422b"),21)
+	if not small and not short and not ui.zen and ui.tut_step < 0:
+		var tip: String
+		if g.overview and not w.mobile:
+			tip = ui.l("Тяните ЛКМ · ПКМ двигает карту","Drag to draw · Right drag to pan") if p.brush() else ui.l("ЛКМ строит · ПКМ двигает карту","Click to build · Right drag to pan")
+		else:
+			tip = ui.l("Выберите клетку и нажмите «Поставить»","Choose a tile and press Place") if w.mobile else ui.l("Выберите клетку и нажмите E или щёлкните дважды","Choose a tile and press E or tap twice")
+		if g.overview:
+			_strategy_hint(tip)
+		else:
+			_hint(tip,yy-51,488,size.x/2)
+	return [
+		["confirm",ui.l("Снести","Remove") if w.tool=="bulldoze" else ui.l("Поставить","Place"),"confirm"],
+		["rotate",ui.l("Повернуть","Rotate"),"rotate"],
+		["undo",ui.l("Отмена","Undo"),"undo"],
+		map_button,["back",ui.l("Выйти","Exit"),"back"]
+	]
+
+
+func _tool_icon(index: int, center: Vector2, width: float) -> void:
+	var side := QUICK_ART.get_height()
+	var box := Rect2((center-Vector2.ONE*width/2).round(),Vector2.ONE*width)
+	draw_texture_rect_region(QUICK_ART,box,Rect2(index*side,0,side,side))
+
+
+func draw_shortcuts(yy: float) -> void:
+	var captions: Array = ["Домик","Улица","Тропа","Пальма","Лавка","Цветы","Снос","Каталог"]
+	if ui.I18n.lang() == "en":
+		captions = ["House","Road","Path","Palm","Bench","Flowers","Remove","All tools"]
+	var width := 68.0
+	var x := (size.x-width*captions.size())/2
+	panel(Rect2(x-5,yy-114,width*captions.size()+10,62),FOAM,18)
+	for i in captions.size():
+		var more := i == TOOLS.size()
+		var tool: String = "" if more else TOOLS[i]
+		var action := "build" if more else "tool/"+tool
+		var slot := Rect2(x+i*width,yy-111,width,53)
+		hits.append([slot,action])
+		var hot := slot.has_point(cursor)
+		var selected: bool = w.tool == tool
+		var fill := SUN if selected else (MINT if hot or more else FOAM)
+		if armed == action and hot:
+			slot.position.y += 1
+			fill = fill.darkened(0.1)
+		_fill(slot.grow(-1),fill,12)
+		var center := slot.get_center()-Vector2(0,8)
+		var caption: String = captions[i]
+		if more:
+			badge("catalog",center,30)
+		else:
+			_tool_icon(i,center,34 if hot else 30)
+			if hot and not w.unlimited and tool != "bulldoze":
+				var def := D.def(tool)
+				var required := int(def.get("unlock",0))
+				var locked: bool = w.max_cats < required
+				var value := str(required if locked else int(def.cost))
+				_content(Rect2(slot.position+Vector2(0,33),Vector2(width,20)),value,"cat" if locked else "coin",14,SEA,17)
+				continue
+		label(caption,slot.position+Vector2(0,47),13,SEA,width,true)
+
+
+func _outdoor(yy: float) -> Array:
+	var map_button := ["map",ui.l("К мэру","Mayor") if g.overview else ui.l("Обзор","Map"),"mayor" if g.overview else "map"]
+	var travel := ["rides",ui.l("Ехать","Ride"),"rides"]
+	if g.planner.active():
+		return _construction(yy,map_button)
+	if g.mobility.mode != "":
+		return [["off",ui.l("Сойти","Get off"),"leave"],["rides",ui.l("Транспорт","Rides"),"rides"],map_button]
+	if w.info_target == null and w.follow_cat == null and not ui.busy():
+		if not g.overview:
+			_rest(yy)
+		elif not short and ui.tut_step < 0:
+			if size.x >= 900 and size.y >= 570:
+				draw_shortcuts(yy+44)
+			if not ui.zen:
+				var hint: String = ui.l("Два пальца меняют масштаб","Pinch to zoom") if w.mobile else ui.l("WASD или ПКМ двигают карту · Колесо меняет масштаб","WASD or right drag to pan · Wheel to zoom")
+				if small:
+					_hint(hint,yy-8,size.x-margin*2,size.x/2)
+				else:
+					_strategy_hint(hint)
+	var row := [["build",ui.l("Строить","Build"),"build"],map_button,travel]
+	if not small:
+		row.append(["guide",ui.l("Город","Town"),"guide"])
+	row.append(["maps",ui.l("Карты","Islands"),"maps"])
+	return row
 
 
 func _draw() -> void:
+	hits.clear()
+	panels.clear()
 	if ui == null or not g.started:
 		return
-	hits.clear()
+	cursor = get_local_mouse_position() if not ui.busy() else Vector2(-1,-1)
 	if ui.build_hidden:
-		key(Rect2(10,size.y-52,42,42),"show","",SEA,ui.spr.icons.paw)
+		key(Rect2(10,size.y-52,42,42),"show","",FOAM,"paw")
 		return
-	var small := size.x < 740
-	var short := size.y < 480
-	var left := 10.0 if small else 18.0
-	var right := size.x-left
-	var y := 10.0 if small else 16.0
-	var h := 40.0 if small else 48.0
-	var time: float = w.hour()
-	var day: String = ui.l("День ","Day ")+str(w.day)
-	var clock := "%02d:%02d" % [int(time),floori(time*6)%6*10]
-	var brand := 144.0 if small else 196.0
-	var r := Rect2(left,y,brand,h)
-	hits.append([r,"menu"])
-	panel(r,SEA)
-	for i in 3:
-		draw_rect(Rect2(left+12,y+h/2-7+i*6,16 if i != 1 else 12,2),FOAM)
-	label(tr(w.city_name),Vector2(left+40,y+h/2-2),15 if small else 18,FOAM,brand-44)
-	label(day+"   "+clock,Vector2(left+40,y+h/2+14),12,MINT,brand-42)
-	key(Rect2(right-50,y,50,h),"speed",[ui.l("Стоп","II"),"1×","2×","3×"][w.speed],SUN)
-	var vals := ["∞" if w.unlimited else ui._fmt(w.coins),ui._fmt(w.food),str(w.cats.size()),str(w.economy.employed_count()),str(int(w.happy))+"%"]
-	var icons: Dictionary = ui.spr.icons
-	var marks := [icons.coin,icons.fish,icons.cat,icons.briefcase,icons.heart]
-	var group := minf(520.0,right-left-brand-68)
-	var x := left+brand+7
-	if small:
-		key(Rect2(x,y,group,h),"stats",vals[0],FOAM,icons.coin)
-	else:
-		var col := group/5
-		panel(Rect2(x,y,group,h),FOAM)
-		hits.append([Rect2(x,y,group,h),"stats"])
-		for i in 5:
-			var xx := x+i*col
-			if i:
-				draw_rect(Rect2(xx,y+11,1,h-22),Color("decfae"))
-			art(marks[i],Vector2(xx+17,y+h/2),19)
-			label(vals[i],Vector2(xx+32,y+h/2+5),14,SEA,col-33)
-		if right-50-(x+group) >= 136:
-			key(Rect2(right-180,y,124,h),"music",ui.l("Радио","Radio") if g.music.audible() else ui.l("Тихо","Muted"),TEAL,icons.paw)
-	if not ui.zen and not short and not g.rooms.active and (not small or w.info_target == null):
-		var ev = w.events.active
-		var goal: Dictionary = w.goals.quest()
-		if ev != null or not goal.is_empty():
-			var event := ev != null
-			var line := tr(ev.name if event else goal.name)
-			var count : String = str(ceili(ev.left))+ui.l(" ч"," h") if event else "%d/%d" % [w.goals.progress(goal,w.goals.metrics()),goal.n]
-			var tag := Rect2(left,y+h+7,minf(279,size.x-2*left),33)
-			panel(tag,TEAL)
-			hits.append([tag,"event" if event else "goals"])
-			art(ui.spr.small.star,tag.position+Vector2(16,16),15)
-			label(line,tag.position+Vector2(30,22),13,FOAM,tag.size.x-84)
-			label(count,tag.end-Vector2(49,11),12,SUN,45,true)
-	if g.overview and not small and not short and w.info_target == null:
-		draw_map(Vector2(right-170,y+h+9))
+	small = size.x < 740
+	short = size.y < 480
+	margin = 10.0 if small or short else 18.0
+	var top := _header()
 	if g.controls.stick >= 0:
 		var p: Vector2 = g.controls.base/ui.scale.x
-		draw_circle(p,41,Color(SEA,0.42))
-		draw_circle(p+g.controls.pad*26,18,FOAM)
-	var height := 44.0 if small else 50.0
-	var yy := size.y-height-left
-	var row := []
-	if g.rooms.active:
-		row = [["leave",ui.l("На улицу","Outside"),SEA],["room_menu",ui.l("Занятия","Activities"),SUN],["outfit",ui.l("Наряды","Outfits"),SEA]]
-		if g.rooms.kind == "hall":
-			row.append(["furnish",ui.l("Мебель","Furniture"),TEAL])
-		if not w.mobile and g.rooms.selected < 0 and not ui.busy():
-			var mouse := get_local_mouse_position()
-			var hovered: int = g.rooms.pick(get_viewport().get_mouse_position())
-			if hovered >= 0 and mouse.y > y+h and mouse.y < yy-45:
-				var tip: String = g.rooms.caption(hovered)
-				var length := minf(size.x-2*left,font.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+28)
-				var at := Vector2(clampf(mouse.x-length/2,left,right-length),maxf(y+h+3,mouse.y-43))
-				panel(Rect2(at,Vector2(length,30)),SEA)
-				label(tip,at+Vector2(0,20),14,FOAM,length,true)
-		var use: bool = g.rooms.selected >= 0 or g.rooms.nearby() >= 0
-		if use:
-			var caption: String = g.rooms.prompt()
-			if not w.mobile:
-				caption = "E   ·   "+caption
-			var length := minf(282,size.x-2*left)
-			key(Rect2((size.x-length)*0.5,yy-47,length,40),"room_use",caption,TEAL,null,14)
-		elif not short:
-			var length := minf(354,size.x-2*left)
-			var hint := Rect2((size.x-length)*0.5,yy-39,length,31)
-			panel(hint,FOAM)
-			label(ui.l("Нажмите на мебель или выберите занятие","Tap furniture or choose an activity"),hint.position+Vector2(0,21),14,SEA,length,true)
-	elif g.planner.active():
-		var p = g.planner
-		row = [["confirm",ui.l("Снести","Remove") if w.tool=="bulldoze" else ui.l("Поставить","Place"),SUN],["rotate",ui.l("Повернуть","Rotate"),TEAL],["undo",ui.l("Отмена","Undo"),SEA],["back",ui.l("Выйти","Exit"),SEA]]
-		var info := tr(D.def(w.tool).name)
-		if p.status.get("ok",false):
-			if p.status.get("cost",0)>0:
-				info += "   ·   "+str(p.status.cost)
-		else:
-			info += "   ·   "+str(p.status.get("reason",ui.l("Выберите место","Select a site")))
-		var width := minf(525,size.x-2*left)
-		var bar := Rect2((size.x-width)/2,yy-43,width,36)
-		if not p.status.get("ok",false) and not p.brush():
-			bar.size.x -= 90
-			key(Rect2(bar.end.x+4,bar.position.y,86,36),"fit",ui.l("Найти","Find"),TEAL,null,14)
-		panel(bar,FOAM)
-		hits.append([bar,"build"])
-		art(ui.spr.tool_texture(w.tool),bar.position+Vector2(22,18),26)
-		label(info,bar.position+Vector2(42,23),14,SEA,bar.size.x-52)
-	elif g.mobility.mode != "":
-		row = [["off",ui.l("Сойти","Get off"),SUN],["rides",ui.l("Транспорт","Rides"),SEA],["map",ui.l("Обзор","Map"),TEAL]]
-	else:
-		row = [["build",ui.l("Строить","Build"),SUN],["map",ui.l("К мэру","Mayor") if g.overview else ui.l("Обзор","Map"),SEA],["rides",ui.l("Ехать","Ride"),SEA]]
-		if w.info_target == null and not g.overview and w.follow_cat == null:
-			var i: int = w.cats_ai.mayor_spot if g.activity.kind != "" else g.activity.nearest()
-			if i >= 0:
-				var caption: String = ui.spot_caption(i)
-				if not w.mobile:
-					caption = "E   ·   "+caption
-				if g.mayor.resting == "bench" and not w.cats.is_empty() and w.cats_ai.can_invite(i):
-					var pair := minf(316,size.x-2*left)
-					var bx := (size.x-pair)/2
-					key(Rect2(bx,yy-49,pair*0.4-2,42),"activity",caption,TEAL,null,14)
-					key(Rect2(bx+pair*0.4+2,yy-49,pair*0.6-2,42),"invite",ui.l("Позвать котика","Invite a cat"),SUN,icons.cat,14)
-				else:
-					key(Rect2((size.x-232)/2,yy-49,232,42),"activity",caption,TEAL,ui.spr.tool_texture(w.cats_ai.spot_kind(i)))
-		if not small:
-			row.append(["guide",ui.l("Город","Town"),SEA])
-		row.append(["maps",ui.l("Карты","Islands"),TEAL])
-	var width := minf(size.x-left*2,row.size()*116)
-	var xx := (size.x-width)/2
-	for entry in row:
-		var cw := width/row.size()
-		var art_icon = null
-		if not small:
-			match entry[0]:
-				"build": art_icon = ui.spr.tool_texture("house")
-				"map": art_icon = ui.spr.tool_texture("t_hill")
-				"rides": art_icon = ui.spr.vehicle("car","ff8661").side[0]
-				"guide": art_icon = icons.cat
-				"maps": art_icon = ui.spr.tool_texture("t_water")
-		key(Rect2(xx,yy,cw-3,height),entry[0],entry[1],entry[2],art_icon,14 if small else 16)
-		xx += cw
-	if not small and not short and not ui.zen and not g.rooms.active:
-		if g.planner.active() and ui.tut_step < 0:
-			panel(Rect2(size.x/2-225,yy-72,450,27),TEAL)
-			label(ui.l("Выберите клетку и нажмите E или щёлкните дважды","Choose a tile and press E or tap twice"),Vector2(size.x/2-225,yy-54),14,FOAM,450,true)
-		if size.x > width + 210:
-			key(Rect2(left,yy,48,height),"help","?",FOAM)
-			key(Rect2(right-48,yy,48,height),"goals","",FOAM,icons.heart)
+		draw_circle(p,41,Color(SEA,0.42),true,-1,true)
+		draw_circle(p+g.controls.pad*26,18,FOAM,true,-1,true)
+	var height := 50.0 if small or short else 58.0
+	var yy := size.y-height-margin
+	var row := _indoor(yy) if g.rooms.active else _outdoor(yy)
+	_dock(row,yy,height)
+	if not g.rooms.active and w.info_target == null:
+		# Reserve the map height at street level too. The slider must stay
+		# under the pointer while crossing into strategy on a short window.
+		if not small and not short:
+			if g.overview:
+				draw_map(Vector2(size.x-margin-174,top))
+		_zoom(top+(141 if not small and not short else 0),yy)
+		if not ui.zen and not w.mobile and not g.overview and hit(cursor) in ["map","zoom_in","zoom_out"]:
+			_hint(ui.l("Колесо — к стратегии","Zoom out to plan your city"),cursor.y-8,size.x-margin*2,cursor.x)
 	if w.follow_cat != null:
-		key(Rect2(left,y+h+46,184,34),"stop",ui.l("К мэру","Back to mayor"),SUN,icons.cat)
+		key(Rect2(margin,top+44,184,39),"stop",ui.l("К мэру","Back to mayor"),SUN,"mayor")
 
 
 func draw_map(p: Vector2) -> void:
 	if stamp != w.objs_version:
 		chart = make_map(w.terrain,w.objs)
 		stamp = w.objs_version
-	panel(Rect2(p,Vector2(170,126)),FOAM)
-	chart_pos = Rect2(p+Vector2(4,5),Vector2(162,116))
+	panel(Rect2(p,Vector2(174,130)),FOAM,12)
+	chart_pos = Rect2(p+Vector2(6,6),Vector2(162,116))
 	hits.append([chart_pos,"chart"])
 	draw_texture_rect(chart,chart_pos,false)
+	_view_frame()
 	var point: Vector2 = chart_pos.position+g.pixel(g.mayor.position)/(Vector2(D.W,D.H)*D.T)*chart_pos.size
-	draw_circle(point,5,SEA)
-	draw_circle(point,3,SUN)
-	draw_arc(chart_pos.position+g.pixel(g.focus)/(Vector2(D.W,D.H)*D.T)*chart_pos.size,7,0,TAU,18,Color.WHITE,1.5)
+	draw_circle(point,5,SEA,true,-1,true)
+	draw_circle(point,3,SUN,true,-1,true)
+
+
+func _view_frame() -> void:
+	# Project the viewport onto the ground. During the climb the horizon
+	# may still be visible, so only show the frame once all four rays hit.
+	var plane := Plane(Vector3.UP,g.focus.y)
+	var frame := PackedVector2Array()
+	var bounds := PackedVector2Array()
+	for corner in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]:
+		var screen: Vector2 = get_viewport().get_visible_rect().size*corner
+		var p = plane.intersects_ray(g.camera.project_ray_origin(screen),g.camera.project_ray_normal(screen))
+		if p == null:
+			return
+		frame.append(chart_pos.position+g.pixel(p)/(Vector2(D.W,D.H)*D.T)*chart_pos.size)
+		bounds.append(chart_pos.position+corner*chart_pos.size)
+	for shape in Geometry2D.intersect_polygons(frame,bounds):
+		shape.append(shape[0])
+		draw_polyline(shape,Color(SEA,0.65),3.0,true)
+		draw_polyline(shape,FOAM,1.5,true)
 
 
 static func make_map(ground: PackedByteArray, objs := []) -> Texture2D:

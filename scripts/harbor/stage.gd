@@ -28,6 +28,7 @@ var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var focus := Vector3.ZERO
 var overview := false
+var view = preload("res://scripts/harbor/city_camera.gd").new(self)
 var yaw := -0.46
 var pitch := 0.18
 var zoom := 6.35
@@ -261,32 +262,33 @@ func lighting() -> void:
 		sun.light_energy = 0.38
 
 
-func show_at(wp: Vector2) -> void:
+func show_at(wp: Vector2, height := 0.0) -> void:
 	if rooms.active:
 		rooms.leave()
-	world.follow_cat = null
-	overview = true
-	focus = at(wp)
+	view.point_at(wp,height if height > 0 else (minf(altitude,80) if overview else view.DISTRICT))
+
+
+func view_level() -> float:
+	return view.level()
 
 
 func toggle_map() -> void:
 	if rooms.active:
 		return
-	overview = not overview
-	world.follow_cat = null
-	if not overview:
-		focus = mayor.position
-	position_camera(0)
+	if overview:
+		view.back()
+	else:
+		var center: Vector3 = planner.position if planner.active() and planner.site >= 0 else focus
+		view.point_at(pixel(center),view.DISTRICT)
 
 
 func position_camera(dt: float) -> void:
-	camera.near = 0.6 if overview and not rooms.active else 0.07
 	if rooms.active:
+		camera.fov = 52
+		camera.near = 0.07
 		rooms.position_camera()
 		return
 	var close: float = activity.frame(dt)
-	var angle: float = 1.27 if overview else (0.91 if started and planner.active() else pitch)
-	var distance: float = altitude if overview else activity.distance()
 	var target := mayor.position
 	if world.follow_cat != null:
 		var c: Dictionary = world.follow_cat
@@ -304,24 +306,7 @@ func position_camera(dt: float) -> void:
 	if spot >= 0 and world.cats_ai.spot_kind(spot) == "bench" and target.distance_squared_to(terrain.position_of(spot)) < 1:
 		# Оба места остаются в центре, даже если смотрим за одним из друзей.
 		target = activity.anchor(terrain,spot,"bench",0)
-	if not overview or world.follow_cat != null:
-		focus = target if dt == 0 else focus.lerp(target,1-exp(-11*dt))
-	if started and planner.active() and not overview:
-		distance = maxf(distance,16)
-	var center := focus+Vector3.UP*(0.2 if overview else lerpf(1.48,0.66,close))
-	var dir := Vector3(0,sin(angle),cos(angle)).rotated(Vector3.UP,yaw)
-	camera.position = center+dir*distance
-	# Roofs between the camera and its subject are cut away by Terrain.
-	# Keep zoom stable in narrow streets and rise gently over the hills.
-	if not overview and angle < 0.9 and started:
-		var steps := ceili(distance / 1.1)
-		for j in range(1, steps+1):
-			var t := float(j) / steps
-			var p := center + dir * (distance*t)
-			var above: float = terrain.height_at(pixel(p)) + 0.38
-			if above > p.y:
-				camera.position.y = maxf(camera.position.y, center.y + (above-center.y) / t)
-	camera.look_at(center)
+	view.frame(dt,target,close)
 
 
 func travel(i: int, enter := false) -> bool:
@@ -391,18 +376,17 @@ func move(dt: float) -> void:
 	if rooms.active:
 		rooms.move(input,dt)
 		return
-	input = input.rotated(Vector3.UP,yaw)
-	if input.length_squared() > 0:
-		world.follow_cat = null
-		activity.stop()
-		route.clear()
-		destination = -1
 	if overview:
-		focus += input*dt*altitude*0.65
-		focus.x = clampf(focus.x,0.2,W*TILE-0.2)
-		focus.z = clampf(focus.z,0.2,H*TILE-0.2)
-		focus.y = terrain.height_at(pixel(focus))
+		if input.length_squared() > 0:
+			view.pan(input.rotated(Vector3.UP,view.heading)*dt*view.span*0.68)
 		input = Vector3.ZERO
+	else:
+		input = input.rotated(Vector3.UP,yaw)
+		if input.length_squared() > 0:
+			world.follow_cat = null
+			activity.stop()
+			route.clear()
+			destination = -1
 	if mobility.mode != "":
 		mobility.drive(input,dt)
 		return
@@ -473,7 +457,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	if not started:
 		return
-	if event is InputEventMouseButton and not event.pressed and controls.pressed and event.device != InputEvent.DEVICE_ID_EMULATION:
+	if event is InputEventMouseButton and not event.pressed and controls.pressed and event.device != InputEvent.DEVICE_ID_EMULATION and event.button_index == controls.button:
 		controls.end_capture.call_deferred(-1)
 	elif event is InputEventScreenTouch and not event.pressed:
 		controls.end_capture.call_deferred(event.index)

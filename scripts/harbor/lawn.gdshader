@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode specular_disabled;
+#include "res://scripts/harbor/plots.gdshaderinc"
 varying vec2 p;
 
 void vertex() {
@@ -16,6 +17,6 @@ void fragment() {
 		float shade = 1.0 - smoothstep(0.55*radius, radius+0.001, length(local));
 		base *= mix(vec3(1.), vec3(0.54, 0.65, 0.79), shade);
 	}
-	ALBEDO = base;
+	ALBEDO = plots(base, p / 3.2, 1.0);
 	ROUGHNESS = 1.;
 }

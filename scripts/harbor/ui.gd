@@ -2,6 +2,7 @@ extends "res://scripts/ui.gd"
 ## Shared wardrobe, goal book, settings, celebrations and property cards.
 ## The city view and controls are specific to the mayor and aerial camera.
 const Hud = preload("res://scripts/harbor/hud.gd")
+const Coast = preload("res://scripts/harbor/theme.gd")
 const Catalog = preload("res://scripts/island/catalog.gd")
 const Archive = preload("res://scripts/harbor/archive.gd")
 const Legacy = preload("res://scripts/harbor/legacy.gd")
@@ -36,6 +37,7 @@ func build(w, sprites, snd) -> void:
 	layer = 3
 	root = Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	root.theme = _make_theme()
 	add_child(root)
 	_load_settings()
@@ -50,6 +52,8 @@ func build(w, sprites, snd) -> void:
 	_build_goals()
 	_build_celebrate()
 	_build_settings()
+	_style_dialog(settings_modal,"settings")
+	_style_dialog(goals_modal,"goal")
 	# opt_res is desktop only, so the web build has no parent for it.
 	if _web:
 		opt_res.free()
@@ -61,46 +65,21 @@ func build(w, sprites, snd) -> void:
 
 
 func _sb(bg: Color, border := INK, bw := 3, radius := 8, pad := 8.0) -> StyleBoxFlat:
-	var col := Hud.FOAM if bg == PAPER else bg
-	if bg == PINK:
-		col = Color("f6c995")
-	if bg == PAPER2:
-		col = Color("f5eace")
-	var style := super(col,Color(Hud.SEA,border.a*0.24),mini(bw,1),mini(radius,4),pad)
-	style.shadow_size = 0
-	style.anti_aliasing = false
-	style.content_margin_top = pad*0.83
-	style.content_margin_bottom = pad*0.83
-	return style
+	# Окна из общей 2D-версии запрашивают цвета по старой палитре.
+	var fill: Color = {PAPER:Hud.FOAM, PAPER2:Coast.INSET, PINK:Coast.PUNCH, GOLD:Hud.SUN}.get(bg,bg)
+	return Coast.frame(fill,Color(Hud.SEA,border.a),mini(bw,2),radius+4,pad,2 if bw else 0)
 
 
 func _make_theme() -> Theme:
-	var theme := super()
-	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
-		for ctrl in ["Button","Label","CheckButton"]:
-			theme.set_color(state,ctrl,Hud.SEA)
-	theme.set_stylebox("normal","Button",_sb(Color("fffbec")))
-	theme.set_stylebox("hover","Button",_sb(Color("c3e6dc")))
-	theme.set_stylebox("pressed","Button",_sb(Hud.SUN))
-	for type in ["LineEdit","OptionButton"]:
-		theme.set_stylebox("normal",type,_sb(Color("fffdf4")))
-		theme.set_stylebox("focus",type,_sb(Color("f0f8e6"),Hud.TEAL,1))
-		theme.set_color("font_color",type,Hud.SEA)
-		theme.set_color("font_placeholder_color",type,Hud.TEAL)
-		theme.set_color("caret_color",type,Hud.TEAL)
-	theme.set_constant("separation","VBoxContainer",7)
-	for ctrl in ["VScrollBar","HScrollBar"]:
-		var thumb := _sb(Hud.TEAL,Hud.SEA,0,2,4.0)
-		theme.set_stylebox("grabber",ctrl,thumb)
-		theme.set_stylebox("grabber_highlight",ctrl,_sb(Hud.SEA,Hud.SEA,0,2,4))
-		theme.set_stylebox("grabber_pressed",ctrl,thumb)
-	return theme
+	return Coast.apply(super())
+
+
+func _cross_tex() -> Texture2D:
+	return Coast.glyph(0)
 
 
 func accent(button: Button) -> Button:
-	button.add_theme_stylebox_override("normal",_sb(Hud.SUN))
-	button.add_theme_stylebox_override("hover",_sb(Color("ffdf80")))
-	return button
+	return Coast.tint(button,Hud.SUN,Color("ffe493"))
 
 
 func _label(text: String, size := 16, wrap := true) -> Label:
@@ -114,7 +93,9 @@ func _label(text: String, size := 16, wrap := true) -> Label:
 func _btn(text: String, cb: Callable, tip := "", silent := false) -> Button:
 	if text.begins_with("Импорт"):
 		tip = l("Открыть файл в новой ячейке","Import into a new slot")
-	return super(text,cb,tip,silent)
+	var b := super(text,cb,tip,silent)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	return b
 
 
 func _apply_ui_scale() -> void:
@@ -139,17 +120,19 @@ func _setting_row(grid: GridContainer, title: String, ctrl: Control) -> void:
 
 func fit_settings() -> void:
 	var slim := root.size.x < 625
+	var compact := slim or root.size.y < 800
 	settings_grid.columns = 1 if slim else 2
 	var page: Control = settings_modal.get_meta("content")
-	page.add_theme_constant_override("separation",8 if slim else 14)
+	page.add_theme_constant_override("separation",8 if compact else 14)
 	page.custom_minimum_size.x = minf(530,root.size.x-76)
-	settings_grid.add_theme_constant_override("v_separation",5 if slim else 11)
+	settings_grid.add_theme_constant_override("v_separation",5 if compact else 11)
 	for lb in setting_labels:
 		lb.visible = not slim or lb.text != ""
 		if lb.text != "":
 			lb.add_theme_color_override("font_color",Hud.TEAL)
 	var help_line := page.get_child(2) as Label
 	help_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help_line.add_theme_color_override("font_color",Coast.MUTED)
 	for b in page.get_child(-2).get_children():
 		b.add_theme_font_size_override("font_size",14)
 
@@ -159,6 +142,7 @@ func _goal_row(g: Dictionary, m: Dictionary, current: bool) -> Control:
 	var body := row.get_child(0).get_child(1)
 	body.get_child(0).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.get_child(1).custom_minimum_size.x = 0
+	body.get_child(1).add_theme_color_override("font_color",Hud.SEA)
 	return row
 
 
@@ -175,6 +159,12 @@ func _fill_wardrobe(c: Dictionary) -> void:
 func toast(msg: String, gold := false, news := false) -> void:
 	if not toasts_box or (news and zen):
 		return
+	# A single new resident can unlock an entire row of the catalogue.
+	var prefix := tr("Открыто: %s!").get_slice("%s",0)
+	if news and gold and msg.begins_with(prefix) and msg.length() > 56:
+		var names := msg.trim_prefix(prefix).trim_suffix("!").split(", ")
+		if names.size() > 2:
+			msg = prefix+names[0]+l(" и ещё "," and ")+str(names.size()-1)+l(" в каталоге"," more in the catalogue")
 	super(msg,gold,news)
 	var line: Label = toasts_box.get_child(-1).get_child(0)
 	var available := minf(500,root.size.x-50)
@@ -207,9 +197,12 @@ func _fit_root() -> void:
 
 func _modal(content: Control) -> Control:
 	var m := super(content)
-	m.color = Color("0d324966")
+	m.color = Color("14394e77")
 	var sc: ScrollContainer = m.get_meta("scroll")
+	sc.get_parent().add_theme_stylebox_override("panel",Coast.frame(Hud.FOAM,Hud.SEA,2,19,18,5))
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	# Высота многострочных подписей известна после разметки контейнера.
+	content.minimum_size_changed.connect(_fit_modal.bind(m),CONNECT_DEFERRED)
 	m.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not sc.get_parent().get_global_rect().has_point(e.position):
 			close_modals())
@@ -217,12 +210,16 @@ func _modal(content: Control) -> Control:
 
 
 func _fit_modal(m: Control) -> void:
-	if not is_instance_valid(m):
+	if not is_instance_valid(m) or not m.visible:
 		return
 	var sc: ScrollContainer = m.get_meta("scroll")
 	var content: Control = m.get_meta("content")
+	if content.has_meta("sheet_width"):
+		content.custom_minimum_size.x = minf(content.get_meta("sheet_width"),root.size.x-76)
 	var size := content.get_combined_minimum_size()
-	sc.custom_minimum_size = Vector2(minf(size.x+16,root.size.x-56),minf(size.y+8,root.size.y-62))
+	var height := minf(size.y+5,root.size.y-62)
+	var gutter := 14 if size.y>height else 0
+	sc.custom_minimum_size = Vector2(minf(size.x+gutter,root.size.x-56),height)
 
 
 func busy() -> bool:
@@ -250,18 +247,39 @@ func open_modal(m: Control) -> void:
 	_fit_modal(m)
 
 
-func sheet(heading: String, width: float = 380.0) -> VBoxContainer:
-	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = minf(width,root.size.x-76)
-	box.add_theme_constant_override("separation",9)
+func _style_dialog(modal: Control, emblem: String) -> void:
+	var page: VBoxContainer = modal.get_meta("content")
+	var heading := page.get_child(0) as Label
+	page.remove_child(heading)
+	var bar := _heading(heading,emblem)
+	page.add_child(bar)
+	page.move_child(bar,0)
+	accent(page.get_child(-1))
+
+
+func _heading(title_text: Label, emblem: String) -> HBoxContainer:
 	var title_row := HBoxContainer.new()
-	box.add_child(title_row)
-	var title_text := _label(heading,21)
+	title_row.add_theme_constant_override("separation",10)
+	title_row.add_child(Coast.badge(emblem,36))
+	title_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_row.add_child(title_text)
-	var close := _btn("",close_modals)
+	var close := Coast.tint(_btn("",close_modals,tr("Закрыть")),Coast.PUNCH,Color("ffb894"))
 	close.icon = _cross_tex()
+	close.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(close)
+	return title_row
+
+
+func sheet(heading: String, width: float = 380.0, emblem := "mayor") -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.set_meta("sheet_width",width)
+	box.custom_minimum_size.x = minf(width,root.size.x-76)
+	box.add_theme_constant_override("separation",7)
+	box.add_child(_heading(_label(heading,23),emblem))
 	var m := _modal(box)
 	open_modal(m)
 	transient = m
@@ -279,20 +297,35 @@ func _build_info() -> void:
 	info_panel.reparent(window,false)
 	info_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_panel.add_theme_stylebox_override("panel",Coast.frame(Hud.FOAM,Hud.SEA,2,16,14))
 	info_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for record in _cat_row.values():
+	info_sub.add_theme_color_override("font_color",Hud.TEAL)
+	info_img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var symbols := {"now":"paw","wish":"goal","traits":"goal","job":"job","home":"build","car":"rides",
+		"best":"heart","friends":"cat","mood":"heart","food":"fish"}
+	for key in _cat_row:
+		var record: Array = _cat_row[key]
+		var mark: TextureRect = record[0].get_child(0).get_child(0)
+		mark.texture = Hud.icon(symbols[key])
+		mark.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		mark.custom_minimum_size = Vector2(20,20)
 		record[1].custom_minimum_size.x = 0
 		record[1].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	accent(info_pet)
 	var box := info_panel.get_child(0)
+	Coast.tint(box.get_child(0).get_child(-1),Coast.PUNCH,Color("ffb894"))
 	request_text = _label("",14)
+	request_text.add_theme_stylebox_override("normal",Coast.frame(Coast.INSET,Hud.TEAL,0,9,8))
 	box.add_child(request_text)
-	ask = _btn("",accept_request)
+	ask = Coast.tint(_btn("",accept_request),Hud.MINT,Color("d4f7e9"))
 	box.add_child(ask)
 	visit = _btn(l("Подойти","Walk there"),go_to_selected.bind(false))
 	use_spot = accent(_btn("",use_selected))
 	invite = _btn(l("Позвать котика","Invite a cat"),invite_selected)
 	enter = accent(_btn(l("Войти","Enter"),go_to_selected.bind(true)))
-	raze = _btn(l("Снести…","Demolish…"),remove_selected)
+	raze = Coast.tint(_btn(l("Снести…","Demolish…"),remove_selected),Color("ffddd0"),Coast.PUNCH,false)
 	rail = accent(_btn(l("Сесть в поезд","Take a train"),train_routes))
 	for b in [use_spot,invite,visit,enter,rail,raze]:
 		box.add_child(b)
@@ -402,7 +435,7 @@ func invite_selected(i := -1) -> void:
 		i = world.info_target.get("tile",-1)
 	if world.cats_ai.spot_kind(i) == "":
 		return
-	var box := sheet(l("Кого позвать?","Invite a resident"),385)
+	var box := sheet(l("Кого позвать?","Invite a resident"),385,"cat")
 	if world.cats.is_empty():
 		box.add_child(_label(l("Сначала поселите в городе котиков.","Move in a resident first.")))
 		return
@@ -489,7 +522,10 @@ func _update_tutorial(delta: float) -> void:
 	tut_panel.visible = not busy() and not zen and not stage.rooms.active and world.info_target == null and root.size.y > 485
 	match tut_step:
 		0:
-			tut_label.text = l("Откройте «Строить» и выберите домик. Дважды нажмите на свободную клетку.","Open Build, pick a house and tap a free tile twice.")
+			if stage.overview and not world.mobile:
+				tut_label.text = l("Выберите домик и щёлкните по свободной клетке. Карту можно двигать клавишами WASD.","Pick a house and click a free tile. Pan with WASD.")
+			else:
+				tut_label.text = l("Откройте «Строить» и выберите домик. Дважды нажмите на свободную клетку.","Open Build, pick a house and tap a free tile twice.")
 			if not world.stats.houses.is_empty() or world.objs.any(func(o): return o != null and D.def(o.t).has("cap")):
 				_tut_next()
 		1:
@@ -507,6 +543,8 @@ func _update_tutorial(delta: float) -> void:
 			if world.pets_total > _tut_pets or _tut_t > 35:
 				finish_tutorial()
 	tut_panel.offset_bottom = -156 if stage.planner.active() else -84
+	if stage.overview and stage.planner.active() and root.size.x >= 900 and root.size.y >= 570:
+		tut_panel.offset_bottom = -204
 
 
 func finish_tutorial() -> void:
@@ -602,6 +640,8 @@ func action(id: String) -> void:
 		"menu": menu()
 		"build": catalog()
 		"map": stage.toggle_map()
+		"zoom_in": stage.controls.scale_camera(1.0/1.5)
+		"zoom_out": stage.controls.scale_camera(1.5)
 		"maps": maps()
 		"speed": world.cycle_speed()
 		"stats": stats()
@@ -627,13 +667,16 @@ func action(id: String) -> void:
 		"undo": stage.planner.undo()
 		"rotate": stage.planner.rotate_site()
 		"back": stage.planner.select("hand")
+		_:
+			if id.begins_with("tool/"):
+				choose(id.trim_prefix("tool/"))
 
 
 func room_menu() -> void:
 	var rooms = stage.rooms
 	if not rooms.active:
 		return
-	var box := sheet(tr(D.def(Catalog.source(rooms.kind)).name),390)
+	var box := sheet(tr(D.def(Catalog.source(rooms.kind)).name),390,"room_menu")
 	box.add_child(_label(l("Выберите занятие или нажмите на предмет в комнате.","Pick an activity or tap an object in the room."),15))
 	var near: Array = []
 	for i in rooms.decor.spots.size():
@@ -676,32 +719,56 @@ func choose(kind: String) -> void:
 	if stage.mobility.mode != "":
 		stage.mobility.toggle("")
 	stage.planner.select(kind)
-	stage.controls.last_motion = -1
+	stage.controls.cursor = Vector2(-1,-1)
 	_render_info()
+
+
+func _menu_row(box: VBoxContainer, title: String, cb: Callable, symbol: String, key := "") -> Button:
+	var row := _btn(title,cb)
+	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.expand_icon = true
+	row.icon = Coast.symbol(symbol)
+	row.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	row.add_theme_constant_override("icon_max_width",24)
+	row.add_theme_constant_override("h_separation",12)
+	box.add_child(row)
+	if key != "" and not world.mobile:
+		var cap := _label(key,13,false)
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cap.add_theme_stylebox_override("normal",Coast.frame(Coast.INSET,Coast.EDGE,1,6,0))
+		row.add_child(cap)
+		cap.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+		cap.offset_left = -43
+		cap.offset_right = -9
+		cap.offset_top = -11
+		cap.offset_bottom = 11
+	return row
 
 
 func menu() -> void:
 	var box := sheet(tr(world.city_name))
-	box.add_child(accent(_btn(l("Вернуться на остров","Return to the island"),close_modals)))
+	accent(_menu_row(box,l("Вернуться на остров","Return to the island"),close_modals,"back","Esc"))
 	if not stage.rooms.active:
-		box.add_child(_btn(l("Карты и новый город","Islands and new city")+"    K",maps))
-		box.add_child(_btn(l("Мэр и гардероб","Mayor and wardrobe"),outfits.bind(false)))
-		box.add_child(_btn(l("Жители","Residents"),directory.bind(true)))
-		box.add_child(_btn(l("Куда пойти","Town guide"),directory.bind(false)))
-		box.add_child(_btn(l("Просьбы жителей","Resident requests"),stage.requests.open))
-		box.add_child(_btn(tr("Цели и достижения")+"    J",_open_goals))
-		box.add_child(_btn(l("Сводка города","City report"),stats))
-		box.add_child(_btn(l("Скрыть интерфейс","Hide controls")+"    V",func():
+		_menu_row(box,l("Карты и новый город","Islands and new city"),maps,"maps","K")
+		_menu_row(box,l("Мэр и гардероб","Mayor and wardrobe"),outfits.bind(false),"outfit")
+		_menu_row(box,l("Жители","Residents"),directory.bind(true),"cat")
+		_menu_row(box,l("Куда пойти","Town guide"),directory.bind(false),"guide","G")
+		_menu_row(box,l("Просьбы жителей","Resident requests"),stage.requests.open,"heart")
+		_menu_row(box,tr("Цели и достижения"),_open_goals,"goal","J")
+		_menu_row(box,l("Сводка города","City report"),stats,"job")
+		_menu_row(box,l("Скрыть интерфейс","Hide controls"),func():
 			close_modals()
-			set_build_hidden(true)))
-		box.add_child(_btn(l("Свет дня и ночи","Day and night lighting")+"    N",night_view))
-	box.add_child(_btn(l("Радио Котограда","Kotograd radio")+"    P",music_panel))
-	box.add_child(_btn(tr("Настройки"),open_modal.bind(settings_modal)))
-	box.add_child(_btn(l("Как играть","How to play")+"    H",help))
+			set_build_hidden(true),"hide","V")
+		_menu_row(box,l("Свет дня и ночи","Day and night lighting"),night_view,"clock","N")
+	_menu_row(box,l("Радио Котограда","Kotograd radio"),music_panel,"music","P")
+	_menu_row(box,tr("Настройки"),open_modal.bind(settings_modal),"settings")
+	_menu_row(box,l("Как играть","How to play"),help,"help","H")
 	if _web and "--pages" in OS.get_cmdline_user_args():
-		box.add_child(_btn(l("Играть в 2D","Play in 2D"),classic))
+		_menu_row(box,l("Играть в 2D","Play in 2D"),classic,"map")
 	elif not _web:
-		box.add_child(_btn(l("Сохранить и выйти","Save and quit"),_quit_game))
+		_menu_row(box,l("Сохранить и выйти","Save and quit"),_quit_game,"leave")
 
 
 func before_exit() -> bool:
@@ -743,7 +810,7 @@ func copy_legacy(id: int) -> void:
 
 
 func maps() -> void:
-	var box := sheet(l("Мои острова","My islands"),418)
+	var box := sheet(l("Мои острова","My islands"),418,"maps")
 	box.add_child(accent(_btn(l("Чистая карта","Empty island"),found.bind(false))))
 	box.add_child(_btn(l("Новый город с набережной","New waterfront town"),found.bind(true)))
 	box.add_child(_label(l("Мои города","My towns"),18))
@@ -775,7 +842,7 @@ func maps() -> void:
 
 
 func found(town: bool) -> void:
-	var box := sheet(l("Новая набережная","New waterfront") if town else l("Чистая карта","Empty island"),468)
+	var box := sheet(l("Новая набережная","New waterfront") if town else l("Чистая карта","Empty island"),468,"map")
 	var field := LineEdit.new()
 	field.max_length = 26
 	field.text = tr(Title.NAMES.pick_random())
@@ -816,7 +883,7 @@ func found(town: bool) -> void:
 
 
 func stats() -> void:
-	var box := sheet(l("Сводка города","City report"))
+	var box := sheet(l("Сводка города","City report"),380,"guide")
 	var st: Dictionary = world.stats
 	var net: float = st.food_prod-world.economy.eat_rate
 	for line in [
@@ -844,7 +911,7 @@ func stats() -> void:
 
 
 func directory(cats: bool) -> void:
-	var box := sheet(l("Жители","Residents") if cats else l("Куда пойти","Town guide"),420)
+	var box := sheet(l("Жители","Residents") if cats else l("Куда пойти","Town guide"),420,"cat" if cats else "guide")
 	box.add_child(_btn(l("Здания","Buildings") if cats else l("Жители","Residents"),directory.bind(not cats)))
 	box.add_child(accent(_btn(l("Просьбы жителей","Resident requests"),stage.requests.open)))
 	if cats:
@@ -874,7 +941,7 @@ func locate(i: int) -> void:
 func rides() -> void:
 	if stage.rooms.active:
 		return
-	var box := sheet(l("Транспорт","Transport"))
+	var box := sheet(l("Транспорт","Transport"),380,"rides")
 	for row in [["bike",l("Велосипед","Bicycle")],["car",l("Машина","Car")],["bus",l("Автобус","Bus")],["boat",l("Катер","Boat")]]:
 		box.add_child(_btn(row[1] + (l("   ·   сойти","   ·   get off") if stage.mobility.mode == row[0] else ""),ride.bind(row[0])))
 	if stage.mobility.ferry_pier() >= 0:
@@ -915,7 +982,7 @@ func pier() -> void:
 func train_routes(i := -1) -> void:
 	if i < 0:
 		i = world.info_target.tile
-	var box := sheet(l("Куда едем?","Destination"))
+	var box := sheet(l("Куда едем?","Destination"),380,"rides")
 	var destinations: Array = stage.mobility.stations(i)
 	if destinations.is_empty():
 		box.add_child(_label(l("Проложите рельсы от этой станции до другой платформы или вокзала.","Connect this station to another station or platform with rails.")))
@@ -936,7 +1003,7 @@ func board(i: int, target: int) -> void:
 
 
 func vehicle(car: Dictionary) -> void:
-	var box := sheet(l("В пути","In transit"))
+	var box := sheet(l("В пути","In transit"),380,"rides")
 	var c = car.get("cat")
 	if c != null:
 		box.add_child(_btn(I18n.cat(c.name),see_cat.bind(c)))
@@ -948,7 +1015,7 @@ func vehicle(car: Dictionary) -> void:
 
 
 func outfits(decor: bool) -> void:
-	var box := sheet(l("Обстановка мэрии","City hall furniture") if decor else l("Гардероб мэра","Mayor's outfits"))
+	var box := sheet(l("Обстановка мэрии","City hall furniture") if decor else l("Гардероб мэра","Mayor's outfits"),380,"furnish" if decor else "outfit")
 	if not decor:
 		var fur := OptionButton.new()
 		var colors := D.CAT_COLORS.keys()
@@ -975,7 +1042,7 @@ func outfits(decor: bool) -> void:
 
 
 func music_panel() -> void:
-	var box := sheet(l("Радио Котограда","Kotograd radio"))
+	var box := sheet(l("Радио Котограда","Kotograd radio"),380,"music")
 	box.add_child(_btn(l("Выключить музыку","Mute") if sound.audible() else l("Включить музыку","Play"),toggle_radio))
 	box.add_child(_volume_slider("music",sound.music_vol))
 	for track in sound.TRACKS:
@@ -999,7 +1066,7 @@ func toggle_radio() -> void:
 
 
 func night_view() -> void:
-	var box := sheet(l("Освещение","Lighting"))
+	var box := sheet(l("Освещение","Lighting"),380,"clock")
 	for spec in [[-1.0,l("По городским часам","City clock")],[12.0,l("Полдень","Noon")],[18.5,l("Закат","Sunset")],[0.0,l("Ночь","Night")]]:
 		box.add_child(_btn(spec[1],func():
 			stage.light_preview = spec[0]
@@ -1007,14 +1074,15 @@ func night_view() -> void:
 
 
 func help() -> void:
-	var box := sheet(l("Как играть","How to play"),520)
+	var box := sheet(l("Как играть","How to play"),520,"catalog")
 	for pair in [
 		["Нажмите на землю, чтобы пройти туда. WASD или стрелки ведут мэра, Shift ускоряет шаг, пробел — прыжок. На телефоне тяните слева внизу.","Tap a tile to walk. Use WASD or arrows, Shift to run and Space to jump. On touch, drag at bottom left."],
 		["Нажмите на скамейку, когтеточку или лежанку. Выберите действие для мэра или «Позвать котика». Рядом с предметом нажмите E. Чтобы закончить, нажмите E ещё раз или идите дальше.","Tap a bench, scratching post or cushion. Choose a mayor action or Invite a cat. Press E nearby to use, then press E again or walk away to finish."],
 		["Внутри здания нажмите на мебель или выберите «Занятия» (G). E выполняет действие рядом с предметом. Встать можно движением или повторным E. Для выхода нажмите «На улицу».","Inside a building, tap furniture or open Activities (G). Press E near an object to use it. Move or press E again to stop. Tap Outside to leave."],
-		["Потяните за город, чтобы осмотреться. Колесо и щипок меняют масштаб. В обзоре M перетаскивайте карту или нажмите на мини-карту.","Drag to look around. Scroll or pinch to zoom. In overview M, pan or tap the minimap."],
-		["B открывает стройку. Нажмите на клетку и подтвердите кнопкой или клавишей E. Можно дважды нажать в одно место. Клавиши движения передвигают участок. R разворачивает здание. Z отменяет штрих. X выбирает снос.","B opens Build. Tap a plot and press Place or E, or tap twice. Movement keys shift the plot. R rotates, Z undoes, X removes."],
-		["Улицы, рельсы и рельеф рисуйте протяжкой. Правая кнопка вращает камеру. Esc завершает стройку.","Drag roads, rails and land. Right drag rotates the view. Esc leaves build mode."],
+		["Отдаляйте камеру колесом, щипком или кнопкой «−». С высоты можно управлять всем островом. M быстро поднимает камеру или возвращает к мэру.","Zoom out with the wheel, a pinch or the minus button to manage the island from above. M lifts the camera or returns to the mayor."],
+		["С высоты двигайте карту клавишами WASD, правой или средней кнопкой мыши, на телефоне — двумя пальцами. Чтобы найти другой квартал, нажмите на мини-карту.","From above, pan with WASD, right or middle drag, or two fingers. Pick a district on the minimap."],
+		["B открывает каталог. В стратегии достаточно щёлкнуть по свободной клетке. На телефоне и рядом с мэром выберите место, затем нажмите «Поставить», E или ту же клетку ещё раз.","B opens the catalogue. In strategy view click a free tile to build. On touch or near the mayor select a site, then press Place, E or tap the same tile again."],
+		["Улицы, рельсы и рельеф рисуйте протяжкой. Стрелки двигают проект, R поворачивает его. Z отменяет штрих, X выбирает снос, Esc завершает стройку.","Drag roads, rails and land. Arrows move your project, R rotates it. Z undoes a stroke, X removes and Esc puts tools away."],
 		["Щёлкните котика, чтобы погладить, нарядить или пойти за ним. У зданий есть карточки с улучшениями и цепочками поставок.","Tap a cat to pet, dress or follow. Inspect buildings for upgrades and supply chains."],
 		["G открывает адреса, T — транспорт, K — карты, J — цели, P — музыку. Кнопка скорости переключает паузу и три скорости.","G for the directory, T for rides, K for islands, J for goals, P for music. The speed button cycles through pause and three speeds."]]:
 		box.add_child(_label(l(pair[0],pair[1]),15))

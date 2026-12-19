@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="576" height="384" viewBox="0 0 192 128">
+  <g stroke="#163d49" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="#fff7de">
+    <!-- Mayor in a bow tie -->
+    <path d="M5 13 Q4 4 6 3 Q7 2 13 7 Q16 6 20 7 Q26 2 27 3 Q28 5 27 13 C34 30 -1 30 5 13Z" fill="#ffa653"/>
+    <path d="M12 8l1 3m3-4v4m4-3-1 3" stroke="#cf622e"/>
+    <ellipse cx="16" cy="21" rx="8" ry="3.3" stroke="none"/>
+    <path d="M11 16v1m10-1v1" stroke-width="2.8"/>
+    <path d="M15.4 18.5h1.2m-11 0-3-.8m4 3.2-3 .8m22.6-3.2 3-.8m-4 3.2 3 .8" stroke-width="1.5"/>
+    <path d="M16 26 Q8 21 10 29 Q11 31 16 28 Q24 32 22 24 Q21 23 16 26Z" fill="#ff7358"/>
+
+    <!-- Coin -->
+    <g transform="translate(32)">
+      <circle cx="16" cy="16" r="13" fill="#ffcd52"/>
+      <circle cx="16" cy="16" r="9" stroke="#e9912a" fill="#ffb534"/>
+      <path d="M16 8Q18 14 23 16Q18 18 16 24Q14 18 9 16Q14 14 16 8" stroke="none"/>
+      <path d="M7 11Q9 7 12 6" fill="none" stroke="#fff7de"/>
+    </g>
+    <!-- Fish -->
+    <g transform="translate(64)">
+      <path d="M14 9L18 5L21 11L16 13Z" fill="#60b5cc"/>
+      <path d="M3 16Q12 4 23 13L29 9Q27 16 29 23L23 19Q12 28 3 16Z" fill="#75d9e3"/>
+      <path d="M6 17Q13 23 22 18Q15 26 6 17Z" stroke="none"/>
+      <path d="M15 12Q18 16 15 20" fill="none" stroke-width="1.6"/>
+      <circle cx="10.5" cy="15" r="1.7" fill="#163d49" stroke="none"/>
+    </g>
+    <!-- Residents -->
+    <g transform="translate(96)">
+      <path d="M4 13Q3 4 5 4Q6 3 12 8Q16 7 20 8Q26 3 27 4Q29 5 28 13C35 32 -3 32 4 13Z" fill="#ffd1a1"/>
+      <path d="M6 8L10 11L6 12ZM26 8L22 11L26 12Z" stroke="none" fill="#e67657"/>
+      <ellipse cx="16" cy="22" rx="8" ry="4" stroke="none"/>
+      <path d="M10 16v1.5m12-1.5v1.5" stroke-width="3"/>
+      <path d="M14.4 19.5L16 21L17.6 19.5Z" fill="#163d49" stroke-width="1.2"/>
+    </g>
+    <!-- Briefcase -->
+    <g transform="translate(128)">
+      <rect x="11" y="5" width="10" height="8" rx="2.5" fill="none"/>
+      <rect x="3" y="10" width="26" height="17" rx="3" fill="#cf805b"/>
+      <path d="M3 16V12Q3 9 6 9H26Q29 9 29 12V16Q17 21 3 16Z" fill="#f3ab7c"/>
+      <rect x="13" y="15" width="6" height="7" rx="1.5" fill="#ffda59"/>
+    </g>
+    <!-- Happiness -->
+    <g transform="translate(160)">
+      <path d="M16 28C-10 12 9 -3 16 9C23 -3 42 12 16 28Z" fill="#ff7c89"/>
+      <path d="M7 13Q7 9 11 9" stroke="#fff7de" fill="none"/>
+    </g>
+
+    <!-- Cottage -->
+    <g transform="translate(0 32)">
+      <path d="M21 13V5H26V16Z" fill="#fdb880"/>
+      <rect x="6" y="13" width="20" height="15" rx="1.5"/>
+      <path d="M2 14L15 4Q16 3 17 4L30 14L27 17L16 9L5 17Z" fill="#ff7553"/>
+      <path d="M13 28V21A3 3 0 0 1 19 21V28Z" fill="#54c5b7"/>
+    </g>
+    <!-- Folded map -->
+    <g transform="translate(32 32)">
+      <path d="M3 9L12 5L20 9L29 5V24L20 28L12 24L3 28Z" fill="#8fe2cf"/>
+      <path d="M12 6L20 10V27L12 23Z" stroke="none" fill="#54bcbb"/>
+      <path d="M5 21L9 16L18 19L27 13" stroke="#fff7de" stroke-width="3" fill="none"/>
+      <path d="M19 18C17 16 13 12 13 9A6 6 0 1 1 25 9Q25 12 19 18Z" fill="#ff7e5d"/>
+      <circle cx="19" cy="9" r="2" stroke="none"/>
+    </g>
+    <!-- Little car -->
+    <g transform="translate(64 32)">
+      <path d="M6 17L10 9Q11 7 13 7H20Q22 7 23 9L26 17Z" fill="#94dfeb"/>
+      <path d="M16 8V16"/>
+      <path d="M3 18Q3 15 7 15H25Q29 15 29 18V22Q29 24 26 24H6Q3 24 3 22Z" fill="#ff8864"/>
+      <circle cx="9" cy="23" r="3.5"/>
+      <circle cx="23" cy="23" r="3.5"/>
+      <path d="M26 18h1" stroke="#fff7de"/>
+    </g>
+    <!-- Town sign -->
+    <g transform="translate(96 32)">
+      <rect x="14" y="3" width="4" height="26" rx="1" fill="#f7be7e"/>
+      <path d="M5 6H25L29 10L25 14H5Z" fill="#51c5b3"/>
+      <path d="M27 17H7L3 21L7 25H27Z" fill="#ff976b"/>
+      <path d="M11 10h10M11 21h7" stroke="#fff7de" stroke-width="2.5"/>
+    </g>
+    <!-- Palm island -->
+    <g transform="translate(128 32)">
+      <path d="M3 25Q15 13 29 25L27 27H5Z" fill="#ffdb78"/>
+      <path d="M12 21Q18 16 17 8M15 21Q20 16 17 8" fill="none"/>
+      <path d="M17 8Q24 1 29 10L21 9Q27 11 24 18L17 11L10 17Q8 11 13 9L5 10Q8 1 17 8Z" fill="#5bc899"/>
+      <path d="M3 28Q6 26 10 28T18 28T26 28L29 27" stroke="#37a9b5" stroke-width="2.7" fill="none"/>
+    </g>
+    <!-- Radio -->
+    <g transform="translate(160 32)">
+      <path d="M7 11L23 3"/>
+      <rect x="3" y="10" width="26" height="17" rx="4" fill="#ff9973"/>
+      <circle cx="12" cy="18.5" r="5"/>
+      <path d="M21 15h4M21 19h4M21 23h2"/>
+    </g>
+
+    <!-- Star -->
+    <g transform="translate(0 64)">
+      <path d="M14 4Q16 1 18 4L21 10L28 11Q31 12 29 15L24 20L25 26Q25 30 22 28L16 25L10 28Q7 30 7 26L8 20L3 15Q1 12 4 11L11 10Z" fill="#ffcd52"/>
+      <path d="M10 14L13 13L15 10" stroke="#fff7de" fill="none"/>
+    </g>
+    <!-- Clock -->
+    <g transform="translate(32 64)">
+      <circle cx="16" cy="16" r="13" fill="#fff7de"/>
+      <path d="M16 8V16L22 19" fill="none" stroke-width="3"/>
+      <circle cx="16" cy="16" r="2.5" fill="#ff7755" stroke="none"/>
+    </g>
+    <!-- Catalogue -->
+    <g transform="translate(64 64)">
+      <path d="M3 8H29V27H3Z" fill="#51c5b3"/>
+      <path d="M5 6Q10 4 16 7Q22 4 27 6V23Q22 21 16 25Q10 21 5 23Z"/>
+      <path d="M16 7V25"/>
+      <path d="M9 10L12 11M9 14L12 15M20 11L23 10M20 15L23 14" stroke="#f08659"/>
+    </g>
+    <!-- Rotate -->
+    <g transform="translate(96 64)" fill="none" stroke-width="3">
+      <path d="M7 10A11 11 0 1 1 6 21M6 4V11H13"/>
+    </g>
+    <!-- Undo -->
+    <g transform="translate(128 64)" fill="none" stroke-width="3">
+      <path d="M5 12 H19A7 7 0 0 1 19 26H15M11 6L5 12L11 18"/>
+    </g>
+    <!-- Check -->
+    <g transform="translate(160 64)" fill="none" stroke-width="3.5">
+      <path d="M5 16L13 24L27 8"/>
+    </g>
+
+    <path transform="translate(0 96)" d="M8 8L24 24M8 24L24 8" stroke-width="3.5"/>
+    <!-- Shirt -->
+    <g transform="translate(32 96)">
+      <path d="M11 5Q16 13 21 5L29 10L26 17L23 15V27H9V15L6 17L3 10Z" fill="#8fdfcb"/>
+      <path d="M12 6L10 10L14 13L16 9L18 13L22 10L20 6" fill="#fff7de"/>
+    </g>
+    <!-- Cup -->
+    <g transform="translate(64 96)">
+      <circle cx="23" cy="16" r="6"/>
+      <path d="M4 10H23V16Q23 25 14 25Q4 25 4 16Z" fill="#ff8f71"/>
+      <path d="M5 27H24M11 3L10 6M16 3L15 6"/>
+      <path d="M8 14V17" stroke="#fff7de"/>
+    </g>
+    <!-- Exit -->
+    <g transform="translate(96 96)">
+      <path d="M18 10V4H5V28H18V22" fill="none" stroke-width="3"/>
+      <path d="M13 16H28M22 10L28 16L22 22" fill="none" stroke-width="3"/>
+    </g>
+    <!-- Furniture -->
+    <g transform="translate(128 96)" fill="#74d2c0">
+      <rect x="7" y="5" width="18" height="17" rx="5"/>
+      <path d="M7 27V21M25 27V21" stroke-width="3"/>
+      <path d="M3 17A3 3 0 1 1 9 17V19H23V17A3 3 0 1 1 29 17V23Q29 25 27 25H5Q3 25 3 23Z"/>
+    </g>
+    <!-- Paw -->
+    <g transform="translate(160 96)" fill="#ff9782">
+      <path d="M7 22Q16 7 25 22Q29 30 16 27Q3 30 7 22Z"/>
+      <ellipse cx="6" cy="14" rx="3" ry="4"/>
+      <ellipse cx="12" cy="8" rx="3" ry="4"/>
+      <ellipse cx="20" cy="8" rx="3" ry="4"/>
+      <ellipse cx="26" cy="14" rx="3" ry="4"/>
+    </g>
+  </g>
+</svg>

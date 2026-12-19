@@ -3,14 +3,16 @@ extends RefCounted
 ## в раздел остаются выбранная постройка и прокрутка списка.
 const D = preload("res://scripts/defs.gd")
 const Models = preload("res://scripts/harbor/terrain_models.gd")
-const SEA := Color("163d49")
-const TEAL := Color("156a68")
-const FOAM := Color("fff7de")
-const SUN := Color("ffcd64")
+const Coast = preload("res://scripts/harbor/theme.gd")
+const Hud = preload("res://scripts/harbor/hud.gd")
+const SEA := Hud.SEA
+const TEAL := Hud.TEAL
+const FOAM := Hud.FOAM
+const SUN := Hud.SUN
 const RED := Color("ac4127")
-const MUTED := Color("516f70")
-const PAPER := Color("f5edcf")
-const MINT := Color("caebdf")
+const MUTED := Coast.MUTED
+const PAPER := Coast.MILK
+const MINT := Hud.MINT
 var ui
 var page: VBoxContainer
 var query: LineEdit
@@ -34,13 +36,26 @@ var generation := 0
 
 class Backdrop extends Control:
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("bee7df"))
-		draw_circle(Vector2(size.x * 0.77, size.y * 0.39), size.y * 0.28, Color("fff2bf"))
-		draw_rect(Rect2(0,size.y*0.68,size.x,size.y*0.32), Color("8fd4cc"))
-		for j in 4:
-			var width := size.x * (0.12 + 0.06*(j%3))
-			var x := 0.06*size.x if j%2 else 0.94*size.x - width
-			draw_rect(Rect2(x,size.y*(0.72+0.07*j),width,2), Color("cef2dc"))
+		var bounds := Rect2(Vector2.ZERO,size)
+		draw_style_box(Coast.frame(Color("a2deea"),SEA,0,15,0),bounds)
+		draw_circle(size*Vector2(0.75,0.38),size.y*0.23,Color("fff0ac"),true,-1,true)
+		for i in 2:
+			var start := size*Vector2(0.08+i*0.59,0.24+i*0.13)
+			var width := size.x*(0.23-i*0.04)
+			draw_line(start,start+Vector2(width,0),FOAM,3,true)
+			for j in 3:
+				var r := width*(0.14 if j == 1 else 0.09)
+				draw_circle(start+Vector2(width*(0.29+0.21*j),-r*0.5),r,FOAM,true,-1,true)
+		var surf := Coast.frame(Color("55bfbf"),SEA,0,15,0)
+		surf.corner_radius_top_left = 0
+		surf.corner_radius_top_right = 0
+		draw_style_box(surf,Rect2(0,size.y*0.66,size.x,size.y*0.34))
+		for j in 5:
+			var x := 0.07 if j%2 else 0.78
+			var start := size*Vector2(x,0.69+0.055*j)
+			draw_line(start,start+Vector2(size.x*(0.14-0.01*j),0),Color("ccf6de"),2,true)
+		var outline := Coast.frame(Color.TRANSPARENT,SEA,2,15,0)
+		draw_style_box(outline,bounds)
 
 
 ## Отдельный маленький мир без часов и скриптов симуляции. Новый кадр
@@ -126,25 +141,15 @@ func _label(text: String, size: int, color := SEA, wrap := false) -> Label:
 	return item
 
 
-func _skin(color: Color) -> StyleBoxFlat:
-	var skin := StyleBoxFlat.new()
-	skin.bg_color = color
-	skin.set_corner_radius_all(3)
-	skin.content_margin_left = 7
-	skin.content_margin_right = 7
-	skin.content_margin_top = 4
-	skin.content_margin_bottom = 4
-	return skin
-
-
 func _paint(b: Button, color: Color) -> void:
-	b.add_theme_stylebox_override("normal", _skin(color))
-	b.add_theme_stylebox_override("hover", _skin(color.lerp(SUN, 0.42)))
-	b.add_theme_stylebox_override("pressed", _skin(SUN))
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.add_theme_color_override("font_color", SEA)
-	b.add_theme_color_override("font_hover_color", SEA)
-	b.add_theme_color_override("font_pressed_color", SEA)
+	var chosen := color in [SUN,MINT]
+	var ink := SEA if chosen else Color("b0c1ae")
+	var skin := Coast.frame(color,ink,2 if chosen else 1,11,6)
+	if color == FOAM:
+		skin = Coast.frame(FOAM,SEA,0,11,6)
+	b.add_theme_stylebox_override("normal",skin)
+	b.add_theme_stylebox_override("hover",Coast.frame(color.lerp(SUN,0.36),TEAL,2,11,6))
+	b.add_theme_stylebox_override("pressed",Coast.frame(SUN,SEA,2,11,6))
 
 
 func _clear(node: Node) -> void:
@@ -181,27 +186,23 @@ func open(k: int) -> void:
 	result_height = clampf(ui.root.size.y - 227, 306, 522)
 	if narrow:
 		result_height = clampf((ui.root.size.y-244)*0.39, 133, 232)
-	row_height = 56 if narrow else 70
+	row_height = 66 if narrow else 74
 	tabs.clear()
 	buttons.clear()
 	selected = ""
 	filter = null
 	locked = null
-	page = ui.sheet(ui.l("Строительство","Construction"), width)
+	page = ui.sheet(ui.l("Строительство","Construction"),width,"build")
 	page.add_theme_constant_override("separation", 9)
 	var controls := HBoxContainer.new()
 	page.add_child(controls)
 	query = LineEdit.new()
-	query.placeholder_text = ui.l("Поиск по всем разделам","Search all categories")
+	query.placeholder_text = ui.l("Поиск","Search") if ui.root.size.x < 750 else ui.l("Поиск по всем разделам","Search all categories")
 	query.clear_button_enabled = true
+	query.right_icon = Coast.glyph(96,24)
 	query.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	query.custom_minimum_size = Vector2(106, 36)
 	query.expand_to_text_length = false
-	query.add_theme_color_override("font_color", SEA)
-	query.add_theme_color_override("font_placeholder_color", MUTED)
-	query.add_theme_color_override("caret_color", TEAL)
-	query.add_theme_stylebox_override("normal", _skin(Color("fffdf5")))
-	query.add_theme_stylebox_override("focus", _skin(Color("fffdf5")))
 	query.add_theme_font_size_override("font_size", 13 if narrow else 15)
 	query.text_changed.connect(_search)
 	query.text_submitted.connect(_submit)
@@ -213,9 +214,14 @@ func open(k: int) -> void:
 	remove.add_theme_constant_override("icon_max_width", 22)
 	remove.add_theme_font_size_override("font_size", 13)
 	remove.custom_minimum_size.x = 36 if narrow else 86
-	_paint(remove, Color("ffd2a5"))
+	_paint(remove,Color("ffcab4"))
 	controls.add_child(remove)
-	var undo: Button = ui._btn("Z" if narrow else ui.l("Отменить","Undo"), _undo, ui.l("Отменить последнее действие","Undo the last construction action"))
+	var undo: Button = ui._btn("" if narrow else ui.l("Отменить","Undo"), _undo, ui.l("Отменить последнее действие","Undo the last construction action"))
+	undo.icon = Hud.icon("undo")
+	undo.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if narrow else HORIZONTAL_ALIGNMENT_LEFT
+	undo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	undo.expand_icon = true
+	undo.add_theme_constant_override("icon_max_width",22)
 	undo.custom_minimum_size.x = 35
 	undo.disabled = ui.stage.planner.history.is_empty()
 	undo.add_theme_font_size_override("font_size", 18 if narrow else 13)
@@ -242,7 +248,7 @@ func open(k: int) -> void:
 	var title := HBoxContainer.new()
 	column.add_child(title)
 	if wide:
-		headline = _label("",16)
+		headline = _label("",17,TEAL)
 		headline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.add_child(headline)
 	else:
@@ -260,9 +266,9 @@ func open(k: int) -> void:
 	scroller = _scroll(result_height)
 	column.add_child(scroller)
 	results = GridContainer.new()
-	results.columns = 2 if narrow or width >= 802 else 1
-	results.add_theme_constant_override("h_separation", 5)
-	results.add_theme_constant_override("v_separation", 5)
+	results.columns = 2 if narrow or ui.root.size.x >= 765 else 1
+	results.add_theme_constant_override("h_separation", 7)
+	results.add_theme_constant_override("v_separation", 7)
 	results.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroller.add_child(results)
 	details = VBoxContainer.new()
@@ -291,8 +297,8 @@ func _navigation(body: BoxContainer) -> void:
 		var title: String = ui.l("Символы города","Landmarks") if tab.icon == "observatory" else tr(tab.name)
 		var b: Button = ui._btn(title, _section.bind(i))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(0, 32)
-		b.add_theme_font_size_override("font_size", 13)
+		b.custom_minimum_size = Vector2(0, 34)
+		b.add_theme_font_size_override("font_size", 14)
 		b.icon = ui.spr.tool_texture(tab.icon)
 		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		b.expand_icon = true
@@ -374,7 +380,7 @@ func _render() -> void:
 	buttons.clear()
 	var text := query.text.strip_edges()
 	var items := _matching(text)
-	count.text = str(items.size()) if text == "" else ui.l("Найдено %d","Found %d") % items.size()
+	count.text = ui.l("Найдено %d","Found %d") % items.size() if text != "" else str(items.size())
 	if wide:
 		headline.text = tr(D.TABS[ui.tab].name) if text == "" else ui.l("Все разделы","All categories")
 		for i in tabs.size():
@@ -413,8 +419,10 @@ func _row(kind: String) -> void:
 	caption.alignment = BoxContainer.ALIGNMENT_CENTER
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(caption)
-	var title := _label(tr(D.DEFS[kind].name), 12 if narrow else 13)
-	title.clip_text = true
+	var title := _label(tr(D.DEFS[kind].name), 12 if narrow else 14)
+	title.max_lines_visible = 2
+	title.custom_minimum_size.y = 18
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	caption.add_child(title)
 	var poor: bool = not ui.world.unlimited and D.DEFS[kind].get("cost",0) > ui.world.coins
@@ -429,7 +437,7 @@ func _select(kind: String) -> void:
 	_paint(buttons[kind], MINT)
 	_clear(details)
 	var data: Dictionary = D.DEFS[kind]
-	var title := _label(tr(data.name), 18, SEA, true)
+	var title := _label(tr(data.name), 19, SEA, true)
 	details.add_child(title)
 	var info := HBoxContainer.new() if narrow else null
 	var left: VBoxContainer = VBoxContainer.new() if narrow else details
@@ -467,6 +475,7 @@ func _select(kind: String) -> void:
 		facts.insert(0, ui.l("Жителей %d из %d", "Residents %d of %d") % [ui.world.max_cats, data.unlock])
 	var notes := _scroll(127 if narrow else maxf(76, result_height - backdrop.custom_minimum_size.y - 119))
 	var description := _label("\n".join(facts), 14, SEA, true)
+	description.add_theme_constant_override("line_spacing",3)
 	description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	notes.add_child(description)
 	if narrow:
@@ -480,5 +489,5 @@ func _select(kind: String) -> void:
 	action.disabled = _unavailable(kind)
 	if not action.disabled:
 		ui.accent(action)
-	action.custom_minimum_size.y = 38
+	action.custom_minimum_size.y = 42
 	details.add_child(action)

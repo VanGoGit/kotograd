@@ -2,40 +2,47 @@ extends Node3D
 ## A stroke is one undo operation. Save only the land, object and money
 ## touched by it, so undo never rewinds the day or the lives of the cats.
 const D = preload("res://scripts/defs.gd")
+const Land = preload("res://scripts/harbor/terrain_land.gd")
 const W := D.W
+const UVS := [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]
 const PAINT := ["road","path","highway","rail","blvd","bulldoze","pawtile","flamingotile","flowers","palm","lantern","bench"]
 var stage
 var world
 var preview: Node3D
 var pad := MeshInstance3D.new()
-var paint := StandardMaterial3D.new()
+var paint := ShaderMaterial.new()
 var site := -1
 var turn := 0
 var style := 0
 var status := {}
 var history: Array = []
 var stroke: Array = []
+var stroke_cost := 0.0
+var painted := {}
+var trail := MeshInstance3D.new()
 var confirmed := false
 var previous := -1
-var guide := MeshInstance3D.new()
 var checked_coins := 0
 
 
 func setup(game) -> void:
 	stage = game
 	world = game.world
-	pad.mesh = BoxMesh.new()
-	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var square := PlaneMesh.new()
+	square.size = Vector2.ONE
+	pad.mesh = square
+	pad.position.y = 0.13
+	paint.shader = preload("res://scripts/harbor/footprint.gdshader")
 	pad.material_override = paint
+	pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pad)
-	var lines := StandardMaterial3D.new()
-	lines.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lines.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	lines.albedo_color = Color("fff7de82")
-	guide.material_override = lines
-	guide.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(guide)
+	var ribbon := ShaderMaterial.new()
+	ribbon.shader = preload("res://scripts/harbor/brush_trail.gdshader")
+	ribbon.render_priority = 1
+	trail.material_override = ribbon
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	trail.top_level = true
+	add_child(trail)
 	visible = false
 
 
@@ -54,6 +61,10 @@ func select(kind: String) -> void:
 		return
 	world.info_target = null
 	visible = active()
+	stage.terrain.land.lawn.set_shader_parameter("show_plots",visible)
+	stage.terrain.water.set_shader_parameter("show_plots",visible)
+	paint.set_shader_parameter("removal",kind == "bulldoze")
+	trail.material_override.set_shader_parameter("removal",kind == "bulldoze")
 	if preview:
 		preview.queue_free()
 		preview = null
@@ -70,9 +81,10 @@ func select(kind: String) -> void:
 	if not kind.begins_with("t_") and kind != "bulldoze":
 		preview = stage.terrain.model(kind,style)
 		add_child(preview)
+	paint.set_shader_parameter("fill_plot",preview == null)
 	var hit: Vector3 = stage.focus
 	if not stage.overview:
-		hit += Vector3.FORWARD.rotated(Vector3.UP,stage.yaw)*4.0
+		hit = stage.mayor.position + Vector3.FORWARD.rotated(Vector3.UP,stage.yaw)*4.0
 	point(stage.index(hit))
 
 
@@ -103,26 +115,35 @@ func fit_site() -> void:
 				if check(i).ok:
 					point(i)
 					confirmed = true
-					stage.show_at(stage.pixel(position))
-					stage.altitude = 23.0
+					stage.show_at(stage.pixel(position),28.0)
 					return
 	stage.ui.toast(stage.ui.l("Нет подходящей площадки","No suitable site"))
 
 
-func _grid(i: int, w: int) -> void:
+func _trace(start: int) -> void:
+	# One surface for the whole drag. Only redraw when it actually grew.
+	if stroke.size() == start:
+		return
+	for j in range(start,stroke.size()):
+		painted[stroke[j][0]] = true
 	var mesh := ImmediateMesh.new()
-	guide.mesh = mesh
-	mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	var x0 := i%W
-	var y0 := i/W
-	for y in range(maxi(0,y0-2),mini(D.H,y0+w+2)):
-		for x in range(maxi(0,x0-2),mini(W,x0+w+2)):
-			for step in [Vector2.RIGHT,Vector2.DOWN]:
-				for point2 in [Vector2(x,y),Vector2(x,y)+step]:
-					var pos: Vector3 = stage.at(point2*D.T)
-					pos.y += 0.075
-					mesh.surface_add_vertex(pos-position)
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var land: Land = stage.terrain.land
+	for i: int in painted:
+		var x := i % W
+		var y := i / W
+		mesh.surface_set_color(Color(float(x > 0 and painted.has(i-1)),
+			float(x+1 < W and painted.has(i+1)), float(painted.has(i-W)), float(painted.has(i+W))))
+		var h := land.heights(i)
+		if world.terrain[i] == D.WATER and world.objs[i] == null:
+			h = Vector4.ONE * Land.SEA
+		# Use the same triangle diagonal as the road and the lawn.
+		for k in [0,1,2,0,2,3]:
+			var uv: Vector2 = UVS[k]
+			mesh.surface_set_uv(uv)
+			mesh.surface_add_vertex(Vector3((x+uv.x)*Land.STEP,h[k]+0.24,(y+uv.y)*Land.STEP))
 	mesh.surface_end()
+	trail.mesh = mesh
 
 
 func check(i: int) -> Dictionary:
@@ -142,12 +163,13 @@ func check(i: int) -> Dictionary:
 
 
 func point(i: int) -> void:
-	var moved := site != i
 	site = i
 	status = check(i)
 	checked_coins = int(world.coins)
-	visible = active() and i >= 0
-	if not visible:
+	pad.visible = active() and i >= 0 and i < W*D.H
+	if not pad.visible:
+		if preview:
+			preview.visible = false
 		return
 	var w := D.size_of(world.tool)
 	var origin := i
@@ -158,10 +180,10 @@ func point(i: int) -> void:
 	if origin%W+w <= W and origin/W+w <= D.H:
 		position.y = stage.terrain.base_y(origin,w)
 	position.y += 0.075
-	if moved:
-		_grid(origin,w)
-	pad.scale = Vector3(3.2*w,0.07,3.2*w)
-	paint.albedo_color = Color("4ff7aaac") if status.ok else Color("ff5348aa")
+	var side := Land.STEP*w
+	pad.scale = Vector3(side+0.64,1,side+0.64)
+	paint.set_shader_parameter("side",side)
+	paint.set_shader_parameter("blocked",not status.ok and not painted.has(i))
 	if preview:
 		preview.visible = status.ok
 		if status.ok and world.tool in D.STREET_DECOR:
@@ -189,6 +211,7 @@ func rotate_site() -> void:
 func draw_to(i: int) -> void:
 	if i < 0 or previous == i:
 		return
+	var start := stroke.size()
 	if previous >= 0:
 		# Use connected cells even when a drag crosses several per frame.
 		var a := Vector2i(previous%W,previous/W)
@@ -201,6 +224,7 @@ func draw_to(i: int) -> void:
 			apply(a.y*W+a.x,false)
 	else:
 		apply(i,true)
+	_trace(start)
 	previous = i
 	point(i)
 
@@ -231,6 +255,7 @@ func apply(i: int, first := true) -> bool:
 			placed.erase("decor_turn")
 			placed.erase("decor_v")
 	stroke.append([i,land,copy,cost-world.coins])
+	stroke_cost += cost-world.coins
 	return true
 
 
@@ -247,12 +272,18 @@ func finish(celebrate := true) -> void:
 		return
 	history.append(stroke)
 	stroke = []
+	stroke_cost = 0.0
+	var brushed := not painted.is_empty()
+	painted.clear()
+	trail.mesh = null
 	if history.size() > 32:
 		history.pop_front()
 	# Один взмах лапой на всё размещение, даже если провели целую улицу.
 	if celebrate and world.tool != "bulldoze" and not world.tool.begins_with("t_") and stage.get("mayor"):
 		stage.mayor.celebrate()
 	stage.after_edit()
+	if brushed:
+		point(site)
 
 
 func undo() -> void:

@@ -7,6 +7,11 @@ var plan
 var ui
 var pressed := false
 var primary := false
+var button := MOUSE_BUTTON_LEFT
+var touch := false
+var cursor := Vector2(-1,-1)
+var last_view := Transform3D()
+var last_size := Vector2.ZERO
 var start := Vector2.ZERO
 var dragged := false
 var held := 0.0
@@ -15,7 +20,6 @@ var moved_stick := false
 var base := Vector2.ZERO
 var pad := Vector2.ZERO
 var fingers := {}
-var last_motion := -1
 
 
 func setup(stage) -> void:
@@ -26,6 +30,7 @@ func setup(stage) -> void:
 
 func release() -> void:
 	pressed = false
+	cursor = Vector2(-1,-1)
 	plan.finish()
 	stick = -1
 	pad = Vector2.ZERO
@@ -47,21 +52,21 @@ func end_capture(id: int) -> void:
 
 
 func direction() -> Vector3:
-	if plan.active():
+	if plan.active() and not g.overview:
 		return Vector3.ZERO
-	var v := keys()+pad
+	var v := keys(false,plan.active())+pad
 	return Vector3(v.x,0,v.y).limit_length()
 
 
-func keys() -> Vector2:
+func keys(arrows_only := false, letters_only := false) -> Vector2:
 	var v := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+	if (not arrows_only and Input.is_physical_key_pressed(KEY_W)) or (not letters_only and Input.is_physical_key_pressed(KEY_UP)):
 		v.y -= 1
-	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+	if (not arrows_only and Input.is_physical_key_pressed(KEY_S)) or (not letters_only and Input.is_physical_key_pressed(KEY_DOWN)):
 		v.y += 1
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+	if (not arrows_only and Input.is_physical_key_pressed(KEY_A)) or (not letters_only and Input.is_physical_key_pressed(KEY_LEFT)):
 		v.x -= 1
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+	if (not arrows_only and Input.is_physical_key_pressed(KEY_D)) or (not letters_only and Input.is_physical_key_pressed(KEY_RIGHT)):
 		v.x += 1
 	return v
 
@@ -72,27 +77,46 @@ func tick(dt: float) -> void:
 		return
 	if plan.active() and not plan.status.get("ok",false) and plan.checked_coins != int(g.world.coins):
 		plan.point(plan.site)
-	if plan.active() and not keys().is_zero_approx():
+	if not plan.active():
+		return
+	var shift := keys(g.overview)
+	if not shift.is_zero_approx():
 		held -= dt
 		if held <= 0:
-			step(keys())
+			step(shift)
 			held = 0.135
+	elif g.overview and not plan.confirmed and cursor.x >= 0 and not pressed and (
+		last_view != g.camera.transform or last_size != g.get_viewport().get_visible_rect().size
+	) and g.get_viewport().gui_get_hovered_control() == null:
+		_hover(cursor)
+
+
+func _hover(p: Vector2) -> void:
+	last_view = g.camera.transform
+	last_size = g.get_viewport().get_visible_rect().size
+	var i := plot(p)
+	if i != plan.site:
+		plan.point(i)
 
 
 func step(v: Vector2) -> void:
-	plan.nudge(Vector2i(v.rotated(-roundf(g.yaw/(PI/2))*PI/2).round()))
+	plan.nudge(Vector2i(v.rotated(-roundf(g.view.heading/(PI/2))*PI/2).round()))
 	if plan.site >= 0:
 		var screen: Vector2 = g.camera.unproject_position(plan.position)
 		var size: Vector2 = g.get_viewport().get_visible_rect().size
-		if g.camera.is_position_behind(plan.position) or not Rect2(Vector2(32,60),size-Vector2(64,185)).has_point(screen):
+		var covered: bool = ui.hud._has_point(screen/ui.scale.x)
+		if covered or g.camera.is_position_behind(plan.position) or not Rect2(Vector2(32,60),size-Vector2(64,185)).has_point(screen):
 			g.show_at(g.pixel(plan.position))
 
 
-func scale_camera(f: float) -> void:
-	if g.overview:
-		g.altitude = clampf(g.altitude*f,10,470)
-	else:
-		g.zoom = clampf(g.zoom*f,3.8,27)
+func scale_camera(f: float, p := Vector2(-1,-1)) -> void:
+	if not (plan.active() and pressed):
+		g.view.scroll(f,p)
+
+
+func wheel(e: InputEventMouseButton, p: Vector2) -> void:
+	var ticks := clampf(e.factor if e.factor > 0 else 1.0,0.01,4.0)
+	scale_camera(pow(1.22,-ticks if e.button_index == MOUSE_BUTTON_WHEEL_UP else ticks),p)
 
 
 func inspect_near(cat_only: bool) -> void:
@@ -132,14 +156,17 @@ func plot(p: Vector2) -> int:
 	return g.project(p)
 
 
-func tap(p: Vector2) -> void:
+func tap(p: Vector2, finger := false) -> void:
 	if g.rooms.active:
 		g.rooms.target_at(p)
 		return
 	var i := plot(p)
 	if plan.active():
 		if i >= 0:
-			if plan.confirmed and plan.site == i:
+			if g.overview and not finger:
+				plan.point(i)
+				plan.commit()
+			elif plan.confirmed and plan.site == i:
 				plan.commit()
 			else:
 				plan.point(i)
@@ -163,26 +190,31 @@ func tap(p: Vector2) -> void:
 		g.travel(i)
 
 
-func press(p: Vector2, down: bool, left := true) -> void:
+func press(p: Vector2, down: bool, which := MOUSE_BUTTON_LEFT, finger := false) -> void:
 	if down:
+		if pressed:
+			return
 		start = p
-		primary = left
+		button = which
+		primary = which == MOUSE_BUTTON_LEFT
+		touch = finger
 		pressed = true
 		dragged = false
-	elif pressed:
+	elif pressed and button == which and touch == finger:
 		pressed = false
 		if not dragged and primary:
-			tap(p)
+			tap(p,touch)
+		elif not dragged and which == MOUSE_BUTTON_RIGHT and g.overview and plan.active():
+			plan.select("hand")
 		plan.finish()
 
 
 func motion(p: Vector2, delta: Vector2) -> void:
 	if not pressed:
-		if plan.active() and not plan.confirmed:
-			var i := plot(p)
-			if i != last_motion:
-				plan.point(i)
-				last_motion = i
+		cursor = p
+		if plan.active() and (not plan.confirmed or (g.overview and not delta.is_zero_approx())):
+			plan.confirmed = false
+			_hover(p)
 		return
 	if g.rooms.active or (not dragged and p.distance_to(start)<6):
 		return
@@ -190,9 +222,10 @@ func motion(p: Vector2, delta: Vector2) -> void:
 		if not dragged:
 			plan.draw_to(plot(start))
 		plan.draw_to(plot(p))
-	elif primary and g.overview:
-		g.world.follow_cat = null
-		g.focus -= Vector3(delta.x,0,delta.y).rotated(Vector3.UP,g.yaw)*g.altitude/g.get_viewport().get_visible_rect().size.y
+	elif g.overview:
+		g.view.drag(p,delta if dragged else p-start)
+		if not touch:
+			cursor = p
 	else:
 		g.activity.manual_camera()
 		g.yaw -= delta.x*0.006
@@ -220,8 +253,8 @@ func key(code: Key) -> void:
 		return
 	match code:
 		KEY_W,KEY_UP,KEY_A,KEY_LEFT,KEY_S,KEY_DOWN,KEY_D,KEY_RIGHT:
-			if plan.active():
-				step(keys())
+			if plan.active() and (not g.overview or code in [KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT]):
+				step(keys(g.overview))
 				held = 0.32
 		KEY_B: ui.catalog()
 		KEY_M: g.toggle_map()
@@ -246,8 +279,8 @@ func key(code: Key) -> void:
 		KEY_DELETE,KEY_X: ui.choose("bulldoze")
 		KEY_N: ui.night_view()
 		KEY_TAB: ui.catalog(posmod(ui.tab+1,D.TABS.size()))
-		KEY_MINUS,KEY_KP_SUBTRACT: scale_camera(1.2)
-		KEY_EQUAL,KEY_KP_ADD: scale_camera(0.83)
+		KEY_MINUS,KEY_KP_SUBTRACT: scale_camera(1.25)
+		KEY_EQUAL,KEY_KP_ADD: scale_camera(0.8)
 		KEY_SPACE:
 			if g.jump <= 0 and g.mobility.mode == "" and not g.overview:
 				g.activity.stop()
@@ -273,10 +306,10 @@ func handle(e: InputEvent) -> void:
 	if ui.busy() or e.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if e is InputEventMagnifyGesture and e.factor > 0:
-		scale_camera(1.0/e.factor)
+		scale_camera(1.0/e.factor,e.position)
 	elif e is InputEventPanGesture:
 		if g.overview:
-			g.focus += Vector3(e.delta.x,0,e.delta.y).rotated(Vector3.UP,g.yaw)*g.altitude*0.012
+			g.view.drag(e.position,-e.delta*9.0)
 		else:
 			g.activity.manual_camera()
 			g.yaw -= e.delta.x*0.018
@@ -284,35 +317,39 @@ func handle(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			if e.pressed:
-				scale_camera(0.88 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.14)
-		else:
-			press(e.position,e.pressed,e.button_index==MOUSE_BUTTON_LEFT)
+				wheel(e,e.position)
+		elif e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE]:
+			press(e.position,e.pressed,e.button_index)
 	elif e is InputEventMouseMotion:
 		motion(e.position,e.relative)
 	elif e is InputEventScreenTouch:
+		cursor = Vector2(-1,-1)
 		var size: Vector2 = g.get_viewport().get_visible_rect().size
 		if e.index == stick:
 			if not e.pressed:
 				stick = -1
 				pad = Vector2.ZERO
 				if not moved_stick and fingers.is_empty() and base.distance_to(e.position)<7:
-					tap(e.position)
+					tap(e.position,true)
 		elif e.pressed:
-			if stick < 0 and not plan.active() and e.position.x < size.x*0.32 and e.position.y > size.y*0.52:
+			if stick >= 0 and not moved_stick:
+				fingers[stick] = base
+				stick = -1
+			if not g.overview and fingers.is_empty() and stick < 0 and not plan.active() and e.position.x < size.x*0.32 and e.position.y > size.y*0.52:
 				stick = e.index
 				moved_stick = false
 				base = e.position
 			else:
 				fingers[e.index] = e.position
 				if fingers.size() == 1:
-					press(e.position,true)
+					press(e.position,true,MOUSE_BUTTON_LEFT,true)
 				else:
 					pressed = false
 					plan.finish()
 		else:
 			fingers.erase(e.index)
 			if fingers.is_empty():
-				press(e.position,false)
+				press(e.position,false,MOUSE_BUTTON_LEFT,true)
 	elif e is InputEventScreenDrag:
 		if e.index == stick:
 			moved_stick = moved_stick or base.distance_to(e.position) >= 7
@@ -321,7 +358,11 @@ func handle(e: InputEvent) -> void:
 		elif fingers.has(e.index):
 			if fingers.size() == 2:
 				var other: Vector2 = fingers[fingers.keys()[1] if fingers.keys()[0] == e.index else fingers.keys()[0]]
-				scale_camera(other.distance_to(fingers[e.index])/maxf(2,other.distance_to(e.position)))
-			else:
+				var old: Vector2 = fingers[e.index]
+				var mid: Vector2 = (other+e.position)*0.5
+				if g.overview:
+					g.view.drag(mid,(e.position-old)*0.5)
+				scale_camera(maxf(2,other.distance_to(old))/maxf(2,other.distance_to(e.position)),mid)
+			elif fingers.size() == 1 and pressed:
 				motion(e.position,e.relative)
 			fingers[e.index] = e.position

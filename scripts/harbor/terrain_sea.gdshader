@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://scripts/harbor/plots.gdshaderinc"
 
 uniform sampler2D depth_map : filter_linear, repeat_disable;
 uniform vec2 coast_size;
@@ -33,5 +34,8 @@ void fragment() {
 	water = mix(water,vec3(1.0,0.98,0.85), visibility * dash * 0.76);
 	water = mix(water,vec3(0.96,1.0,0.88),0.4 * (1.-smoothstep(0.025,0.055,abs(ribbon-0.76))) * smoothstep(0.4,1.3,wave));
 	water = mix(water, vec3(0.94,1.0,0.92), 0.82 * foam);
+	// The sea extends past the last buildable cell on all four sides.
+	vec2 margin = min(uv, 1.0 - uv);
+	water = plots(water, p / 3.2, 0.52 * step(0.0, min(margin.x, margin.y)));
 	ALBEDO = mix(water,water * vec3(0.29,0.36,0.59), dusk);
 }
