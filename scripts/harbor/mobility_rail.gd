@@ -11,6 +11,7 @@ var _source := -1
 var _target := -1
 var _ticket = null
 var _cab: MeshInstance3D
+var _departure := Vector2.ZERO
 var _landing := Vector3.ZERO
 var _parent: Node3D
 
@@ -81,6 +82,9 @@ func _wait() -> void:
 			if tr.passengers.size() >= 24:
 				continue
 			train = tr
+			var route_out = service.rail_route(service.hubs[_source].stop, service.hubs[_target].stop)
+			if route_out != null and route_out.size() > 1:
+				_departure = Vector2(route_out[1] - route_out[0])
 			_ticket = {"home": _source, "state": "in", "at": _source, "trip": {"to": _target, "goal": null}}
 			service._board(_ticket)
 			train.passengers.append(_ticket)
@@ -117,6 +121,8 @@ func tick(delta: float) -> bool:
 		return false
 	if train.mode == "dwell":
 		_landing = _exit(train.stops[train.si], _landing)
+	else:
+		_departure = Vector2.ZERO
 	return train.stops.has(_target)
 
 
@@ -147,8 +153,69 @@ func leave() -> void:
 				break
 		train = null
 	_ticket = null
+	_departure = Vector2.ZERO
 	if _cab != null:
 		_cab.hide()
+
+
+# В Transit след пополняется только через целый пиксель. Вблизи это давало
+# скачки на 20–40 см. Ведём каждую ось по непрерывной координате маршрута.
+# Ось X задаёт направление, длина Y — видимую долю вагона у платформы.
+func segment(service: Dictionary, index: int) -> Transform2D:
+	var route: Array = service.route
+	var gap: float = index * world.transit.GAP
+	var progress: float = service.k + service.prog - gap / D.T
+	if is_same(service, train) and _departure != Vector2.ZERO and service.mode == "dwell":
+		var stop := Vector2(service.hx, service.hy)
+		if index == 0:
+			return Transform2D(_departure.angle(), stop)
+		if _previous_track(service, 3.0).x.dot(_departure) < -0.5:
+			return Transform2D(Vector2.ZERO, Vector2.ZERO, stop)
+	if progress < 0 or route.size() == 1:
+		if route.size() > 1:
+			var dir := Vector2(route[1] - route[0])
+			var traveled: float = (service.k + service.prog) * D.T
+			if _previous_track(service, traveled + 3.0).x.dot(dir) < -0.5:
+				# На конечной старый след идёт навстречу кабине. Выпускаем
+				# вагоны по одному от платформы, не проводя их сквозь мэра.
+				var start := (Vector2(route[0]) + Vector2(0.5, 0.5)) * D.T
+				var fraction := clampf(1.0 + (traveled - gap) / world.transit.GAP, 0, 1)
+				var pos: Vector2 = start - dir * ((1.0 - fraction) * world.transit.GAP * 0.5)
+				return Transform2D(dir.angle(), pos).scaled_local(Vector2(1, fraction))
+		return _previous_track(service, gap)
+	var k := roundi(progress)
+	var tile := Vector2(route[k])
+	var center := (tile + Vector2(0.5, 0.5)) * D.T
+	var before := tile - Vector2(route[maxi(0, k - 1)])
+	var after := Vector2(route[mini(k + 1, route.size() - 1)]) - tile
+	if k == 0 or k == route.size() - 1 or before == after:
+		var along := after if k == 0 else before
+		return Transform2D(along.angle(), center + along * (progress - k) * D.T)
+	# Четверть окружности из TerrainRoads. Вход и выход касаются прямых,
+	# на границах клетки совпадают и направление, и скорость.
+	var t := progress - k + 0.5
+	var angle := t * PI / 2 + (4 - PI) * t * (1 - t) * (0.5 - t)
+	var heading := before * cos(angle) + after * sin(angle)
+	var offset := before * (sin(angle) - 1) + after * (1 - cos(angle))
+	return Transform2D(heading.angle(), center + offset * (D.T * 0.5))
+
+
+func _previous_track(service: Dictionary, distance: float) -> Transform2D:
+	# Пока хвост ещё на предыдущем маршруте, учитываем и неполный шаг
+	# от текущей координаты локомотива до последней записи следа.
+	var p := Vector2(service.hx, service.hy)
+	var heading := Vector2.RIGHT
+	for i in range(service.trail.size() - 1, -1, -1):
+		var q: Vector2 = service.trail[i]
+		var length := p.distance_to(q)
+		if length < 0.0001:
+			continue
+		heading = (p - q) / length
+		if distance <= length:
+			return Transform2D(heading.angle(), p - heading * distance)
+		distance -= length
+		p = q
+	return Transform2D(heading.angle(), p)
 
 
 func place(pose: Transform3D, delta: float) -> void:

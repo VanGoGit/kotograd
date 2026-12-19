@@ -323,6 +323,22 @@ func _zoom(top: float, yy: float) -> void:
 		draw_circle(mark,radius-2,CORAL,true,-1,true)
 
 
+func _rotate_hint(r: Rect2, caption: String) -> void:
+	var cap := Rect2(r.end.x-26,r.get_center().y-11,21,22)
+	if r.size.x < _width(caption,12)+35:
+		# Keep the full label on its own line in narrow desktop windows.
+		var center := r.get_center()
+		cap = Rect2(center.x+3,center.y-18,18,18)
+		badge("rotate",center-Vector2(12,9),19)
+		label(caption,Vector2(r.position.x,center.y+13),12,SEA,r.size.x,true)
+	else:
+		var symbol = "rotate" if r.size.x >= _width(caption,13)+58 else null
+		_content(r.grow_individual(0,0,-26,0),caption,symbol,16,SEA,19)
+	_fill(cap,SEA,5)
+	_fill(cap.grow_individual(-1,-1,-1,-3),SUN,4)
+	_content(cap,"R",null,14)
+
+
 func _dock(row: Array, yy: float, height: float) -> void:
 	var width := minf(size.x-margin*2,row.size()*128+12)
 	var dock := Rect2((size.x-width)/2,yy,width,height)
@@ -347,6 +363,9 @@ func _dock(row: Array, yy: float, height: float) -> void:
 				r.position.y += 2
 				bg = bg.darkened(0.08)
 			_fill(r.grow_individual(-2,0,-2,0),bg,13)
+		if action == "rotate" and not w.mobile:
+			_rotate_hint(r,caption)
+			continue
 		var use_icon := cell >= 107 or (cell >= 84 and _width(caption,14) < cell-41)
 		_content(r,caption,symbol if use_icon else null,14 if cell < 107 else 17,SEA,29 if cell >= 121 else 24)
 	if not small and not short and not ui.zen and not g.rooms.active and size.x > width + 210:

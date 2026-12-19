@@ -10,7 +10,7 @@ const W := D.W
 const H := D.H
 const TILE := D.T * 0.2
 var world = preload("res://scripts/harbor/simulation.gd").new()
-var music = preload("res://scripts/island/music.gd").new()
+var music = preload("res://scripts/harbor/soundscape.gd").new()
 var terrain = preload("res://scripts/harbor/terrain.gd").new()
 var people = preload("res://scripts/harbor/people.gd").new()
 var mobility = preload("res://scripts/harbor/mobility.gd").new()
@@ -422,6 +422,8 @@ func move(dt: float) -> void:
 	if jump > 0 or jump_speed > 0:
 		jump_speed -= 20*dt
 		jump = maxf(0,jump+jump_speed*dt)
+		if jump == 0:
+			music.play("paws",1.0,-12.0)
 	var v := mayor.position-old
 	mayor.position.y = terrain.height_at(pixel(mayor.position))+jump
 	if v.length_squared() > 0.00001:
@@ -439,11 +441,12 @@ func _process(delta: float) -> void:
 		world.dark = world.darkness(light_preview)
 	music.hour = world.hour()
 	move(dt)
+	mobility.sync(dt if world.speed > 0 else 0.0)
 	position_camera(dt)
 	lighting()
 	terrain.sync(dt)
-	mobility.sync(dt if world.speed > 0 else 0.0)
 	people.sync(dt)
+	music.listen(self,dt)
 	controls.tick(dt)
 
 

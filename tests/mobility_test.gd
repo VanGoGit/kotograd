@@ -97,6 +97,7 @@ func _run() -> void:
 	_test_traffic()
 	_test_transit()
 	_test_mayor()
+	_test_bend()
 	_test_mayor_train()
 	_test_ferry()
 	_test_demolition()
@@ -261,6 +262,23 @@ func _test_mayor() -> void:
 	_check(stage.mayor.position.is_equal_approx(dry), "boat returns to origin")
 
 
+func _test_bend() -> void:
+	var route := [Vector2i(1, 1), Vector2i(2, 1), Vector2i(2, 2), Vector2i(2, 3), Vector2i(2, 4)]
+	var service := {"k": 0, "prog": 0.0, "route": route}
+	var center := Vector2(32, 32)
+	for j in world.transit.TRAIN_LEN:
+		var before := Transform2D.IDENTITY
+		for i in 41:
+			var progress: float = 0.5 + i / 40.0 + j * world.transit.GAP / D.T
+			service.k = floori(progress)
+			service.prog = progress - service.k
+			var pose: Transform2D = mobility._rail.segment(service, j)
+			_check(absf(pose.origin.distance_to(center) - 8) < 0.001, "wheels stay on curved track")
+			if i > 0:
+				_check(absf(before.x.angle_to(pose.x)) < 0.051, "continuous coach heading")
+			before = pose
+
+
 func _test_mayor_train() -> void:
 	_check(mobility.stations(RAIL) == [RAIL + 19], "connected platforms")
 	_check(mobility.stations(AIR).is_empty() and mobility.stations(-1).is_empty(), "rail stations only")
@@ -382,6 +400,7 @@ func _test_station_card() -> void:
 			break
 	_check(clicked and game.mobility.mode == "train", "destination button boards train")
 	game.mobility.sync(0.05)
+	_test_cab_camera(game)
 	game.ui.ride("train")
 	_check(game.mobility.mode.is_empty(), "UI exits train")
 	w.cats_ai.spawn_cat()
@@ -393,3 +412,46 @@ func _test_station_card() -> void:
 		_check(game.overview and game.pixel(game.focus).is_equal_approx(game.pixel(ferry)), "find ferry from UI")
 	game.queue_free()
 	await process_frame
+	# Flush any in-flight sound from the trip before closing AudioServer.
+	await create_timer(0.18).timeout
+
+
+func _test_cab_camera(game) -> void:
+	var rail = game.mobility._rail
+	_check(rail.train != null, "mayor starts on board")
+	if rail.train == null:
+		return
+	game.world.speed = 1
+	rail.train.dwell = 0.05
+	game.position_camera(0)
+	var frames := 0
+	var cab_drift := 0.0
+	var coach_drift := 0.0
+	var camera_drift := 0.0
+	for tick in 160:
+		var dt: float = [1.0 / 60, 1.0 / 120, 1.0 / 30, 1.0 / 65][tick % 4]
+		game._process(dt)
+		if rail.train == null or rail.train.k >= 6:
+			break
+		var head: float = rail.train.hx * 0.2
+		cab_drift = maxf(cab_drift, absf(rail._cab.position.x - head))
+		var coaches = game.mobility._batch._groups.get("coach")
+		if coaches != null:
+			for j in coaches.mesh.visible_instance_count:
+				_check(coaches.poses[j].origin.x < head - 1.2, "leaving the terminus never sends a coach through the cab")
+		if rail.train.k < 3:
+			continue
+		for j in 3:
+			var expected: float = head - (j + 1) * game.world.transit.GAP * 0.2
+			coach_drift = maxf(coach_drift, absf(coaches.poses[j].origin.x - expected))
+		camera_drift = maxf(camera_drift, absf(game.focus.x - game.mayor.position.x))
+		frames += 1
+		if frames == 22:
+			var seat: Vector3 = game.mayor.position
+			game.world.speed = 0
+			game._process(0.1)
+			_check(game.mayor.position == seat, "no drifting while train is paused")
+			game.world.speed = 3
+	_check(frames > 20, "travelled at varying frame rates")
+	_check(cab_drift < 0.001 and coach_drift < 0.001, "no pixel steps in cab or coaches")
+	_check(camera_drift < 0.001, "camera and passenger share the same frame")

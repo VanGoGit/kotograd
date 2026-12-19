@@ -75,7 +75,7 @@ func vehicle_pos(cat: Dictionary) -> Variant:
 			return stage.at(Vector2(car.px, car.py))
 	for train in world.transit.trains:
 		if train.passengers.has(cat):
-			return stage.at(Vector2(train.hx, train.hy))
+			return stage.at(_rail.segment(train, 0).origin)
 	for plane in world.transit.planes:
 		if plane.passengers.has(cat):
 			return _flight(plane).origin
@@ -186,24 +186,26 @@ func _parked() -> void:
 func _railway(delta: float) -> void:
 	for train in world.transit.trains:
 		var boarded := is_same(train, _rail.train)
-		var parts: Array = world.transit.train_segments(train)
-		for j in parts.size():
-			var pos: Vector2 = parts[j][0]
-			var p: Vector3 = stage.at(pos)
+		var count: int = world.transit.TRAIN_LEN
+		var previous := Vector2.INF
+		for j in count:
+			var segment := _rail.segment(train, j)
+			var length := segment.y.length()
+			if length <= 0.001:
+				continue
+			var p: Vector3 = stage.at(segment.origin)
 			if not boarded and _far(p):
 				continue
-			if j > 0 and pos.distance_squared_to(parts[j - 1][0]) < 36:
+			if segment.origin.distance_squared_to(previous) < 36:
 				continue
-			var forward: Vector2 = parts[maxi(0, j - 1)][0] - parts[mini(parts.size() - 1, j + 1)][0]
-			if forward.is_zero_approx():
-				forward = Vector2.RIGHT if parts[j][1] else Vector2.DOWN
-			var pose := _surface(p, atan2(forward.x, forward.y))
+			previous = segment.origin
+			var pose := _surface(p, atan2(segment.x.x, segment.x.y))
 			if boarded and j == 0:
 				_rail.place(pose, delta)
 				continue
-			pose = pose.scaled_local(Vector3(2.84, 1.76, 1.838))
-			_batch.draw("train" if parts[j][2] else "coach", pose)
-			if j == 0 or j == parts.size() - 1:
+			pose = pose.scaled_local(Vector3(2.84, 1.76, 1.838 * length))
+			_batch.draw("train" if j == 0 else "coach", pose)
+			if j == 0 or j == count - 1:
 				_lamp(pose, Vector3(0, 0.733, 0.641 if j == 0 else -0.641),
 					Vector3(0.236, 0.06, 0.035), HEADLIGHT if j == 0 else STOP)
 

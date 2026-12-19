@@ -244,6 +244,13 @@ func animate(delta: float, speed: float) -> void:
 	_dismount(delta)
 
 
+const WALK_RATE := 10.0
+
+
+func walk_step() -> int:
+	return floori(clock * WALK_RATE / PI)
+
+
 func pose(time: float, walk := false, sit := false, sleep := false, dance := false, pet := false, raise := false) -> void:
 	if resting != "":
 		stand()
@@ -251,7 +258,7 @@ func pose(time: float, walk := false, sit := false, sleep := false, dance := fal
 		_reset_pose()
 	var dt := maxf(0,time-clock)
 	clock = time
-	var step := sin(time*10.0) if walk else 0.0
+	var step := sin(time*WALK_RATE) if walk else 0.0
 	var hop := absf(sin(time*6.4)) if dance or pet else 0.0
 	var breath := sin(time*2.9)
 	var rest := -0.216 if sleep or sit else 0.0

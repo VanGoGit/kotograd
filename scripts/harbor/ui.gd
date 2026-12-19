@@ -387,6 +387,7 @@ func _pet_selected() -> void:
 
 func pet(c: Dictionary) -> void:
 	world.cats_ai.pet_cat(c)
+	sound.play("purr",1.0,-1.0)
 	stage.requests.meet(c)
 	see_cat(c)
 
@@ -963,6 +964,11 @@ func ride(kind: String) -> void:
 	stage.overview = false
 	world.follow_cat = null
 	toast(stage.mobility.toggle(kind))
+	if stage.mobility.mode == kind:
+		if kind == "bike":
+			sound.play("ring",1.0,-2.0)
+		elif kind in ["car","bus"]:
+			sound.play("pass",1.0,-2.0)
 
 
 func address(i: int) -> String:
@@ -1003,6 +1009,7 @@ func board(i: int, target: int) -> void:
 
 
 func vehicle(car: Dictionary) -> void:
+	sound.play("beep",1.0,-5.0)
 	var box := sheet(l("В пути","In transit"),380,"rides")
 	var c = car.get("cat")
 	if c != null:

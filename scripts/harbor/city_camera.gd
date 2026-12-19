@@ -22,6 +22,7 @@ var _origin := Vector3.ZERO
 var _departure := 0.0
 var _rise := 0.0
 var _local_build := 0.0
+var _last_seat := Vector3.INF
 
 
 func _init(stage) -> void:
@@ -137,6 +138,15 @@ func frame(dt: float, subject: Vector3, close: float) -> void:
 	var mix := 1.0 if dt == 0 else 1.0-exp(-12.0*dt)
 	var building: bool = g.started and g.planner.active() and not g.overview
 	_local_build = lerpf(_local_build,1.0 if building else 0.0,mix)
+	# Камера едет вместе с вагоном. Сглаживаем только посадку и перепад
+	# высоты, чтобы при переменном FPS состав не плавал вперёд-назад.
+	if not g.overview and g.world.follow_cat == null and g.mobility.mode == "train" and g.mobility._rail.train != null:
+		if _last_seat.distance_squared_to(subject) < 16.0 and dt > 0:
+			g.focus.x += subject.x - _last_seat.x
+			g.focus.z += subject.z - _last_seat.z
+		_last_seat = subject
+	else:
+		_last_seat = Vector3.INF
 	if not g.overview:
 		if _anchor != NO_ANCHOR:
 			_anchor = NO_ANCHOR

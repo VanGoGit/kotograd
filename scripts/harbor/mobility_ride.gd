@@ -295,8 +295,10 @@ func _nearby(p: Vector3) -> void:
 		var wp: Vector2 = Vector2(c.car_tile % D.W, c.car_tile / D.W) * D.T + Vector2(8, 8)
 		_obstacle(center, wp + world.LANE[c.car_dir], 1.12)
 	for train in world.transit.trains:
-		for seg in world.transit.train_segments(train):
-			_obstacle(center, seg[0], 1.57)
+		for j in world.transit.TRAIN_LEN:
+			var segment := _rail.segment(train, j)
+			if segment.y.length_squared() > 0.001:
+				_obstacle(center, segment.origin, 1.57)
 	for c in world.cats:
 		if c.state not in ["in", "drive", "ride"] and absf(c.x * D.T - center.x) < 47 and absf(c.y * D.T - center.y) < 47:
 			_obstacle(center, world.cats_ai.cat_pos(c), 0.884)
