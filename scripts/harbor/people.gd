@@ -15,14 +15,17 @@ var stage
 var cache := {}
 var residents := {}
 var visitors: Array[Cat] = []
+var guest_models := {}
 var effects := Effects.new()
 var scenes := Scenes.new()
+var space := preload("res://scripts/harbor/personal_space.gd").new()
 var visible_cats := []
 
 
 func setup(w, s) -> void:
 	world = w
 	stage = s
+	space.setup(self)
 	add_child(effects)
 	add_child(scenes)
 	effects.setup(w,s)
@@ -122,6 +125,10 @@ func _resident(c: Dictionary, delta: float, selected: bool) -> void:
 		p = model.position
 		effects.furniture(model)
 	else:
+		var motion := Vector2.ZERO
+		if c.state == "walk" and c.pi < c.path.size():
+			motion = Vector2(c.path[c.pi])-Vector2(c.x,c.y)
+		p = space.pass_mayor(model,p,motion,delta)
 		_walker(model,c,p,delta)
 		effects.shade(p)
 	var wish: bool = _wish(c) and dist < 27*27 and (spot < 0 or spot != stage.activity.camera_spot())
@@ -150,7 +157,9 @@ func _visitors(delta: float) -> void:
 	var event = world.events.active
 	var dance: bool = event != null and event.kind in ["game","beach"]
 	var index := 0
-	for v in world.events.visitors:
+	guest_models.clear()
+	for id in world.events.visitors.size():
+		var v: Dictionary = world.events.visitors[id]
 		var p: Vector3 = stage.at(Vector2(v.x*T+8,v.y*T+14))
 		if p.distance_squared_to(stage.focus) > 46*46 or not stage.camera.is_position_in_frustum(p+Vector3.UP*0.64):
 			continue
@@ -160,8 +169,11 @@ func _visitors(delta: float) -> void:
 			add_child(guest)
 			visitors.append(guest)
 		var model := visitors[index]
+		guest_models[id] = model
 		index += 1
 		model.wear(cache,v.color,v.outfit)
+		var motion := Vector2(v.nx-v.x,v.ny-v.y) if v.walking else Vector2.ZERO
+		p = space.pass_mayor(model,p,motion,delta)
 		_heading(model,p,v.dir,v.walking,delta)
 		model.scale = Vector3.ONE*Cat.SIZE*maxf(0.01,smoothstep(0.0,1.0,v.fade))
 		model.pose(v.anim,v.walking,false,false,dance and not v.walking)

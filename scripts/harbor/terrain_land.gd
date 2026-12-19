@@ -27,6 +27,7 @@ var corners := PackedFloat32Array()
 var pigments := PackedColorArray()
 var platforms := PackedFloat32Array()
 var roads := Roads.new()
+var walks := PackedByteArray()
 var lawn := Models.Studio.painted(preload("res://scripts/harbor/lawn.gdshader"))
 var paint := Models.Studio.painted()
 var foliage := ShaderMaterial.new()
@@ -36,6 +37,7 @@ var depth_map: ImageTexture
 func _init() -> void:
 	foliage.shader = preload("res://scripts/harbor/terrain_verge.gdshader")
 	platforms.resize(W*H)
+	walks.resize(W*H)
 	corners.resize((W+1)*(H+1))
 	pigments.resize((W+1)*(H+1))
 
@@ -170,7 +172,10 @@ func height_at(wp: Vector2, objs: Array) -> float:
 		return SEA
 	if platforms[i] > 0.0:
 		return platforms[i]
-	return Roads.sample(p.x-x, p.y-z, heights(i)) + (Roads.RISE if o != null and o.t in Roads.PAVING else 0.0)
+	var paved: bool = o != null and o.t in Roads.PAVING
+	if walks[i]:
+		paved = Roads.on_walk(walks[i], (p.x-x-0.5)*STEP, (p.y-z-0.5)*STEP)
+	return Roads.sample(p.x-x, p.y-z, heights(i)) + (Roads.RISE if paved else 0.0)
 
 
 func refresh_foundation(i: int, o) -> void:
@@ -190,6 +195,7 @@ func chunk(world, index: int) -> Node3D:
 		for x in range(left, mini(left + CHUNK, W)):
 			var i := z * W + x
 			var o = world.objs[i]
+			walks[i] = 0
 			if soil[i] == D.WATER and o == null:
 				continue
 			var h := heights(i)
@@ -198,6 +204,10 @@ func chunk(world, index: int) -> Node3D:
 				Roads.append(street, roads.tile(world, i), p, h)
 			if soil[i] == D.WATER:
 				continue
+			if Roads.walkable_verge(world, i):
+				walks[i] = Roads.walk_mask(world, i)
+				if walks[i]:
+					Roads.append(street, roads.sidewalk(walks[i]), p, h)
 			var a := Vector3(x * STEP, h.x, z * STEP)
 			var b := Vector3((x+1) * STEP, h.y, z * STEP)
 			var c := Vector3((x+1) * STEP, h.z, (z+1) * STEP)
@@ -302,6 +312,8 @@ func _plant(m: Shapes, i: int, center: Vector3, h: Vector4) -> void:
 	if not flowers and i * 1721 % 257 > 198:
 		return
 	var random := Vector2(sin(i * 42.07), cos(i * 19.313))
+	if walks[i] and Roads.on_walk(walks[i], random.x, random.y):
+		return
 	var root := Roads.slope(Vector3(random.x, 0.008, random.y), h) + center
 	if kind in [D.DRY, D.GRASS, D.HILL] and i*53 % 37 < 9:
 		Coast.wildflowers(m, root, i, kind)

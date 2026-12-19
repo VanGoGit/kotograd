@@ -17,14 +17,22 @@ var m := Shapes.new()
 var obstacles: Array[Rect2] = []
 
 
+func _accent(kind: String) -> Color:
+	return ACCENTS[kind]
+
+
+func _venue(_kind: String) -> void:
+	pass
+
+
 func build(parent: Node3D, kind: String, furniture: Array[int]) -> void:
-	var accent: Color = ACCENTS[kind]
-	_shell(kind,accent)
+	_shell(kind,_accent(kind))
 	match kind:
 		"hall": _hall(furniture)
 		"shop": _shop()
 		"cafe": _cafe()
 		"house": _house()
+		_: _venue(kind)
 	m.instance(parent)
 	var stage := Shapes.new()
 	stage.box(Vector3(0,-0.65,0),Vector3(500,0.2,500),Color("26465e"))
@@ -207,9 +215,9 @@ func _hall(furniture: Array[int]) -> void:
 	if 0 in furniture:
 		_rug(0,0.827,1.484,TEAL)
 	if 1 in furniture:
-		_sofa(-2.797,0.535,Color("ce444f"))
+		_sofa(-2.997,1.187,Color("ce444f"))
 	if 2 in furniture:
-		_shelves(2.846,-2.431)
+		_shelves(3.282,-2.537)
 	if 3 in furniture:
 		_plant(-3.221,-1.692)
 	if 4 in furniture:

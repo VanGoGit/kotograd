@@ -169,9 +169,30 @@ func _draw() -> void:
 	var yy := size.y-height-left
 	var row := []
 	if g.rooms.active:
-		row = [["leave",ui.l("На улицу","Outside"),SUN],["outfit",ui.l("Наряды","Outfits"),SEA]]
+		row = [["leave",ui.l("На улицу","Outside"),SEA],["room_menu",ui.l("Занятия","Activities"),SUN],["outfit",ui.l("Наряды","Outfits"),SEA]]
 		if g.rooms.kind == "hall":
 			row.append(["furnish",ui.l("Мебель","Furniture"),TEAL])
+		if not w.mobile and g.rooms.selected < 0 and not ui.busy():
+			var mouse := get_local_mouse_position()
+			var hovered: int = g.rooms.pick(get_viewport().get_mouse_position())
+			if hovered >= 0 and mouse.y > y+h and mouse.y < yy-45:
+				var tip: String = g.rooms.caption(hovered)
+				var length := minf(size.x-2*left,font.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+28)
+				var at := Vector2(clampf(mouse.x-length/2,left,right-length),maxf(y+h+3,mouse.y-43))
+				panel(Rect2(at,Vector2(length,30)),SEA)
+				label(tip,at+Vector2(0,20),14,FOAM,length,true)
+		var use: bool = g.rooms.selected >= 0 or g.rooms.nearby() >= 0
+		if use:
+			var caption: String = g.rooms.prompt()
+			if not w.mobile:
+				caption = "E   ·   "+caption
+			var length := minf(282,size.x-2*left)
+			key(Rect2((size.x-length)*0.5,yy-47,length,40),"room_use",caption,TEAL,null,14)
+		elif not short:
+			var length := minf(354,size.x-2*left)
+			var hint := Rect2((size.x-length)*0.5,yy-39,length,31)
+			panel(hint,FOAM)
+			label(ui.l("Нажмите на мебель или выберите занятие","Tap furniture or choose an activity"),hint.position+Vector2(0,21),14,SEA,length,true)
 	elif g.planner.active():
 		var p = g.planner
 		row = [["confirm",ui.l("Снести","Remove") if w.tool=="bulldoze" else ui.l("Поставить","Place"),SUN],["rotate",ui.l("Повернуть","Rotate"),TEAL],["undo",ui.l("Отмена","Undo"),SEA],["back",ui.l("Выйти","Exit"),SEA]]

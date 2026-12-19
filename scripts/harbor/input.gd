@@ -214,7 +214,9 @@ func key(code: Key) -> void:
 		return
 	if g.rooms.active:
 		if code in [KEY_E,KEY_ENTER]:
-			g.rooms.leave()
+			g.rooms.interact()
+		elif code == KEY_G:
+			ui.room_menu()
 		return
 	match code:
 		KEY_W,KEY_UP,KEY_A,KEY_LEFT,KEY_S,KEY_DOWN,KEY_D,KEY_RIGHT:

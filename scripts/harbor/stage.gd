@@ -14,7 +14,7 @@ var music = preload("res://scripts/island/music.gd").new()
 var terrain = preload("res://scripts/harbor/terrain.gd").new()
 var people = preload("res://scripts/harbor/people.gd").new()
 var mobility = preload("res://scripts/harbor/mobility.gd").new()
-var rooms = preload("res://scripts/island/interiors.gd").new()
+var rooms = preload("res://scripts/harbor/rooms.gd").new()
 var ui = preload("res://scripts/harbor/ui.gd").new()
 var planner = preload("res://scripts/harbor/planner.gd").new()
 var controls = preload("res://scripts/harbor/input.gd").new()
@@ -358,7 +358,7 @@ func enter_at(i: int) -> void:
 	if tile < 0 or not world.paths.goals_around(i).has(tile):
 		return
 	var kind := Catalog.kind(world.objs[i].t)
-	if Catalog.room(kind).is_empty():
+	if rooms.layout(kind).is_empty():
 		return
 	world.info_target = null
 	planner.select("hand")
@@ -406,9 +406,12 @@ func move(dt: float) -> void:
 	if mobility.mode != "":
 		mobility.drive(input,dt)
 		return
-	if activity.update(dt):
-		return
 	var old := mayor.position
+	if activity.update(dt):
+		if mayor.resting == "":
+			var approach: Vector3 = people.space.slide(old,Vector3(mayor.position.x,old.y,mayor.position.z),0.0)
+			mayor.position = at(pixel(approach))
+		return
 	var dist := dt * (8.5 if Input.is_physical_key_pressed(KEY_SHIFT) else 5.2)
 	if not route.is_empty():
 		var tile: Vector2i = route.front()
@@ -419,8 +422,9 @@ func move(dt: float) -> void:
 			destination = -1
 		else:
 			to.y = old.y
-			mayor.position = old.move_toward(to,dist)
-			if mayor.position == to:
+			var ahead := clampf(old.distance_to(to)-dist,0,people.space.LOOKAHEAD)
+			mayor.position = people.space.slide(old,old.move_toward(to,dist),ahead)
+			if people.space.reached(mayor.position,to):
 				route.pop_front()
 	elif destination >= 0:
 		enter_at(destination)
@@ -430,6 +434,7 @@ func move(dt: float) -> void:
 		for shift in [Vector3(input.x,0,0),Vector3(0,0,input.z)]:
 			if walkable(mayor.position+shift*dist):
 				mayor.position += shift*dist
+		mayor.position = people.space.slide(old,mayor.position)
 	if jump > 0 or jump_speed > 0:
 		jump_speed -= 20*dt
 		jump = maxf(0,jump+jump_speed*dt)

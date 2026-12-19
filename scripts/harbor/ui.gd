@@ -341,7 +341,7 @@ func _render_info() -> void:
 				info_name.text = tr(D.def(kind).name)
 				info_img.texture = spr.tool_texture(kind)
 		rail.visible = world.is_ready(item.tile) and obj.t in ["station","platform"]
-		enter.visible = world.is_ready(item.tile) and not Catalog.room(Catalog.kind(obj.t)).is_empty()
+		enter.visible = world.is_ready(item.tile) and not stage.rooms.layout(Catalog.kind(obj.t)).is_empty()
 		visit.disabled = stage.mobility.mode != ""
 		enter.disabled = visit.disabled
 	fit_card()
@@ -452,6 +452,12 @@ func inspect(i: int) -> void:
 		box.add_child(_label(tr(D.def(o.t).get("desc",""))))
 		if o.has("decor"):
 			box.add_child(_label(tr(D.def(o.decor).name)))
+		if world.is_ready(i) and not stage.rooms.layout(Catalog.kind(o.t)).is_empty():
+			var inside := accent(_btn(l("Войти","Enter"),func():
+				close_modals()
+				stage.travel(i,true)))
+			inside.disabled = stage.mobility.mode != ""
+			box.add_child(inside)
 		if world.cats_ai.spot_kind(i) != "":
 			var b := accent(_btn(spot_caption(i),use_selected.bind(i)))
 			b.disabled = stage.mobility.mode != "" or not world.cats_ai.available(i)
@@ -572,7 +578,10 @@ func back() -> void:
 		world.info_target = null
 		_render_info()
 	elif stage.rooms.active:
-		stage.rooms.leave()
+		if stage.rooms.selected >= 0:
+			stage.rooms.cancel()
+		else:
+			stage.rooms.leave()
 	elif stage.planner.active():
 		stage.planner.select("hand")
 	elif world.follow_cat != null:
@@ -609,6 +618,8 @@ func action(id: String) -> void:
 			world.follow_cat = null
 			stage.overview = false
 		"leave": stage.rooms.leave()
+		"room_use": stage.rooms.interact()
+		"room_menu": room_menu()
 		"outfit": outfits(false)
 		"furnish": outfits(true)
 		"confirm": stage.planner.commit()
@@ -616,6 +627,38 @@ func action(id: String) -> void:
 		"undo": stage.planner.undo()
 		"rotate": stage.planner.rotate_site()
 		"back": stage.planner.select("hand")
+
+
+func room_menu() -> void:
+	var rooms = stage.rooms
+	if not rooms.active:
+		return
+	var box := sheet(tr(D.def(Catalog.source(rooms.kind)).name),390)
+	box.add_child(_label(l("Выберите занятие или нажмите на предмет в комнате.","Pick an activity or tap an object in the room."),15))
+	var near: Array = []
+	for i in rooms.decor.spots.size():
+		near.append(i)
+	var here := Vector2(stage.mayor.position.x-rooms.ORIGIN.x,stage.mayor.position.z-rooms.ORIGIN.z)
+	var distance := func(i): return here.distance_squared_to(rooms.decor.spots[i].front)
+	near.sort_custom(func(a,b): return distance.call(a)<distance.call(b))
+	var seen := {}
+	for i in near:
+		var title: String = rooms.caption(i)
+		if seen.has(title):
+			continue
+		seen[title] = true
+		var spot: Dictionary = rooms.decor.spots[i]
+		var b := _btn(title,_room_choice.bind(i))
+		b.icon = Spr.scaled(spr.hand_props[spot.action],4) if spr.hand_props.has(spot.action) else spr.icons.paw
+		if i == rooms.selected:
+			b.text = rooms.prompt()
+			accent(b)
+		box.add_child(b)
+
+
+func _room_choice(i: int) -> void:
+	close_modals()
+	stage.rooms.choose(i)
 
 
 func catalog(k := -1) -> void:
@@ -968,6 +1011,7 @@ func help() -> void:
 	for pair in [
 		["Нажмите на землю, чтобы пройти туда. WASD или стрелки ведут мэра, Shift ускоряет шаг, пробел — прыжок. На телефоне тяните слева внизу.","Tap a tile to walk. Use WASD or arrows, Shift to run and Space to jump. On touch, drag at bottom left."],
 		["Нажмите на скамейку, когтеточку или лежанку. Выберите действие для мэра или «Позвать котика». Рядом с предметом нажмите E. Чтобы закончить, нажмите E ещё раз или идите дальше.","Tap a bench, scratching post or cushion. Choose a mayor action or Invite a cat. Press E nearby to use, then press E again or walk away to finish."],
+		["Внутри здания нажмите на мебель или выберите «Занятия» (G). E выполняет действие рядом с предметом. Встать можно движением или повторным E. Для выхода нажмите «На улицу».","Inside a building, tap furniture or open Activities (G). Press E near an object to use it. Move or press E again to stop. Tap Outside to leave."],
 		["Потяните за город, чтобы осмотреться. Колесо и щипок меняют масштаб. В обзоре M перетаскивайте карту или нажмите на мини-карту.","Drag to look around. Scroll or pinch to zoom. In overview M, pan or tap the minimap."],
 		["B открывает стройку. Нажмите на клетку и подтвердите кнопкой или клавишей E. Можно дважды нажать в одно место. Клавиши движения передвигают участок. R разворачивает здание. Z отменяет штрих. X выбирает снос.","B opens Build. Tap a plot and press Place or E, or tap twice. Movement keys shift the plot. R rotates, Z undoes, X removes."],
 		["Улицы, рельсы и рельеф рисуйте протяжкой. Правая кнопка вращает камеру. Esc завершает стройку.","Drag roads, rails and land. Right drag rotates the view. Esc leaves build mode."],

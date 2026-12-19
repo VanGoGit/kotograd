@@ -31,8 +31,16 @@ func setup(game) -> void:
 	_grid.update()
 
 
+func layout(building: String) -> String:
+	return Catalog.room(building)
+
+
+func _create_room() -> Room:
+	return Room.new()
+
+
 func enter(building: String) -> void:
-	if active or Catalog.room(building).is_empty():
+	if active or layout(building).is_empty():
 		return
 	kind = building
 	outside_position = _mayor.position
@@ -80,8 +88,8 @@ func _build() -> void:
 	_scene = Node3D.new()
 	add_child(_scene)
 	_scene.position = ORIGIN
-	var room := Room.new()
-	room.build(_scene,Catalog.room(kind),furniture)
+	var room := _create_room()
+	room.build(_scene,layout(kind),furniture)
 	_path.clear()
 	_grid.fill_solid_region(_grid.region,false)
 	for obstacle in room.obstacles:

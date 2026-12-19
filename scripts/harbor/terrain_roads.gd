@@ -1,6 +1,7 @@
 extends RefCounted
 ## Модули улиц в метрах. Биты 1 / 2 / 4 / 8 ведут к +Z / +X / -Z / -X.
 const Props = preload("res://scripts/island/props.gd")
+const D = preload("res://scripts/defs.gd")
 const Attractions = preload("res://scripts/island/attractions.gd")
 const Shapes = Props.Shapes
 const PAVING := ["road", "path", "blvd", "flamingotile", "pawtile", "highway", "rail", "crossing"]
@@ -16,7 +17,16 @@ const STEEL := Color("d3dcdb")
 const RED := Color("d9573f")
 const UP := Vector3.UP
 const RISE := 0.095
+const HALF_ROAD := 1.42
+const HALF_HIGHWAY := 1.51
+const WALK := 1.0
+const WALK_INNER := 1.6 - WALK
+const MINT := Color("409690")
+const PATHS := ["path", "blvd", "flamingotile", "pawtile"]
+const VERGE_DECOR := ["palm", "jacaranda", "lantern", "flowers", "bench", "cushion", "cattree"]
+const CORNER := {3:16,6:32,12:64,9:128}
 var templates := {}
+var sidewalks := {}
 
 
 static func links(world, i: int, track: bool) -> int:
@@ -37,7 +47,7 @@ static func axis(mask: int) -> int:
 	return mask
 
 
-static func draw(m: Shapes, kind: String, road: int, rail: int, zebra: bool, bridge: bool, variant := 0, turn := 0) -> void:
+static func draw(m: Shapes, kind: String, road: int, rail: int, zebra: bool, bridge: bool, variant := 0, turn := 0, furnished := false) -> void:
 	# Одиночный участок сохраняет ориентацию при примерке. Как только
 	# дорога получает соседа, соединение задаёт направление движения.
 	if turn % 2:
@@ -54,7 +64,7 @@ static func draw(m: Shapes, kind: String, road: int, rail: int, zebra: bool, bri
 	elif kind == "crossing" and road == 0:
 		straight = 10 if track == 5 else 5
 	if kind in ["road", "highway", "crossing"]:
-		_street(m, straight, kind == "highway", zebra, kind == "crossing")
+		_street(m, straight, kind == "highway", zebra, kind == "crossing", furnished)
 	if kind in ["rail", "crossing"]:
 		_railway(m, track, kind == "crossing")
 	elif kind == "path":
@@ -127,49 +137,102 @@ static func _fish_tile(m: Shapes) -> void:
 	_stripe(m,0.21,0,0.065,0.065,0.113,TAR)
 
 
-static func _street(m: Shapes, mask: int, express: bool, zebra: bool, crossing: bool) -> void:
+static func _street(m: Shapes, mask: int, express: bool, zebra: bool, crossing: bool, furnished: bool) -> void:
 	m.box(Vector3(0, 0.037, 0), Vector3(3.2, 0.108, 3.2), TAR.darkened(0.13) if express else TAR)
 	var straight := mask == 5 or mask == 10
-	var half := 1.44 if express else 1.16
+	var half := HALF_HIGHWAY if express else HALF_ROAD
+	var bend := [3, 6, 12, 9].find(mask)
+	if bend >= 0 and not crossing:
+		m.frame.basis = Basis(UP, PI * bend * 0.5)
+		_bend(m, half, express)
+		m.frame = Transform3D.IDENTITY
+		return
 	for j in 4:
 		m.frame.basis = Basis(UP, PI * j * 0.5)
 		if mask & (1 << j):
-			for side in [-1, 1]:
-				_stripe(m, side * (half - 0.068), 1.6 - (1.6 - half) * 0.5, 0.043, 1.6 - half, 0.098, LIGHT)
 			if not zebra and not crossing:
 				if express:
 					for side in [-1, 1]:
-						_stripe(m, side * 0.051, 0.80 if straight else 1.31, 0.041, 1.6 if straight else 0.58, 0.097, YELLOW)
-						_stripe(m, side * 0.72, 0.93, 0.039, 0.57, 0.097, LIGHT)
+						_stripe(m, side * 0.057, 0.80 if straight else 1.31, 0.047, 1.6 if straight else 0.58, 0.097, YELLOW)
+						_stripe(m, side * 0.72, 0.93, 0.051, 0.69, 0.097, LIGHT)
 				else:
-					_stripe(m, 0, 0.86 if straight else 1.31, 0.065, 0.78 if straight else 0.42, 0.097, YELLOW)
-			continue
-		if crossing:
-			continue
-		var left := bool(mask & (1 << ((j + 3) % 4)))
-		var right := bool(mask & (1 << ((j + 1) % 4)))
-		var x0 := -1.6 if left else -half
-		var x1 := 1.6 if right else half
-		var x := (x0 + x1) * 0.5
-		var z := (half + 1.6) * 0.5
-		m.box(Vector3(x, 0.108, z), Vector3(x1-x0, 0.083, 1.6-half), EDGE)
-		m.box(Vector3(x, 0.15, half + 0.035), Vector3(x1-x0, 0.04, 0.07), LIGHT)
-		if not express:
-			for k in 4:
-				m.box(Vector3(lerpf(x0,x1,(k+0.5)/4.0), 0.152, z+0.035),
-					Vector3((x1-x0)/4.0-0.017, 0.036, 1.53-half), CONCRETE)
-		if not right:
-			m.box(Vector3(z, 0.111, z), Vector3(1.6-half, 0.118, 1.6-half), CONCRETE)
-		_stripe(m, x, half - 0.068, x1-x0, 0.045, 0.097, LIGHT)
+					_stripe(m, 0, 0.80 if straight else 1.31, 0.085, 0.87 if straight else 0.42, 0.097, YELLOW)
+			if not crossing and mask & (1 << ((j+1) % 4)):
+				_corner(m, half)
+		elif not crossing:
+			# Не сужаем всю улицу из-за одного фонаря или скамейки.
+			var bay := furnished and ((mask == 5 and j == 1) or (mask == 10 and j == 2))
+			_curb(m, -1.6, 1.6, half, bay)
 	m.frame = Transform3D.IDENTITY
-	if zebra:
+	if zebra and straight and not crossing:
 		if mask == 10:
 			m.frame.basis = Basis(UP, PI * 0.5)
+		_stripe(m, 0, 0, 2.82, 1.08, 0.098, MINT)
 		for j in 8:
-			_stripe(m, (j - 3.5) * 0.262, 0, 0.153, 0.82, 0.099, LIGHT)
+			_stripe(m, (j - 3.5) * 0.335, 0, 0.202, 0.87, 0.104, LIGHT)
 		for side in [-1, 1]:
-			_stripe(m, 0, side * 0.61, 2.10, 0.065, 0.099, LIGHT)
+			_stripe(m, side * 0.68, side * 0.74, 1.17, 0.09, 0.099, LIGHT)
 		m.frame = Transform3D.IDENTITY
+
+
+static func _curb(m: Shapes, x0: float, x1: float, half: float, bay := false) -> void:
+	var x := (x0 + x1) * 0.5
+	var w := x1 - x0
+	m.box(Vector3(x, 0.103, (half+1.6)*0.5), Vector3(w, 0.112, 1.6-half), CONCRETE)
+	_stripe(m, x, half + 0.034, w, 0.068, 0.165, LIGHT)
+	if bay:
+		m.box(Vector3(0, 0.13, (1.14+half)*0.5), Vector3(2.26, 0.08, half-1.14), CONCRETE)
+		for side in [-1,1]:
+			_stripe(m, 1.365*side, half-0.066, 0.47, 0.052, 0.098, LIGHT)
+	else:
+		_stripe(m, x, half-0.066, w, 0.052, 0.098, LIGHT)
+
+
+static func _corner(m: Shapes, half: float) -> void:
+	# Место под стойку светофора между двумя въездами.
+	var a := Vector3(half, 0.159, 1.6)
+	var b := Vector3(1.225, 0.159, 1.225)
+	var c := Vector3(1.6, 0.159, half)
+	m.face(a, b, c, Vector3(1.6,0.159,1.6), CONCRETE, UP)
+	for p in [a,c]:
+		m.face(p,b,b-UP*0.07,p-UP*0.07,LIGHT,Vector3(-1,0,-1))
+
+
+static func _bend(m: Shapes, half: float, express: bool) -> void:
+	# Строим поворот от +Z к +X. Снаружи у тротуара плавная дуга,
+	# внутри остаётся место для машины, огибающей центр клетки.
+	_corner(m, half)
+	for side in [2,3]:
+		var original := m.frame.basis
+		m.frame.basis *= Basis(UP, side * PI * 0.5)
+		_curb(m, -1.6 if side == 2 else 0.0, 0.0 if side == 2 else 1.6, half)
+		m.frame.basis = original
+	var corner := Vector3(-1.6, 0.159, -1.6)
+	for outward in [Vector3.LEFT, Vector3.FORWARD]:
+		m._triangle(corner, outward*1.6+UP*0.159, outward*half+UP*0.159, CONCRETE, UP)
+		m.face(corner, outward*1.6+UP*0.159, outward*1.6-UP*0.01, corner-UP*0.169, EDGE, outward)
+	for k in 6:
+		var a := Vector3.LEFT.rotated(UP, -k*PI/12)
+		var b := Vector3.LEFT.rotated(UP, -(k+1)*PI/12)
+		var start := a*half + UP*0.159
+		var end := b*half + UP*0.159
+		m._triangle(corner,start,end,CONCRETE,UP)
+		m.face(start,end,end-UP*0.07,start-UP*0.07,LIGHT,-a-b)
+		start.y += 0.006
+		end.y += 0.006
+		m.face(start,end,end+b*0.068,start+a*0.068,LIGHT,UP)
+		var line := UP*0.098
+		m.face(line+a*(half-0.092),line+b*(half-0.092),line+b*(half-0.04),line+a*(half-0.04),LIGHT,UP)
+	# Жёлтая разметка следует за поворотом, а не упирается в угол.
+	for k in 12:
+		if not express and k not in [2,3,4,7,8,9]:
+			continue
+		var a := Vector3.LEFT.rotated(UP, -k*PI/24)
+		var b := Vector3.LEFT.rotated(UP, -(k+1)*PI/24)
+		var center := Vector3(1.6,0.098,1.6)
+		for radius in ([1.543,1.657] if express else [1.6]):
+			var stroke := 0.023 if express else 0.043
+			m.face(center+a*(radius-stroke),center+b*(radius-stroke),center+b*(radius+stroke),center+a*(radius+stroke),YELLOW,UP)
 
 
 static func _railway(m: Shapes, mask: int, crossing: bool) -> void:
@@ -229,19 +292,88 @@ func tile(world, i: int) -> Shapes:
 		for j in 4:
 			var v: Vector2i = xy + DIRECTIONS[j]
 			var other = world.obj_at(v.x, v.y)
-			if other != null and other.t in ["path", "blvd", "flamingotile", "pawtile"] and (kind != "flamingotile" or other.t == kind):
+			if other != null and other.t in PATHS and (kind != "flamingotile" or other.t == kind):
 				road |= 1 << j
 	var rail := links(world, i, true) if kind in ["rail", "crossing"] else 0
 	var turn: int = world.objs[i].get("turn", 0)
 	var zebra: bool = world.crosswalks.has(i)
-	var bridge: bool = world.terrain[i] == 1
+	var bridge: bool = world.terrain[i] == D.WATER
+	var furnished: bool = kind == "road" and world.objs[i].has("decor")
+	# Дополнительный переход там, где узкая пешеходная дорожка выходит к улице.
+	if kind == "road" and not zebra and not bridge and not furnished and road in [5,10]:
+		var here := Vector2i(i % world.W, i / world.W)
+		var along: Vector2i = Vector2i.RIGHT if road == 10 else Vector2i.DOWN
+		for side in [-1,1]:
+			var q: Vector2i = here + Vector2i(along.y, along.x)*side
+			if _path(world,q) and not _path(world,q-along) and not _path(world,q+along):
+				zebra = true
+				break
 	var variant: int = (i * 13 + i/world.W * 3) % 4 if kind == "path" else 0
-	var key := [kind, road, rail, zebra, bridge, variant, turn]
+	var key := [kind, road, rail, zebra, bridge, variant, turn, furnished]
 	if not templates.has(key):
 		var m := Shapes.new()
-		draw(m, kind, road, rail, zebra, bridge, variant, turn)
+		draw(m, kind, road, rail, zebra, bridge, variant, turn, furnished)
 		templates[key] = m
 	return templates[key]
+
+
+static func _path(world, p: Vector2i) -> bool:
+	var o = world.obj_at(p.x, p.y)
+	return o != null and o.t in PATHS
+
+
+static func walkable_verge(world, i: int) -> bool:
+	var o = world.objs[i]
+	return world.terrain[i] != D.WATER and (o == null or o.t in VERGE_DECOR)
+
+
+## Низшие биты задают стороны с тротуаром, старшие замыкают внешние углы.
+## Соседние дома не сдвигаются. Плитка автоматически уступает им место.
+static func walk_mask(world, i: int) -> int:
+	var here := Vector2i(i % world.W, i / world.W)
+	var mask := 0
+	for j in 4:
+		var p: Vector2i = here + DIRECTIONS[j]
+		if world.is_road(p.x, p.y):
+			mask |= 1 << j
+	for j in 4:
+		var other := (j + 1) % 4
+		if mask & ((1 << j) | (1 << other)):
+			continue
+		var p: Vector2i = here + DIRECTIONS[j] + DIRECTIONS[other]
+		if world.is_road(p.x, p.y):
+			# Не оставляем одинокую плитку по диагонали от дороги за домами.
+			var a: Vector2i = here + DIRECTIONS[j]
+			var b: Vector2i = here + DIRECTIONS[other]
+			if walkable_verge(world,a.x + a.y*world.W) or walkable_verge(world,b.x + b.y*world.W):
+				mask |= 16 << j
+	return mask
+
+
+static func on_walk(mask: int, x: float, z: float) -> bool:
+	var row := 1 if z > WALK_INNER else 4 if z < -WALK_INNER else 0
+	var col := 2 if x > WALK_INNER else 8 if x < -WALK_INNER else 0
+	var sides := row | col
+	return bool(mask & (sides | CORNER.get(sides,0)))
+
+
+func sidewalk(mask: int) -> Shapes:
+	if sidewalks.has(mask):
+		return sidewalks[mask]
+	var m := Shapes.new()
+	# Каменные плиты разбиты по углам соседних улиц, без перекрывающихся поверхностей.
+	for row in range(-1,2):
+		for col in range(-1,2):
+			var z := row*(1.6-WALK*0.5)
+			var x := col*(1.6-WALK*0.5)
+			if not on_walk(mask,x,z):
+				continue
+			var w := WALK if col else 2.0*WALK_INNER
+			var d := WALK if row else 2.0*WALK_INNER
+			m.box(Vector3(x,0.03,z), Vector3(w,0.11,d), EDGE)
+			_stripe(m,x,z,w-0.017,d-0.017,RISE,CONCRETE if col and row else Color("efd6b7"))
+	sidewalks[mask] = m
+	return m
 
 
 ## Наклоняем плоский модуль по тем же двум треугольникам, что и рельеф.
