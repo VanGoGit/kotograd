@@ -11,10 +11,10 @@ config_version=5
 [application]
 
 config/name="Котоград"
-config/description="Уютный пиксельный градостроитель, где живут котики."
-run/main_scene="res://scenes/island_3d.tscn"
+config/description="Постройте приморский город и познакомьтесь с его жителями вместе с мэром Персиком."
+run/main_scene="res://scenes/harbor.tscn"
 config/features=PackedStringArray("4.7")
-boot_splash/bg_color=Color(0.96, 0.6, 0.58, 1)
+boot_splash/bg_color=Color(0.09, 0.31, 0.38, 1)
 boot_splash/stretch_mode=0
 boot_splash/use_filter=false
 boot_splash/image="res://splash.png"

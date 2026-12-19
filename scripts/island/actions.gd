@@ -180,9 +180,27 @@ func shop(index: int, decor: bool) -> void:
 	game.save_city()
 
 
+func _open_harbor() -> void:
+	if not is_instance_valid(game) or not game.is_inside_tree():
+		return
+	game.save_city()
+	if game.storage.failed:
+		notice = "Не удалось записать карту. Вы остались здесь."
+	elif game.get_tree().change_scene_to_file("res://scenes/harbor.tscn") != OK:
+		notice = "Не удалось открыть новый Котоград"
+	else:
+		# Между старыми островами проигрыватель живёт в корне дерева.
+		# Новая сцена запускает собственную музыку.
+		if is_instance_valid(game.music):
+			game.music.queue_free()
+		return
+	game.hud.queue_redraw()
+
+
 func handle(key: String) -> void:
 	match key:
 		"close","dismiss","cancel": show("")
+		"open_harbor": _open_harbor.call_deferred()
 		"open_classic":
 			if game.has_classic:
 				game.save_city()
@@ -301,6 +319,7 @@ func rows() -> Array:
 	match panel:
 		"maps":
 			menu.append(["new_map","Чистая карта","Создать остров"])
+			menu.append(["open_harbor","Новая версия 3D","Вернуться"])
 			var pages := ceili(float(maps.size())/4)
 			map_page %= pages
 			for id in maps.slice(map_page*4,map_page*4+4):

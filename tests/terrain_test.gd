@@ -1,0 +1,124 @@
+extends SceneTree
+## Тест изолированной проекции. Нет запуска часов, автосохранения или сети.
+const Game = preload("res://scripts/world.gd")
+const D = preload("res://scripts/defs.gd")
+const Terrain = preload("res://scripts/harbor/terrain.gd")
+const W := D.W
+
+class Stage extends Node3D:
+	var camera := Camera3D.new()
+	var mayor := Node3D.new()
+	var overview := true
+	var focus := Vector3.ZERO
+
+var failures := 0
+
+
+func _initialize() -> void:
+	call_deferred("_test")
+
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(message)
+
+
+func _test() -> void:
+	var world := Game.new()
+	world.mapgen._gen_map(17)
+	var center := Vector2i(world.mapgen.start_spot())
+	var i := center.x + W*center.y
+	for x in range(-5, 6):
+		for z in range(-4, 5):
+			world.terrain[i+x+z*W] = D.GRASS
+	var stage := Stage.new()
+	root.add_child(stage)
+	stage.add_child(stage.camera)
+	stage.add_child(stage.mayor)
+	var terrain := Terrain.new()
+	stage.add_child(terrain)
+	var start := Time.get_ticks_msec()
+	terrain.setup(world, stage)
+	print("Harbor map (ms) ", Time.get_ticks_msec() - start)
+	var count := 0
+	for kind in D.DEFS:
+		var preview := terrain.model(kind, 317)
+		var box := Terrain.Models.extent(preview)
+		check(box.has_volume() and box.is_finite(), "Empty or invalid geometry / " + kind)
+		preview.free()
+		count += 1
+	print("Harbor catalogue ", count)
+	var wp := (Vector2(center) + Vector2(0.5, 0.5)) * D.T
+	check(is_equal_approx(terrain.height_at(wp), 0.16), "Grass height")
+	check(terrain.height_at(-wp) == Terrain.Land.SEA, "Outside island")
+	start = Time.get_ticks_msec()
+	var o := world.place_obj(i, "townhall", 0, 3.0)
+	var far_id: int = terrain.chunks[0].get_instance_id()
+	terrain.sync(0.1)
+	print("Harbor place (ms) ", Time.get_ticks_msec() - start)
+	check(terrain.works.has(i), "Construction")
+	check(far_id == terrain.chunks[0].get_instance_id(), "Unrelated chunk changed")
+	var at := terrain.position_of(i)
+	check(is_equal_approx(at.x, (center.x + 1) * 3.2), "Multi tile center")
+	check(terrain.bounds(i+W+1) == terrain.bounds(i), "Multi tile extent")
+	o.build = 0.0
+	terrain.sync(0.1)
+	check(not terrain.works.has(i), "Construction finished")
+	stage.camera.position = at + Vector3(0, 4, 7)
+	stage.camera.look_at(at + Vector3.UP)
+	var target := Vector3((center.x + 0.5) * 3.2, 0.16, (center.y + 0.5) * 3.2)
+	check(terrain.project(stage.camera.unproject_position(target)) == i, "Projected dry ground")
+	var screen := stage.camera.unproject_position(at + Vector3.UP)
+	check(terrain.pick(screen) == i, "Picked facade")
+	stage.overview = false
+	stage.mayor.position = at - Vector3.BACK*3.0
+	stage.focus = stage.mayor.position
+	terrain.sync(0.1)
+	check(not terrain.blocks[i].node.visible, "Occlusion by town hall")
+	stage.overview = true
+	terrain.sync(0.1)
+	check(terrain.blocks[i].node.visible, "Restored visibility")
+	o.lvl = 2
+	o.turn = 1
+	world.objs_version += 1
+	terrain.sync(0.1)
+	check(is_equal_approx(terrain.rotation_at(i), PI/2), "Rotation")
+	world.remove_obj(o)
+	world.terrain[i] = D.WATER
+	world.objs_version += 1
+	terrain.sync(0.1)
+	check(terrain.height_at(wp) == Terrain.Land.SEA, "Open water")
+	target.y = Terrain.Land.SEA
+	check(terrain.project(stage.camera.unproject_position(target)) == i, "Projected water")
+	check(not terrain.blocks.has(i), "Bulldoze")
+	var house := i-3
+	world.place_obj(house, "house", 1, 0.0)
+	world.dark = 0.42
+	terrain.sync(0.1)
+	check(terrain.panes[house].material_override == terrain.library.light_off, "Empty house at night")
+	world.inside_count[house] = 1
+	terrain.sync(0.1)
+	check(terrain.panes[house].material_override == terrain.library.light_on, "Resident arrived")
+	world.place_obj(i, "road", 0, 0.0)
+	world.place_obj(i+1, "crossing", 0, 0.0)
+	world.place_obj(i+2, "road", 0, 0.0).decor = "bench"
+	world.place_obj(i+1+W, "rail", 0, 0.0)
+	world.place_obj(i+1-W, "rail", 0, 0.0)
+	world.crosswalks[i+2] = true
+	world.terrain[i+1-W] = D.MOUNTAIN
+	terrain.sync(0.1)
+	check(terrain.height_at(wp) > 0, "Bridge")
+	check(terrain.height_at(wp + Vector2(16, -16)) > 1, "Rail on a hill")
+	check(terrain.blocks.has(i+2), "Decoration on road")
+	var rebuilt := Terrain.Land.new()
+	rebuilt.update_soil(world.terrain)
+	check(terrain.land.corners == rebuilt.corners, "Incremental elevation equals full rebuild")
+	check(terrain.land.pigments == rebuilt.pigments, "Incremental colours equal full rebuild")
+	terrain.rebuild()
+	terrain.sync(0.1)
+	check(terrain.blocks.has(i+2), "Rebuild")
+	world.free()
+	stage.free()
+	print("Harbor terrain failures ", failures)
+	quit(1 if failures else 0)

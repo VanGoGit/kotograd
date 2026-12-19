@@ -1,0 +1,899 @@
+extends "res://scripts/ui.gd"
+## Shared wardrobe, goal book, settings, celebrations and property cards.
+## The city view and controls are specific to the mayor and aerial camera.
+const Hud = preload("res://scripts/harbor/hud.gd")
+const Catalog = preload("res://scripts/island/catalog.gd")
+const Archive = preload("res://scripts/harbor/archive.gd")
+const Legacy = preload("res://scripts/harbor/legacy.gd")
+var stage
+var hud := Hud.new()
+var book = preload("res://scripts/harbor/catalog.gd").new()
+var active_modal: Control
+var transient: Control
+var window: ScrollContainer
+var ask: Button
+var request_text: Label
+var enter: Button
+var visit: Button
+var raze: Button
+var rail: Button
+var screen_width := 0.0
+var settings_grid: GridContainer
+var setting_labels: Array[Label] = []
+var island := "bay"
+
+
+func l(ru: String, en: String) -> String:
+	return en if I18n.lang() == "en" else ru
+
+
+func build(w, sprites, snd) -> void:
+	world = w
+	spr = sprites
+	sound = snd
+	layer = 3
+	root = Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = _make_theme()
+	add_child(root)
+	_load_settings()
+	unlimited = world.unlimited
+	get_viewport().size_changed.connect(_fit_root)
+	_apply_display()
+	_apply_ui_scale()
+	root.add_child(hud)
+	hud.setup(self)
+	_build_info()
+	_build_tutorial()
+	_build_goals()
+	_build_celebrate()
+	_build_settings()
+	# opt_res is desktop only, so the web build has no parent for it.
+	if _web:
+		opt_res.free()
+	_build_toasts()
+	toasts_box.offset_top = 116
+	tab = 2
+	book.setup(self)
+	_fit_root()
+
+
+func _sb(bg: Color, border := INK, bw := 3, radius := 8, pad := 8.0) -> StyleBoxFlat:
+	var col := Hud.FOAM if bg == PAPER else bg
+	if bg == PINK:
+		col = Color("f6c995")
+	if bg == PAPER2:
+		col = Color("f5eace")
+	var style := super(col,Color(Hud.SEA,border.a*0.24),mini(bw,1),mini(radius,4),pad)
+	style.shadow_size = 0
+	style.anti_aliasing = false
+	style.content_margin_top = pad*0.83
+	style.content_margin_bottom = pad*0.83
+	return style
+
+
+func _make_theme() -> Theme:
+	var theme := super()
+	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		for ctrl in ["Button","Label","CheckButton"]:
+			theme.set_color(state,ctrl,Hud.SEA)
+	theme.set_stylebox("normal","Button",_sb(Color("fffbec")))
+	theme.set_stylebox("hover","Button",_sb(Color("c3e6dc")))
+	theme.set_stylebox("pressed","Button",_sb(Hud.SUN))
+	for type in ["LineEdit","OptionButton"]:
+		theme.set_stylebox("normal",type,_sb(Color("fffdf4")))
+		theme.set_stylebox("focus",type,_sb(Color("f0f8e6"),Hud.TEAL,1))
+		theme.set_color("font_color",type,Hud.SEA)
+		theme.set_color("font_placeholder_color",type,Hud.TEAL)
+		theme.set_color("caret_color",type,Hud.TEAL)
+	theme.set_constant("separation","VBoxContainer",7)
+	for ctrl in ["VScrollBar","HScrollBar"]:
+		var thumb := _sb(Hud.TEAL,Hud.SEA,0,2,4.0)
+		theme.set_stylebox("grabber",ctrl,thumb)
+		theme.set_stylebox("grabber_highlight",ctrl,_sb(Hud.SEA,Hud.SEA,0,2,4))
+		theme.set_stylebox("grabber_pressed",ctrl,thumb)
+	return theme
+
+
+func accent(button: Button) -> Button:
+	button.add_theme_stylebox_override("normal",_sb(Hud.SUN))
+	button.add_theme_stylebox_override("hover",_sb(Color("ffdf80")))
+	return button
+
+
+func _label(text: String, size := 16, wrap := true) -> Label:
+	var lb := super(text,size,wrap)
+	if wrap:
+		lb.custom_minimum_size.x = 0
+		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return lb
+
+
+func _btn(text: String, cb: Callable, tip := "", silent := false) -> Button:
+	if text.begins_with("Импорт"):
+		tip = l("Открыть файл в новой ячейке","Import into a new slot")
+	return super(text,cb,tip,silent)
+
+
+func _apply_ui_scale() -> void:
+	_fit_root()
+
+
+func _setting_row(grid: GridContainer, title: String, ctrl: Control) -> void:
+	settings_grid = grid
+	var caption := _label(title,15,false)
+	setting_labels.append(caption)
+	grid.add_child(caption)
+	ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if ctrl is OptionButton:
+		ctrl.fit_to_longest_item = false
+		ctrl.clip_text = true
+	if ctrl is CheckButton:
+		ctrl.add_theme_font_size_override("font_size",14)
+	if ctrl is HSlider:
+		ctrl.custom_minimum_size = Vector2(220,28)
+	grid.add_child(ctrl)
+
+
+func fit_settings() -> void:
+	var slim := root.size.x < 625
+	settings_grid.columns = 1 if slim else 2
+	var page: Control = settings_modal.get_meta("content")
+	page.add_theme_constant_override("separation",8 if slim else 14)
+	page.custom_minimum_size.x = minf(530,root.size.x-76)
+	settings_grid.add_theme_constant_override("v_separation",5 if slim else 11)
+	for lb in setting_labels:
+		lb.visible = not slim or lb.text != ""
+		if lb.text != "":
+			lb.add_theme_color_override("font_color",Hud.TEAL)
+	var help_line := page.get_child(2) as Label
+	help_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for b in page.get_child(-2).get_children():
+		b.add_theme_font_size_override("font_size",14)
+
+
+func _goal_row(g: Dictionary, m: Dictionary, current: bool) -> Control:
+	var row := super(g,m,current)
+	var body := row.get_child(0).get_child(1)
+	body.get_child(0).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.get_child(1).custom_minimum_size.x = 0
+	return row
+
+
+func _fill_wardrobe(c: Dictionary) -> void:
+	super(c)
+	var heading := wardrobe.get_child(0).get_child(0)
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for b in wardrobe.get_child(4).get_children():
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.add_theme_font_size_override("font_size",14)
+	_fit_modal(wardrobe_modal)
+
+
+func toast(msg: String, gold := false, news := false) -> void:
+	if not toasts_box or (news and zen):
+		return
+	super(msg,gold,news)
+	var line: Label = toasts_box.get_child(-1).get_child(0)
+	var available := minf(500,root.size.x-50)
+	if line.get_combined_minimum_size().x > available:
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = available
+	line.add_theme_font_size_override("font_size",14)
+
+
+func _fit_root() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var k := minf(ui_scale,minf(vs.x/416.0,vs.y/322.0))
+	scale = Vector2.ONE*k
+	root.size = vs/k
+	root.position = Vector2.ZERO
+	if settings_modal:
+		fit_settings()
+		var page: Control = goals_modal.get_meta("content")
+		page.custom_minimum_size.x = minf(548,root.size.x-76)
+		if wardrobe.visible and _ward_cat != null and screen_width != root.size.x:
+			_fill_wardrobe(_ward_cat)
+		if screen_width != root.size.x and busy() and active_modal == transient and is_instance_valid(book.page) and book.page.is_visible_in_tree():
+			catalog.call_deferred(tab)
+		screen_width = root.size.x
+	if window != null:
+		fit_card()
+	if busy():
+		_fit_modal(active_modal)
+
+
+func _modal(content: Control) -> Control:
+	var m := super(content)
+	m.color = Color("0d324966")
+	var sc: ScrollContainer = m.get_meta("scroll")
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	m.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not sc.get_parent().get_global_rect().has_point(e.position):
+			close_modals())
+	return m
+
+
+func _fit_modal(m: Control) -> void:
+	if not is_instance_valid(m):
+		return
+	var sc: ScrollContainer = m.get_meta("scroll")
+	var content: Control = m.get_meta("content")
+	var size := content.get_combined_minimum_size()
+	sc.custom_minimum_size = Vector2(minf(size.x+16,root.size.x-56),minf(size.y+8,root.size.y-62))
+
+
+func busy() -> bool:
+	return is_instance_valid(active_modal) and active_modal.visible
+
+
+func close_modals() -> void:
+	if is_instance_valid(active_modal):
+		active_modal.hide()
+	active_modal = null
+	if is_instance_valid(transient):
+		transient.queue_free()
+	transient = null
+	wardrobe.hide()
+	info_look.set_pressed_no_signal(false)
+	window.visible = info_panel.visible and world.info_target != null and not stage.rooms.active
+
+
+func open_modal(m: Control) -> void:
+	close_modals()
+	window.hide()
+	active_modal = m
+	root.move_child(m,-1)
+	m.show()
+	_fit_modal(m)
+
+
+func sheet(heading: String, width: float = 380.0) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x = minf(width,root.size.x-76)
+	box.add_theme_constant_override("separation",9)
+	var title_row := HBoxContainer.new()
+	box.add_child(title_row)
+	var title_text := _label(heading,21)
+	title_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_row.add_child(title_text)
+	var close := _btn("",close_modals)
+	close.icon = _cross_tex()
+	title_row.add_child(close)
+	var m := _modal(box)
+	open_modal(m)
+	transient = m
+	_fit_modal.call_deferred(m)
+	return box
+
+
+func _build_info() -> void:
+	super()
+	window = ScrollContainer.new()
+	window.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	window.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(window)
+	window.hide()
+	info_panel.reparent(window,false)
+	info_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for record in _cat_row.values():
+		record[1].custom_minimum_size.x = 0
+		record[1].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var box := info_panel.get_child(0)
+	request_text = _label("",14)
+	box.add_child(request_text)
+	ask = _btn("",accept_request)
+	box.add_child(ask)
+	visit = _btn(l("Подойти","Walk there"),go_to_selected.bind(false))
+	enter = accent(_btn(l("Войти","Enter"),go_to_selected.bind(true)))
+	raze = _btn(l("Снести…","Demolish…"),remove_selected)
+	rail = accent(_btn(l("Сесть в поезд","Take a train"),train_routes))
+	for b in [visit,enter,rail,raze]:
+		box.add_child(b)
+	_fit_root()
+
+
+func fit_card() -> void:
+	var width := minf(370,root.size.x-24)
+	info_panel.custom_minimum_size.x = width-15
+	window.size = Vector2(width,minf(root.size.y-140,info_panel.get_combined_minimum_size().y+4))
+	window.position = Vector2(root.size.x-width-12,70)
+
+
+func _render_info() -> void:
+	super()
+	window.visible = info_panel.visible and not stage.rooms.active and not busy()
+	if not window.visible:
+		return
+	var item: Dictionary = world.info_target
+	var cat := item.has("cat")
+	request_text.visible = cat
+	ask.visible = cat
+	visit.visible = not cat
+	raze.visible = not cat
+	enter.visible = false
+	rail.visible = false
+	if cat:
+		request_text.text = stage.requests.details(item.cat)
+		ask.text = stage.requests.caption(item.cat)
+		ask.disabled = stage.requests._record(item.cat).quest == stage.requests.DONE
+	else:
+		var obj = world.objs[item.tile]
+		rail.visible = world.is_ready(item.tile) and obj.t in ["station","platform"]
+		enter.visible = world.is_ready(item.tile) and not Catalog.room(Catalog.kind(obj.t)).is_empty()
+		visit.disabled = stage.mobility.mode != ""
+		enter.disabled = visit.disabled
+	fit_card()
+
+
+func _pet_selected() -> void:
+	if world.info_target != null and world.info_target.has("cat"):
+		pet(world.info_target.cat)
+
+
+func pet(c: Dictionary) -> void:
+	world.cats_ai.pet_cat(c)
+	stage.requests.meet(c)
+	see_cat(c)
+
+
+func see_cat(c: Dictionary) -> void:
+	close_modals()
+	stage.requests.talk(c)
+	world.info_target = {"cat":c}
+	window.scroll_vertical = 0
+	_render_info()
+
+
+func accept_request() -> void:
+	if world.info_target != null and world.info_target.has("cat"):
+		stage.requests.accept(world.info_target.cat)
+		_render_info()
+
+
+func go_to_selected(inside: bool) -> void:
+	if world.info_target != null and world.info_target.has("tile"):
+		stage.travel(world.info_target.tile,inside)
+
+
+func remove_selected() -> void:
+	if world.info_target != null and world.info_target.has("tile"):
+		var i: int = world.info_target.tile
+		choose("bulldoze")
+		stage.planner.point(i)
+		stage.planner.confirmed = true
+
+
+func inspect(i: int) -> void:
+	close_modals()
+	if i < 0 or world.objs[i] == null:
+		return
+	var o = world.objs[i]
+	if spr.obj_texture(o) == null and o.t != "road":
+		var box := sheet(tr(D.def(o.t).name))
+		box.add_child(_label(tr(D.def(o.t).get("desc",""))))
+		if o.has("decor"):
+			box.add_child(_label(tr(D.def(o.decor).name)))
+		box.add_child(_btn(l("Снести…","Demolish…"),demolish.bind(i)))
+		return
+	world.info_target = {"tile":o.i}
+	window.scroll_vertical = 0
+	_render_info()
+
+
+func demolish(i: int) -> void:
+	world.info_target = {"tile":i}
+	remove_selected()
+
+
+func _toggle_follow() -> void:
+	stage.overview = false
+	super()
+
+
+func _update_tutorial(delta: float) -> void:
+	if tut_step < 0:
+		return
+	_tut_t += delta
+	tut_panel.visible = not busy() and not zen and not stage.rooms.active and world.info_target == null and root.size.y > 485
+	match tut_step:
+		0:
+			tut_label.text = l("Откройте «Строить» и выберите домик. Дважды нажмите на свободную клетку.","Open Build, pick a house and tap a free tile twice.")
+			if not world.stats.houses.is_empty() or world.objs.any(func(o): return o != null and D.def(o.t).has("cap")):
+				_tut_next()
+		1:
+			tut_label.text = l("Проведите три клетки улицы у дома. Дороги находятся в разделе транспорта.","Draw three road tiles next to the house. Look under Transport.")
+			if world.objs.filter(func(o): return o != null and o.t=="road").size() >= 3:
+				_tut_next()
+		2:
+			tut_label.text = tr(TUT_TEXT[2])
+			if not world.cats.is_empty():
+				world.drawer.tut_cat = world.cats[0]
+				_tut_pets = world.pets_total
+				_tut_next()
+		3:
+			tut_label.text = tr(TUT_TEXT[3])
+			if world.pets_total > _tut_pets or _tut_t > 35:
+				finish_tutorial()
+	tut_panel.offset_bottom = -156 if stage.planner.active() else -84
+
+
+func finish_tutorial() -> void:
+	world.drawer.tut_cat = null
+	tut_step = -1
+	tutorial_done = true
+	tut_panel.hide()
+	_save_settings()
+
+
+func set_zen(on: bool, announce := true) -> void:
+	zen = on
+	if chk_zen:
+		chk_zen.set_pressed_no_signal(on)
+	if announce:
+		_save_settings()
+		toast(l("Дзен включён","Zen on") if on else l("Дзен выключен","Zen off"))
+
+
+func set_build_hidden(on: bool) -> void:
+	build_hidden = on
+	if on and stage.planner.active():
+		stage.planner.select("hand")
+	hud.queue_redraw()
+
+
+func refresh_tools() -> void:
+	if hud:
+		hud.queue_redraw()
+
+
+func refresh_speed() -> void:
+	refresh_tools()
+
+
+func set_tab(k: int) -> void:
+	tab = k
+
+
+func _update_hud() -> void:
+	toasts_box.visible = not busy() and not window.visible and not build_hidden and not stage.rooms.active
+	if busy():
+		_fit_modal(active_modal)
+	if window.visible:
+		fit_card()
+
+
+func _on_lang(i: int) -> void:
+	if world.saves.enabled:
+		if not before_exit():
+			return
+		var cfg := ConfigFile.new()
+		cfg.load("user://settings.cfg")
+		cfg.set_value("game","lang",I18n.LANGS[i][0])
+		cfg.save("user://settings.cfg")
+		stage.restart()
+	else:
+		I18n.set_lang(I18n.LANGS[i][0])
+
+
+func _on_track(i: int) -> void:
+	sound.choose(sound.TRACKS[i].id)
+
+
+func back() -> void:
+	if busy():
+		close_modals()
+	elif world.info_target != null:
+		world.info_target = null
+		_render_info()
+	elif stage.rooms.active:
+		stage.rooms.leave()
+	elif stage.planner.active():
+		stage.planner.select("hand")
+	elif world.follow_cat != null:
+		world.follow_cat = null
+	elif stage.overview:
+		stage.toggle_map()
+	elif stage.mobility.mode != "":
+		ride(stage.mobility.mode)
+	else:
+		menu()
+
+
+func action(id: String) -> void:
+	match id:
+		"show": set_build_hidden(false)
+		"menu": menu()
+		"build": catalog()
+		"map": stage.toggle_map()
+		"maps": maps()
+		"speed": world.cycle_speed()
+		"stats": stats()
+		"help": help()
+		"goals": _open_goals()
+		"event": world.center_cam(_ev_pos.x,_ev_pos.y)
+		"guide": directory(false)
+		"music": music_panel()
+		"rides": rides()
+		"off": ride(stage.mobility.mode)
+		"stop":
+			world.follow_cat = null
+			stage.overview = false
+		"leave": stage.rooms.leave()
+		"outfit": outfits(false)
+		"furnish": outfits(true)
+		"confirm": stage.planner.commit()
+		"fit": stage.planner.fit_site()
+		"undo": stage.planner.undo()
+		"rotate": stage.planner.rotate_site()
+		"back": stage.planner.select("hand")
+
+
+func catalog(k := -1) -> void:
+	if stage.rooms.active:
+		return
+	book.open(k if k >= 0 else tab)
+
+
+func choose(kind: String) -> void:
+	if not world.unlimited and world.max_cats < int(D.def(kind).get("unlock",0)):
+		world.select_tool(kind)
+		return
+	close_modals()
+	set_build_hidden(false)
+	if stage.mobility.mode != "":
+		stage.mobility.toggle("")
+	stage.planner.select(kind)
+	stage.controls.last_motion = -1
+	_render_info()
+
+
+func menu() -> void:
+	var box := sheet(tr(world.city_name))
+	box.add_child(accent(_btn(l("Вернуться на остров","Return to the island"),close_modals)))
+	if not stage.rooms.active:
+		box.add_child(_btn(l("Карты и новый город","Islands and new city")+"    K",maps))
+		box.add_child(_btn(l("Мэр и гардероб","Mayor and wardrobe"),outfits.bind(false)))
+		box.add_child(_btn(l("Жители","Residents"),directory.bind(true)))
+		box.add_child(_btn(l("Куда пойти","Town guide"),directory.bind(false)))
+		box.add_child(_btn(l("Просьбы жителей","Resident requests"),stage.requests.open))
+		box.add_child(_btn(tr("Цели и достижения")+"    J",_open_goals))
+		box.add_child(_btn(l("Сводка города","City report"),stats))
+		box.add_child(_btn(l("Скрыть интерфейс","Hide controls")+"    V",func():
+			close_modals()
+			set_build_hidden(true)))
+		box.add_child(_btn(l("Свет дня и ночи","Day and night lighting")+"    N",night_view))
+	box.add_child(_btn(l("Радио Котограда","Kotograd radio")+"    P",music_panel))
+	box.add_child(_btn(tr("Настройки"),open_modal.bind(settings_modal)))
+	box.add_child(_btn(l("Как играть","How to play")+"    H",help))
+	if _web and "--pages" in OS.get_cmdline_user_args():
+		box.add_child(_btn(l("Играть в 2D","Play in 2D"),classic))
+	elif not _web:
+		box.add_child(_btn(l("Сохранить и выйти","Save and quit"),_quit_game))
+
+
+func before_exit() -> bool:
+	if world.saves.save_blocked or world.saves.save_game():
+		return true
+	close_modals()
+	world.info_target = null
+	toast(l("Не удалось записать город. Сохраните его в файл через «Карты».","Unable to save. Export a file from Islands."))
+	return false
+
+
+func _quit_game() -> void:
+	if before_exit():
+		get_tree().quit()
+
+
+func classic() -> void:
+	if _web and before_exit():
+		JavaScriptBridge.eval("window.location.href = new URL('2d.html', location.href).href")
+
+
+func _import_text(text: String, _fname: String) -> void:
+	if not before_exit():
+		return
+	if world.saves.add_copy(text):
+		stage.restart()
+	else:
+		close_modals()
+		toast(l("Файл не прочитан. Ваш город сохранён.","Could not read the file. Your city is safe."))
+
+
+func old_version() -> void:
+	if before_exit():
+		stage.restart("res://scenes/island_3d.tscn")
+
+
+func copy_legacy(id: int) -> void:
+	_import_text(Legacy.new().convert(id,stage),"")
+
+
+func maps() -> void:
+	var box := sheet(l("Мои острова","My islands"),418)
+	box.add_child(accent(_btn(l("Чистая карта","Empty island"),found.bind(false))))
+	box.add_child(_btn(l("Новый город с набережной","New waterfront town"),found.bind(true)))
+	box.add_child(_label(l("Мои города","My towns"),18))
+	for id in world.saves.slots():
+		if id == world.saves.slot:
+			box.add_child(_label("%02d   "%(id+1)+tr(world.city_name)+"   ·   "+l("вы здесь","you are here"),15))
+		else:
+			var file: String = world.saves.path_for(id)
+			var json := JSON.new()
+			var title_text := l("Остров ","Island ")+str(id+1)
+			if FileAccess.file_exists(file) and json.parse(FileAccess.get_file_as_string(file)) == OK and json.data is Dictionary:
+				title_text = str(json.data.get("name",title_text))+"    ·    "+l("день ","day ")+str(int(json.data.get("day",1)))
+			var b := _btn("%02d   "%(id+1)+title_text,stage.switch_map.bind(id))
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			box.add_child(b)
+	box.add_child(_label(l("Перенос города","Transfer a city"),18))
+	box.add_child(_label(l("Импорт открывает отдельную копию. Подойдут и файлы из 2D.","Each import opens a new copy. Classic 2D saves work here too."),14))
+	if FileAccess.file_exists(Archive.CLASSIC):
+		box.add_child(_btn(l("Создать копию города из 2D","Copy my 2D city"),func(): _import_text(FileAccess.get_file_as_string(Archive.CLASSIC),"")))
+	var old := Legacy.new().slots()
+	for id in old:
+		box.add_child(_btn(l("Копия из старой 3D","Copy from old 3D")+"   ·   "+old[id],copy_legacy.bind(id)))
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	for button in [_btn("Импорт из файла…",_on_import),_btn("Экспорт в файл…",_on_export)]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(button)
+	box.add_child(_btn(l("Прежняя версия 3D","Previous 3D version"),old_version))
+
+
+func found(town: bool) -> void:
+	var box := sheet(l("Новая набережная","New waterfront") if town else l("Чистая карта","Empty island"),468)
+	var field := LineEdit.new()
+	field.max_length = 26
+	field.text = tr(Title.NAMES.pick_random())
+	field.select_all_on_focus = true
+	box.add_child(field)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var group := ButtonGroup.new()
+	box.add_child(row)
+	var caption := _label("",16)
+	for spec in world.ISLANDS:
+		var b := _btn("",func():
+			island = spec[0]
+			caption.text = tr(spec[1])+"\n"+tr(spec[2]))
+		var img := Hud.make_map(world.mapgen.gen_terrain(spec[0],1103))
+		b.icon = img
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.toggle_mode = true
+		b.button_group = group
+		b.custom_minimum_size = Vector2(90,102)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_stylebox_override("pressed",_sb(Hud.SUN))
+		row.add_child(b)
+		if island == spec[0]:
+			b.set_pressed_no_signal(true)
+			caption.text = tr(spec[1])+"\n"+tr(spec[2])
+	box.add_child(caption)
+	var free := CheckButton.new()
+	free.text = tr("Неограниченные ресурсы")
+	free.button_pressed = world.unlimited
+	box.add_child(free)
+	box.add_child(_label(l("Текущий остров останется в списке карт.","Your current island stays in My islands."),14))
+	box.add_child(accent(_btn(l("Основать город","Found city"),func():
+		var city := field.text.strip_edges()
+		stage.switch_map(world.saves.slots().back()+1,{"island":island,"town":town,
+			"name":"Котоград" if city.is_empty() else city,"sandbox":free.button_pressed}))))
+
+
+func stats() -> void:
+	var box := sheet(l("Сводка города","City report"))
+	var st: Dictionary = world.stats
+	var net: float = st.food_prod-world.economy.eat_rate
+	for line in [
+		[tr("Монетки"),"%s / %s    +%.1f%s"%[_fmt(world.coins),_fmt(st.coin_cap),world.economy.income,l("/с","/s")]],
+		[l("Еда","Food"),"%s / %s    %+.1f%s"%[_fmt(world.food),_fmt(st.food_cap),net,l("/с","/s")]],
+		[l("Жильё","Housing"),"%d / %d"%[world.cats.size(),st.cap]],
+		[l("Занятые места","Jobs filled"),"%d / %d"%[world.economy.employed_count(),st.jobs]],
+		[l("Счастье","Happiness"),str(int(world.happy))+"%"],
+		[l("Доставки","Deliveries"),world.deliveries],
+		[l("Экспорт","Exports"),world.exported],
+		[l("Поездки","Rides"),world.transit.rides],
+		[l("Друзья","Friendships"),world.friendships],
+		[l("Исполнено желаний","Wishes fulfilled"),world.wishes_done],
+		[l("Праздники","Events"),world.events_seen]]:
+		var row := HBoxContainer.new()
+		box.add_child(row)
+		row.add_child(_label(line[0]))
+		row.add_child(_label(str(line[1]),16,false))
+	if world.unlimited:
+		box.add_child(_label(tr("Неограниченные ресурсы")))
+	if not zen:
+		box.add_child(_label(_hint_text(),14))
+	box.add_child(accent(_btn(l("Жители","Residents"),directory.bind(true))))
+	box.add_child(_btn(l("Здания","Buildings"),directory.bind(false)))
+
+
+func directory(cats: bool) -> void:
+	var box := sheet(l("Жители","Residents") if cats else l("Куда пойти","Town guide"),420)
+	box.add_child(_btn(l("Здания","Buildings") if cats else l("Жители","Residents"),directory.bind(not cats)))
+	box.add_child(accent(_btn(l("Просьбы жителей","Resident requests"),stage.requests.open)))
+	if cats:
+		for c in world.cats:
+			var b := _btn(I18n.cat(c.name)+"   ·   "+(world.bname(c.job) if c.job>=0 else l("Ищет работу","Looking for work")),see_cat.bind(c))
+			b.icon = Spr.scaled(spr.cat_set(c.color,world.cats_ai.outfit_key(c)).stand[0],2)
+			box.add_child(b)
+	else:
+		var targets := []
+		for i in world.objs.size():
+			var o = world.objs[i]
+			if o != null and o.i == i and not world.walkable_idx(i) and not D.def(o.t).get("natural",false):
+				targets.append(i)
+		targets.sort_custom(func(a,b): return stage.mayor.position.distance_squared_to(stage.cell(a)) < stage.mayor.position.distance_squared_to(stage.cell(b)))
+		for i in targets:
+			var b := _btn("%s   ·   %d %s"%[tr(D.def(world.objs[i].t).name),roundi(stage.mayor.position.distance_to(stage.cell(i))),l("м","m")],locate.bind(i))
+			b.icon = spr.tool_texture(world.objs[i].t)
+			box.add_child(b)
+
+
+func locate(i: int) -> void:
+	stage.show_at(stage.pixel(stage.cell(i)))
+	inspect(i)
+
+
+func rides() -> void:
+	if stage.rooms.active:
+		return
+	var box := sheet(l("Транспорт","Transport"))
+	for row in [["bike",l("Велосипед","Bicycle")],["car",l("Машина","Car")],["bus",l("Автобус","Bus")],["boat",l("Катер","Boat")]]:
+		box.add_child(_btn(row[1] + (l("   ·   сойти","   ·   get off") if stage.mobility.mode == row[0] else ""),ride.bind(row[0])))
+	if stage.mobility.ferry_pier() >= 0:
+		box.add_child(_btn(l("Встретить на причале","Visit the pier"),pier))
+	for i in world.objs.size():
+		var o = world.objs[i]
+		if o != null and o.i == i and o.t in ["station","platform"] and world.is_ready(i):
+			box.add_child(_btn(l("Поезд от станции","Train from")+"   "+world.bname(i)+"   ·   "+address(i),train_routes.bind(i)))
+	box.add_child(_label(l("Машиной и велосипедом управляете вы. Катер и автобус следуют по маршруту.","Drive the car or cycle yourself. The boat and bus follow a route."),14))
+
+
+func ride(kind: String) -> void:
+	close_modals()
+	stage.planner.select("hand")
+	stage.route.clear()
+	stage.destination = -1
+	stage.overview = false
+	world.follow_cat = null
+	toast(stage.mobility.toggle(kind))
+
+
+func address(i: int) -> String:
+	return "%d / %d" % [i%D.W+1,i/D.W+1]
+
+
+func pier() -> void:
+	close_modals()
+	var p = stage.mobility.ferry_pos()
+	if p != null:
+		stage.show_at(stage.pixel(p))
+		toast(stage.mobility.ferry_name())
+	else:
+		locate(stage.mobility.ferry_pier())
+
+
+func train_routes(i := -1) -> void:
+	if i < 0:
+		i = world.info_target.tile
+	var box := sheet(l("Куда едем?","Destination"))
+	var destinations: Array = stage.mobility.stations(i)
+	if destinations.is_empty():
+		box.add_child(_label(l("Проложите рельсы от этой станции до другой платформы или вокзала.","Connect this station to another station or platform with rails.")))
+	for target in destinations:
+		box.add_child(_btn(world.bname(target)+"   ·   "+address(target),board.bind(i,target)))
+
+
+func board(i: int, target: int) -> void:
+	close_modals()
+	stage.planner.select("hand")
+	stage.route.clear()
+	stage.destination = -1
+	world.follow_cat = null
+	stage.overview = false
+	toast(stage.mobility.board(i,target))
+
+
+func vehicle(car: Dictionary) -> void:
+	var box := sheet(l("В пути","In transit"))
+	var c = car.get("cat")
+	if c != null:
+		box.add_child(_btn(I18n.cat(c.name),see_cat.bind(c)))
+	if car.get("target",-1) >= 0 and world.objs[car.target] != null:
+		box.add_child(_btn(world.bname(car.target),locate.bind(car.target)))
+	if D.GOODS.has(car.get("cargo")) and not car.get("dropped",false):
+		box.add_child(_label("%s   × %d" % [tr(D.GOODS[car.cargo].name),car.get("n",1)]))
+	box.add_child(_btn(l("Транспорт мэра","Mayor's transport"),rides))
+
+
+func outfits(decor: bool) -> void:
+	var box := sheet(l("Обстановка мэрии","City hall furniture") if decor else l("Гардероб мэра","Mayor's outfits"))
+	if not decor:
+		var fur := OptionButton.new()
+		var colors := D.CAT_COLORS.keys()
+		for key in colors:
+			fur.add_item(tr(D.CAT_COLORS[key].name))
+		fur.selected = colors.find(stage.coat)
+		fur.item_selected.connect(func(n):
+			stage.coat = colors[n]
+			stage.mayor.set_coat(stage.coat))
+		box.add_child(fur)
+	var names: Array = stage.rooms.FURNITURE if decor else stage.rooms.OUTFITS
+	for i in names.size():
+		var owned: Array = stage.rooms.furniture if decor else stage.wardrobe
+		var price: int = stage.Civic.FURNITURE_PRICES[i] if decor else stage.Civic.CLOTH_PRICES[i]
+		var note := l("Купить","Buy")+"   "+str(0 if world.unlimited else price)
+		if i in owned:
+			note = l("В мэрии","Owned") if decor else l("Надеть","Wear")
+		var b := _btn(tr(names[i])+"   ·   "+note,stage.shop.bind(i,decor))
+		if i in owned and decor:
+			b.disabled = true
+		if not decor and stage.rooms.outfit == i:
+			accent(b)
+		box.add_child(b)
+
+
+func music_panel() -> void:
+	var box := sheet(l("Радио Котограда","Kotograd radio"))
+	box.add_child(_btn(l("Выключить музыку","Mute") if sound.audible() else l("Включить музыку","Play"),toggle_radio))
+	box.add_child(_volume_slider("music",sound.music_vol))
+	for track in sound.TRACKS:
+		var b := _btn(tr(track.name),play_track.bind(track.id))
+		if sound.track == track.id:
+			accent(b)
+		box.add_child(b)
+
+
+func play_track(id: String) -> void:
+	sound.choose(id)
+	music_panel()
+
+
+func toggle_radio() -> void:
+	if sound.audible():
+		sound.set_music(false)
+	else:
+		sound.enable()
+	music_panel()
+
+
+func night_view() -> void:
+	var box := sheet(l("Освещение","Lighting"))
+	for spec in [[-1.0,l("По городским часам","City clock")],[12.0,l("Полдень","Noon")],[18.5,l("Закат","Sunset")],[0.0,l("Ночь","Night")]]:
+		box.add_child(_btn(spec[1],func():
+			stage.light_preview = spec[0]
+			close_modals()))
+
+
+func help() -> void:
+	var box := sheet(l("Как играть","How to play"),520)
+	for pair in [
+		["Нажмите на землю, чтобы пройти туда. WASD или стрелки ведут мэра, Shift ускоряет шаг, пробел — прыжок. На телефоне тяните слева внизу.","Tap a tile to walk. Use WASD or arrows, Shift to run and Space to jump. On touch, drag at bottom left."],
+		["Потяните за город, чтобы осмотреться. Колесо и щипок меняют масштаб. В обзоре M перетаскивайте карту или нажмите на мини-карту.","Drag to look around. Scroll or pinch to zoom. In overview M, pan or tap the minimap."],
+		["B открывает стройку. Нажмите на клетку и подтвердите кнопкой или клавишей E. Можно дважды нажать в одно место. Клавиши движения передвигают участок. R разворачивает здание. Z отменяет штрих. X выбирает снос.","B opens Build. Tap a plot and press Place or E, or tap twice. Movement keys shift the plot. R rotates, Z undoes, X removes."],
+		["Улицы, рельсы и рельеф рисуйте протяжкой. Правая кнопка вращает камеру. Esc завершает стройку.","Drag roads, rails and land. Right drag rotates the view. Esc leaves build mode."],
+		["Щёлкните котика, чтобы погладить, нарядить или пойти за ним. У зданий есть карточки с улучшениями и цепочками поставок.","Tap a cat to pet, dress or follow. Inspect buildings for upgrades and supply chains."],
+		["G открывает адреса, T — транспорт, K — карты, J — цели, P — музыку. Кнопка скорости переключает паузу и три скорости.","G for the directory, T for rides, K for islands, J for goals, P for music. The speed button cycles through pause and three speeds."]]:
+		box.add_child(_label(l(pair[0],pair[1]),15))
+	box.add_child(_btn(l("Справочник по городу","City handbook"),handbook))
+	box.add_child(_btn(l("Пройти обучение","Start tutorial"),func():
+		close_modals()
+		tutorial_done = false
+		start_tutorial()))
+
+
+func handbook() -> void:
+	if not is_instance_valid(help_modal):
+		_build_help()
+		var content: Control = help_modal.get_meta("content")
+		# Keyboard instructions in the classic handbook belong to the 2D camera.
+		content.get_child(-2).hide()
+		content.get_child(1).visible = root.size.x > 660
+		content.custom_minimum_size.x = minf(610,root.size.x-76)
+	open_modal(help_modal)
