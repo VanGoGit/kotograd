@@ -37,6 +37,11 @@ class Part:
         self.colors.extend([(*rgb, alpha)] * len(points))
         self.pane += 1
 
+    def tag(self, start, key):
+        """Store a motion key for the newly added vertices in the opaque paint."""
+        for i in range(start, len(self.colors)):
+            self.colors[i] = (*self.colors[i][:3], key / 255)
+
     def face(self, points, color):
         self._add(points, [range(len(points))], color)
 

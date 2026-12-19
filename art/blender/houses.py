@@ -75,9 +75,13 @@ def _clock(m):
         angle = pi*i/6
         x, y = -.532*sin(angle), cy+.532*cos(angle)
         m.box((x, y, z+.125), (.07, .16 if i % 3 == 0 else .08, .036), INK, rot=(0, 0, angle))
-    for angle, length in ((1.03, .37), (-.94, .50)):
+    # Motion tags are read in terrain_square.gdshader. Keep both hands
+    # in the façade so the clock still fits in one draw.
+    for key, angle, length in ((1, 1.03, .37), (2, -.94, .50)):
+        start = len(m.vertices)
         m.box((-length*.44*sin(angle), cy+length*.44*cos(angle), z+.16),
               (.084, length, .057), INK, rot=(0, 0, angle))
+        m.tag(start, key)
     m.tube((0, cy, z+.14), (0, cy, z+.22), .092, CORAL, n=10)
 
 
@@ -129,7 +133,9 @@ def _hall(m, glass):
     _hip(m, 1.48, 4.82, .72, .67, 5.48, .17, .17, '#32aba0')
     m.tube((0, 5.47, 1.48), (0, 6.01, 1.48), .055, DEEP, n=7)
     m.oval((0, 5.52, 1.48), (.154, .154, .154), SUN, n=8, rings=4)
+    start = len(m.vertices)
     _fish(m, 0, 6.02, 1.48, 1.21, SUN)
+    m.tag(start, 3)
 
 
 def _house(m, glass, tall):
@@ -196,7 +202,9 @@ def _awning(m, angle, z, width, reach, color, stripes):
             a = b
         shape = [(x, 1.80), (x, 1.727), (x+w*.21, 1.657), (x+w*.5, 1.632),
                  (x+w*.79, 1.657), (x+w, 1.727), (x+w, 1.80)]
+        start = len(m.vertices)
         m.prism(shape, z+reach-.035, z+reach+.009, tint, rot=(0, angle, 0))
+        m.tag(start, 5 if angle == 0 else 6)
 
 
 def _store(m, glass, wall, trim, stripe):
@@ -250,6 +258,24 @@ def _cafe(m, glass):
                '#f58377', n=7, rings=4, rot=(0, rot[1]+s*.61, 0))
     m.prism([(-.085, 2.965), (0, 2.89), (.085, 2.965)],
             .592, .661, INK, rot=rot)
+    # Two tapered strokes of steam, in the same ink style as the cup.
+    for s in (-1, 1):
+        start = len(m.vertices)
+        height = .57 if s < 0 else .76
+        x = s * .132
+        prev = None
+        for i in range(8):
+            t = i/7
+            r = .012+.034*sin(t*pi)
+            center = x+.052*sin(t*2*pi)
+            ring = [_on_wall(center+r*sin(j*2*pi/5), 3.34+height*t,
+                             -.12+r*cos(j*2*pi/5), rot[1]) for j in range(5)]
+            if prev:
+                for j in range(5):
+                    m.face([prev[j-1], prev[j], ring[j], ring[j-1]], MILK)
+            prev = ring
+        m.face(ring, MILK)
+        m.tag(start, 7 if s < 0 else 8)
 
 
 def _bakery(m, glass):
@@ -342,7 +368,9 @@ def _farm(m, glass):
     silo(3.418, .503, 1.004, .408, SEA)
     silo(3.921, .167, .408, .078, '#32aba0')
     silo(4.086, .703, .05, .05, DEEP)
+    start = len(m.vertices)
     _fish(m, 1.77, 4.663, -1.778, .85, SUN)
+    m.tag(start, 4)
 
     # Two beds of catnip and a sunny orange harvest. The gate lines up with the barn.
     for cx, count, tint in [(-2.506, 2, LEAF), (.693, 4, LEAF), (2.03, 4, LIME)]:

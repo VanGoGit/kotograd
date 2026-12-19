@@ -20,6 +20,7 @@ func check(ok: bool, reason: String) -> void:
 func _test() -> void:
 	OS.set_environment("KOTO_TEST","1")
 	var game = Town.instantiate()
+	game.music.ready.connect(func(): game.music._sfx.clear())
 	root.add_child(game)
 	await process_frame
 	game.set_process(false)

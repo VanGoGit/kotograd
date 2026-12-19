@@ -20,6 +20,7 @@ const PALETTES := {
 const VARIED := ["house", "cafe", "palm", "wildpalm", "agave", "rock", "trailer", "townhouse",
 	"cottage", "apartments", "umbrella", "domino", "cushion", "jacaranda"]
 const WILD := ["agave", "rock", "wildpalm"]
+const SQUARE := ["townhall", "farm", "cafe", "bakery", "shop", "fountain", "flowers", "umbrella", "domino"]
 const INK := Color("394657")
 const PLASTER := Color("fff3dc")
 const TURQUOISE := Color("148989")
@@ -32,6 +33,7 @@ var light_on := Studio.painted(preload("res://scripts/harbor/terrain_windows.gds
 var light_off := Studio.painted(light_on.shader)
 var paint := Studio.painted()
 var palm := Studio.painted(preload("res://scripts/harbor/terrain_palm.gdshader"))
+var square := Studio.painted(preload("res://scripts/harbor/terrain_square.gdshader"))
 var meshes := {}
 
 
@@ -42,11 +44,13 @@ func _init() -> void:
 	lighting(0.0)
 
 
-func lighting(dark: float, wind := 0.0) -> void:
+func lighting(dark: float, wind := 0.0, hour := 0.0) -> void:
 	windows.albedo_color = Color("7ac3cd").lerp(Color("ffcf74"), smoothstep(0.0, 0.42, dark))
 	light_on.set_shader_parameter("dusk", dark)
 	light_off.set_shader_parameter("dusk", dark)
 	palm.set_shader_parameter("wind", wind)
+	square.set_shader_parameter("wind", wind)
+	square.set_shader_parameter("hour", hour)
 
 
 static func extent(node: Node3D) -> AABB:
@@ -69,6 +73,8 @@ func _studio(kind: String, style: int, key: String) -> Array:
 	if surface == null:
 		return []
 	var material: Material = palm if kind in ["palm","wildpalm","jacaranda"] else paint
+	if kind in SQUARE:
+		material = square
 	var parts := [[surface, material, Vector3.ONE]]
 	var panes := Studio.mesh(name + "_glass")
 	if panes:

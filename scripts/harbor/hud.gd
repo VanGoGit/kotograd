@@ -194,6 +194,19 @@ func _draw() -> void:
 		row = [["off",ui.l("Сойти","Get off"),SUN],["rides",ui.l("Транспорт","Rides"),SEA],["map",ui.l("Обзор","Map"),TEAL]]
 	else:
 		row = [["build",ui.l("Строить","Build"),SUN],["map",ui.l("К мэру","Mayor") if g.overview else ui.l("Обзор","Map"),SEA],["rides",ui.l("Ехать","Ride"),SEA]]
+		if w.info_target == null and not g.overview and w.follow_cat == null:
+			var i: int = w.cats_ai.mayor_spot if g.activity.kind != "" else g.activity.nearest()
+			if i >= 0:
+				var caption: String = ui.spot_caption(i)
+				if not w.mobile:
+					caption = "E   ·   "+caption
+				if g.mayor.resting == "bench" and not w.cats.is_empty() and w.cats_ai.can_invite(i):
+					var pair := minf(316,size.x-2*left)
+					var bx := (size.x-pair)/2
+					key(Rect2(bx,yy-49,pair*0.4-2,42),"activity",caption,TEAL,null,14)
+					key(Rect2(bx+pair*0.4+2,yy-49,pair*0.6-2,42),"invite",ui.l("Позвать котика","Invite a cat"),SUN,icons.cat,14)
+				else:
+					key(Rect2((size.x-232)/2,yy-49,232,42),"activity",caption,TEAL,ui.spr.tool_texture(w.cats_ai.spot_kind(i)))
 		if not small:
 			row.append(["guide",ui.l("Город","Town"),SEA])
 		row.append(["maps",ui.l("Карты","Islands"),TEAL])

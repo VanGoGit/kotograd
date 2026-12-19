@@ -111,12 +111,20 @@ def fountain(m):
     m.tube((0, 1.237, 0), (0, 1.83, 0), .347, "#67dbe3", r2=.17, n=12)
     for i in range(5):
         theta = i*tau/5 + .21
+        start = len(m.vertices)
         jet(m, theta)
+        m.tag(start, 10+i)
+        start = len(m.vertices)
         m.oval(radial(theta, .16, 1.528 + .045*sin(i*3)),
                (.154, .172, .156), FOAM if i % 2 else "#99eacc", 7, 4)
+        m.tag(start, 21)
+        start = len(m.vertices)
         m.oval(radial(theta, .55, 1.605 + .11*cos(i*1.72)),
                (.058, .087, .058), "#96f5ed", 6, 3)
+        m.tag(start, 15+i)
+    start = len(m.vertices)
     fish(m)
+    m.tag(start, 20)
 
 
 def palm_leaf(m, origin, angle, length, lift, colors):
@@ -285,6 +293,7 @@ def flowers(m):
     band(m, [(0, .446), (.055, .446), (.188, .552), (.208, .581), (.283, .581),
              (.283, .493)], 12, [TEAL, "#e07d53", MANGO, CREAM, CREAM])
     m.tube((0, .261, 0), (0, .276, 0), .508, "#8d4932", n=12)
+    start = len(m.vertices)
     for i in range(8):
         a = i*tau/8
         y = .472 + .067*cos(i*2.761)
@@ -294,6 +303,7 @@ def flowers(m):
     m.oval((0, .474, 0), (.273, .207, .273), "#70ae5d", 7, 4)
     for i in range(3):
         blossom(m, i*tau/3 + .375, .13, .683, .175, (GOLD, CORAL, "#f77977")[i])
+    m.tag(start, 9)
 
 
 def parasol(m, tint, table=False):
@@ -304,6 +314,7 @@ def parasol(m, tint, table=False):
     z = 0 if table else -.208
     m.tube((0, 0, z), (0, peak + .088, z), .043, HONEY, n=8)
     m.oval((0, peak + .054, z), (.093, .093, .093), GOLD, 8, 4)
+    start = len(m.vertices)
     for i in range(10):
         color = CREAM if i % 2 else tint
         prev = None
@@ -322,6 +333,7 @@ def parasol(m, tint, table=False):
                     m.face(face, color)
                     m.face(face[::-1], color)
             prev = (mid, edge, hem)
+    m.tag(start, 22)
 
 
 def umbrella(m, style):

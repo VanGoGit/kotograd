@@ -53,7 +53,8 @@ static func recolor(key: String, palette: Dictionary) -> Mesh:
 			for hex in palette:
 				var diff := c - Color(hex)
 				if Vector3(diff.r, diff.g, diff.b).length_squared() < 0.00055:
-					swatches[c] = palette[hex]
+					# В альфа-канале хранятся группы вершин для анимации.
+					swatches[c] = Color(palette[hex], c.a)
 					break
 		colors[i] = swatches[c]
 	data[Mesh.ARRAY_COLOR] = colors

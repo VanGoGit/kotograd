@@ -5,6 +5,8 @@ const Sprites = preload("res://scripts/sprites.gd")
 const Defs = preload("res://scripts/defs.gd")
 const INK := Color("3b3045")
 const PATTERNS := {
+	"claws":["..#..#..#","..#..#..#",".#..#..#.",".#..#..#.","#..#..#..","#..#..#.."],
+	"nap":["kkkkkkkk","k######k","kkkkk##k","...k##k.","..k##k..",".k##k...","k##kkkkk","k######k","kkkkkkkk"],
 	"tutorial":["..kkk..","..k#k..","..k#k..","kkk#kkk","k#####k",".k###k.","..k#k..","...k..."],
 	"note":["..###","..#.#","..#..","..#..","###..","###.."],
 	"balloon":["..###..",".#####.","##oo###","##o####","#######",".#####.","..###..","...#...","..###..","...k...","....k..","...k...","..k...."],
@@ -123,6 +125,24 @@ func shade(p: Vector3, size := 1.0) -> void:
 	footprints.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),p+Vector3.UP*0.027))
 
 
+func furniture(cat) -> void:
+	if cat.resting == "cattree" or cat.resting == "":
+		shade(cat.position)
+	if cat.settle < 0.9:
+		return
+	if cat.resting == "cushion":
+		var rise := fposmod(cat.clock*0.65,1.0)
+		_stamp(icons.nap,cat.position+Vector3(0.35+0.12*rise,1.04+0.35*rise,0),0.15+rise*0.07)
+	elif cat.resting == "cattree":
+		# Вспышка возле опускающейся лапы, без постоянной системы частиц.
+		var t := fposmod(cat.clock,2.4)
+		var phase := fposmod(t*2.42-0.25,1.0)
+		var hit := fposmod(phase,0.5)
+		if t < 1.9 and hit < 0.35:
+			var paw := Vector3(0.34 if phase < 0.5 else -0.34,0.86-hit*0.85,0.54)
+			_stamp(icons.claws,cat.transform*paw,0.16*sin(hit*PI/0.35),Color("fff0b0"))
+
+
 func _shadow_pass() -> void:
 	var mm := shadows.multimesh
 	if mm.instance_count < footprints.size():
@@ -140,7 +160,9 @@ func mark(c: Dictionary, p: Vector3, selected: bool, wish: bool) -> void:
 		_stamp(icons.heart,p+Vector3.UP*(1.56+sin(world.anim_time*5.0)*0.064),0.36)
 	if wish:
 		var h := 2.19 if selected else 1.861
-		_stamp(_wish(c.wish),p+Vector3.UP*(h+sin(world.anim_time*2.0+c.id)*0.048),0.922)
+		var point := p+Vector3.UP*(h+sin(world.anim_time*2.0+c.id)*0.048)
+		var width := minf(0.922,stage.camera.global_position.distance_to(point)*0.085)
+		_stamp(_wish(c.wish),point,width)
 
 
 func _premiere() -> void:

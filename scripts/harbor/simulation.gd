@@ -1,6 +1,5 @@
 extends "res://scripts/world.gd"
-## Only the projection changes. All clocks, pathfinding, agents, economy and city
-## rules live in KotoWorld, including the same save schema and map generator.
+## Общая симуляция KotoWorld с уличными занятиями для жителей 3D.
 
 signal navigate(wp: Vector2)
 var profile := {}
@@ -19,6 +18,7 @@ class Coast extends Ground:
 
 func _init() -> void:
 	ground = Coast.new(self)
+	cats_ai = preload("res://scripts/harbor/resident_ai.gd").new(self)
 	visible = false
 	set_process(false)
 	set_process_unhandled_input(false)
@@ -74,15 +74,15 @@ func _waterfront() -> void:
 		"     +  *    ",
 		" #=========# ",
 		" = b + f c = ",
-		" = *p+   *p= ",
+		" = *p+  k*p= ",
 		" =+++++++++= ",
-		" =ja     a = ",
+		" =ja s   a = ",
 		" #=========# ",
 		" p*u  d  u*p ",
 	]
 	var keys := {"h":"house","p":"palm","j":"jacaranda","T":"townhall","F":"farm",
 		"#":"road","=":"road","+":"path","*":"flowers","b":"bakery","c":"cafe",
-		"f":"fountain","a":"bench","d":"pier","u":"umbrella"}
+		"f":"fountain","a":"bench","d":"pier","u":"umbrella","k":"cattree","s":"cushion"}
 	for y in range(-5, 6):
 		for x in range(-7, 8):
 			var i := (origin.y + y) * W + origin.x + x
@@ -107,4 +107,5 @@ func _waterfront() -> void:
 	rebuild_maps()
 	goals.sync_silently()
 	parts.clear()
+	floats.clear()
 	cam.position = Vector2(origin) * T + Vector2(8, 24)

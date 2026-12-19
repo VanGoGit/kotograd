@@ -18,6 +18,7 @@ var rooms = preload("res://scripts/island/interiors.gd").new()
 var ui = preload("res://scripts/harbor/ui.gd").new()
 var planner = preload("res://scripts/harbor/planner.gd").new()
 var controls = preload("res://scripts/harbor/input.gd").new()
+var activity = preload("res://scripts/harbor/activity.gd").new()
 var requests = preload("res://scripts/harbor/requests.gd").new()
 var light_preview := -1.0
 var mayor := Cat.new()
@@ -67,6 +68,7 @@ func _ready() -> void:
 	if D.CAT_COLORS.has(profile.get("coat")):
 		coat = profile.coat
 	mayor.setup(coat,Cat.TUXEDO,true)
+	activity.setup(self)
 	rooms.setup(self)
 	for key in ["furniture","wardrobe"]:
 		if profile.get(key) is Array:
@@ -179,6 +181,8 @@ func nearest(p: Vector3) -> Vector3:
 
 func after_edit() -> void:
 	requests.check()
+	if activity.kind != "" and world.cats_ai.spot_kind(world.cats_ai.mayor_spot) != activity.kind:
+		activity.stop()
 	if not rooms.active and mobility.mode == "" and not walkable(mayor.position):
 		mayor.position = nearest(mayor.position)
 	terrain.sync(0)
@@ -280,8 +284,9 @@ func position_camera(dt: float) -> void:
 	if rooms.active:
 		rooms.position_camera()
 		return
+	var close: float = activity.frame(dt)
 	var angle: float = 1.27 if overview else (0.91 if started and planner.active() else pitch)
-	var distance := altitude if overview else zoom
+	var distance: float = altitude if overview else activity.distance()
 	var target := mayor.position
 	if world.follow_cat != null:
 		var c: Dictionary = world.follow_cat
@@ -295,11 +300,15 @@ func position_camera(dt: float) -> void:
 			target = cell(c.at)
 		else:
 			target = at(world.cats_ai.cat_pos(c))
+	var spot: int = activity.camera_spot()
+	if spot >= 0 and world.cats_ai.spot_kind(spot) == "bench" and target.distance_squared_to(terrain.position_of(spot)) < 1:
+		# Оба места остаются в центре, даже если смотрим за одним из друзей.
+		target = activity.anchor(terrain,spot,"bench",0)
 	if not overview or world.follow_cat != null:
 		focus = target if dt == 0 else focus.lerp(target,1-exp(-11*dt))
 	if started and planner.active() and not overview:
 		distance = maxf(distance,16)
-	var center := focus+Vector3.UP*(0.2 if overview else 1.48)
+	var center := focus+Vector3.UP*(0.2 if overview else lerpf(1.48,0.66,close))
 	var dir := Vector3(0,sin(angle),cos(angle)).rotated(Vector3.UP,yaw)
 	camera.position = center+dir*distance
 	# Roofs between the camera and its subject are cut away by Terrain.
@@ -315,13 +324,13 @@ func position_camera(dt: float) -> void:
 	camera.look_at(center)
 
 
-func travel(i: int, enter := false) -> void:
+func travel(i: int, enter := false) -> bool:
 	if i < 0 or rooms.active or mobility.mode != "":
-		return
+		return false
 	planner.select("hand")
 	var start := index(mayor.position)
 	if start < 0:
-		return
+		return false
 	var goals := {}
 	if world.objs[i] != null and not world.walkable_idx(i):
 		i = world.objs[i].i
@@ -331,13 +340,15 @@ func travel(i: int, enter := false) -> void:
 	var path = world.paths.walk_path(start%W,start/W,goals)
 	if path == null:
 		ui.toast(ui.l("Пешком не добраться","No footpath"))
-		return
+		return false
+	activity.stop()
 	route = path
 	destination = i if enter else -1
 	world.follow_cat = null
 	world.info_target = null
 	if overview:
 		toggle_map()
+	return true
 
 
 func enter_at(i: int) -> void:
@@ -383,6 +394,7 @@ func move(dt: float) -> void:
 	input = input.rotated(Vector3.UP,yaw)
 	if input.length_squared() > 0:
 		world.follow_cat = null
+		activity.stop()
 		route.clear()
 		destination = -1
 	if overview:
@@ -394,12 +406,15 @@ func move(dt: float) -> void:
 	if mobility.mode != "":
 		mobility.drive(input,dt)
 		return
+	if activity.update(dt):
+		return
 	var old := mayor.position
 	var dist := dt * (8.5 if Input.is_physical_key_pressed(KEY_SHIFT) else 5.2)
 	if not route.is_empty():
 		var tile: Vector2i = route.front()
 		var to := cell(tile.y*W+tile.x)
 		if not walkable(to):
+			activity.stop()
 			route.clear()
 			destination = -1
 		else:

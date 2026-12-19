@@ -62,6 +62,8 @@ func select(kind: String) -> void:
 	confirmed = false
 	if not active():
 		return
+	if stage.get("activity"):
+		stage.activity.stop()
 	stage.route.clear()
 	stage.destination = -1
 	style = randi() % 1000

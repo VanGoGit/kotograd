@@ -194,6 +194,7 @@ func motion(p: Vector2, delta: Vector2) -> void:
 		g.world.follow_cat = null
 		g.focus -= Vector3(delta.x,0,delta.y).rotated(Vector3.UP,g.yaw)*g.altitude/g.get_viewport().get_visible_rect().size.y
 	else:
+		g.activity.manual_camera()
 		g.yaw -= delta.x*0.006
 		g.pitch = clampf(g.pitch+delta.y*0.004,0.12,1.27)
 	dragged = true
@@ -247,13 +248,16 @@ func key(code: Key) -> void:
 		KEY_EQUAL,KEY_KP_ADD: scale_camera(0.83)
 		KEY_SPACE:
 			if g.jump <= 0 and g.mobility.mode == "" and not g.overview:
+				g.activity.stop()
 				g.jump_speed = 7
 		KEY_E,KEY_ENTER:
 			if plan.active():
 				plan.commit()
 			elif g.mobility.mode != "":
 				ui.ride(g.mobility.mode)
-			else:
+			elif g.world.info_target != null and g.world.info_target.has("tile") and g.world.cats_ai.spot_kind(g.world.info_target.tile) != "":
+				ui.use_selected()
+			elif not g.activity.toggle():
 				inspect_near(false)
 		KEY_0: ui.choose(QUICK[9])
 		KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9:
@@ -272,6 +276,7 @@ func handle(e: InputEvent) -> void:
 		if g.overview:
 			g.focus += Vector3(e.delta.x,0,e.delta.y).rotated(Vector3.UP,g.yaw)*g.altitude*0.012
 		else:
+			g.activity.manual_camera()
 			g.yaw -= e.delta.x*0.018
 		return
 	if e is InputEventMouseButton:

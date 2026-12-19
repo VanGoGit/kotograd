@@ -35,7 +35,7 @@ func _studio(library: Terrain.Models) -> void:
 		var colors: PackedColorArray = glass.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		check(not colors.is_empty() and colors[0].a < 0.99, "Pane tags / " + kind)
 	for kind in ["townhall","farm","house","cafe","bakery","shop","pier","fountain",
-			"bench","flowers","lantern","palm","wildpalm","jacaranda","agave","rock","umbrella","domino"]:
+			"bench","cattree","flowers","lantern","palm","wildpalm","jacaranda","agave","rock","umbrella","domino"]:
 		for style in (4 if kind in Terrain.Models.VARIED else 1):
 			var obj := library.model(kind, style)
 			var first := obj.get_child(0) as MeshInstance3D

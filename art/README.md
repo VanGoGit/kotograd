@@ -13,15 +13,17 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 art/Kotogra
 godot --headless --path . --import
 godot --headless --path . -s res://tests/terrain_test.gd
 godot --headless --path . -s res://tests/people_test.gd
+godot --headless --path . -s res://tests/face_test.gd
+godot --headless --path . -s res://tests/activity_test.gd
 ```
 
 Экспортируются только объекты со свойством `game_asset`. Подставка, камера и дубли лап остаются в мастерской. Готовый **assets/promenade.glb** хранится в Git. Godot использует его и при локальной сборке, и на GitHub Pages. Папку `art` из игры исключает `.gdignore`.
 
 ## Как изменить стиль
 
-У котов однотонная заливка. Тёмный контур в `cats.py` образуют обратные грани чуть большего размера. Для просмотра в Blender оставьте включённым отсечение обратных граней. В игре `ink.gdshader` меняет яркость котов только с наступлением ночи. Глаза-дуги двигаются отдельно от головы.
+Тонкие контуры котов, мебели и зданий рисует игровая камера. В `scripts/harbor/outlines.gdshader` линии проходят по перепадам глубины и исчезают вдали. В Blender видна только заливка и детали рисунка. При экспорте сохраните альфа-канал слоя `Paint`. Он отмечает группы вершин, которые двигаются вместе, например усы и кончики ушей.
 
-У города свои тонкие линии. В `scripts/harbor/outlines.gdshader` они проходят по перепадам глубины и исчезают вдали. За цветовые пятна на фасадах и машинах отвечает `cel.gdshader`, за растительность — `terrain_palm.gdshader` и `terrain_verge.gdshader`. Небо и море заданы в `pacific.gdshader` и `terrain_sea.gdshader`.
+Мимикой управляют `people_face.gd` и `people_face.gdshader`, позами мэра и котиков — `people_actor.gd`. Модель когтеточки собирается в `art/blender/scratcher.py`. При изменении размеров мебели проверьте положение лап в `activity.gd`. За анимацию фонтана и часов отвечает `terrain_square.gdshader`, за цветовые пятна на фасадах и машинах — `cel.gdshader`, за растительность — `terrain_palm.gdshader` и `terrain_verge.gdshader`. Небо и море заданы в `pacific.gdshader` и `terrain_sea.gdshader`.
 
 ## Как пересобрать исходную сцену
 

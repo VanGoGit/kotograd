@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 from kit import Part
-import jetty, houses, cats, park
+import jetty, houses, cats, park, scratcher
 
 
 SQUARE = {
@@ -19,6 +19,7 @@ SQUARE = {
     'palm': (6.34, .94, 0), 'palm_1': (-5.35, 1.24, 0), 'palm_2': (1.14, 2.4, 0),
     'palm_3': (-8.4, -.16, 0), 'fountain': (1.86, -.65, 0), 'flowers': (3.56, -2.35, 0),
     'bench': (-2.66, -.81, 0), 'lantern': (-3.81, -1.42, 0), 'jacaranda': (-8.5, 1.24, 0),
+    'cattree': (2.12, -3.2, 0),
     'cat_jacket': (0, -3.1, 0), 'cat_head': (0, -3.1, 1.106),
     'cat_eyes': (0, -3.1, 1.121), 'cat_arm': (.289, -3.1, .668),
     'cat_leg': (.142, -3.1, .36), 'cat_tail': (0, -2.92, .34),
@@ -88,7 +89,7 @@ def make_studio():
     def kit(name):
         return parts.setdefault(name, Part(name.endswith('_glass')))
 
-    for module in (houses, jetty, park, cats):
+    for module in (houses, jetty, park, cats, scratcher):
         module.build(kit)
 
     # Store alternate models on shelves behind the plaza. The game uses

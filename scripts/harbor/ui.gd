@@ -15,6 +15,8 @@ var ask: Button
 var request_text: Label
 var enter: Button
 var visit: Button
+var use_spot: Button
+var invite: Button
 var raze: Button
 var rail: Button
 var screen_width := 0.0
@@ -287,10 +289,12 @@ func _build_info() -> void:
 	ask = _btn("",accept_request)
 	box.add_child(ask)
 	visit = _btn(l("Подойти","Walk there"),go_to_selected.bind(false))
+	use_spot = accent(_btn("",use_selected))
+	invite = _btn(l("Позвать котика","Invite a cat"),invite_selected)
 	enter = accent(_btn(l("Войти","Enter"),go_to_selected.bind(true)))
 	raze = _btn(l("Снести…","Demolish…"),remove_selected)
 	rail = accent(_btn(l("Сесть в поезд","Take a train"),train_routes))
-	for b in [visit,enter,rail,raze]:
+	for b in [use_spot,invite,visit,enter,rail,raze]:
 		box.add_child(b)
 	_fit_root()
 
@@ -315,12 +319,27 @@ func _render_info() -> void:
 	raze.visible = not cat
 	enter.visible = false
 	rail.visible = false
+	use_spot.visible = false
+	invite.visible = false
 	if cat:
 		request_text.text = stage.requests.details(item.cat)
 		ask.text = stage.requests.caption(item.cat)
 		ask.disabled = stage.requests._record(item.cat).quest == stage.requests.DONE
 	else:
 		var obj = world.objs[item.tile]
+		var kind: String = world.cats_ai.spot_kind(item.tile)
+		if kind != "":
+			use_spot.visible = true
+			invite.visible = true
+			use_spot.text = spot_caption(item.tile)
+			var free_spot: bool = world.cats_ai.available(item.tile)
+			use_spot.disabled = stage.mobility.mode != "" or not free_spot
+			invite.disabled = not world.cats_ai.can_invite(item.tile)
+			if not free_spot:
+				use_spot.text = l("Занято","Occupied")
+			if obj.has("decor"):
+				info_name.text = tr(D.def(kind).name)
+				info_img.texture = spr.tool_texture(kind)
 		rail.visible = world.is_ready(item.tile) and obj.t in ["station","platform"]
 		enter.visible = world.is_ready(item.tile) and not Catalog.room(Catalog.kind(obj.t)).is_empty()
 		visit.disabled = stage.mobility.mode != ""
@@ -358,6 +377,63 @@ func go_to_selected(inside: bool) -> void:
 		stage.travel(world.info_target.tile,inside)
 
 
+func spot_caption(i: int) -> String:
+	var here: bool = world.cats_ai.mayor_spot == i
+	if here and stage.mayor.resting == "":
+		return l("Остановиться","Stop walking")
+	match world.cats_ai.spot_kind(i):
+		"bench": return l("Встать","Stand up") if here else l("Сесть на лавочку","Sit on the bench")
+		"cattree": return l("Закончить","Finish") if here else l("Поточить когти","Sharpen claws")
+		"cushion": return l("Проснуться","Wake up") if here else l("Вздремнуть","Take a nap")
+	return ""
+
+
+func use_selected(i := -1) -> void:
+	if i < 0 and world.info_target != null:
+		i = world.info_target.get("tile",-1)
+	close_modals()
+	world.info_target = null
+	_render_info()
+	stage.activity.toggle(i)
+
+
+func invite_selected(i := -1) -> void:
+	if i < 0 and world.info_target != null:
+		i = world.info_target.get("tile",-1)
+	if world.cats_ai.spot_kind(i) == "":
+		return
+	var box := sheet(l("Кого позвать?","Invite a resident"),385)
+	if world.cats.is_empty():
+		box.add_child(_label(l("Сначала поселите в городе котиков.","Move in a resident first.")))
+		return
+	var near: Array = world.cats.duplicate()
+	var point: Vector3 = stage.terrain.position_of(i)
+	var distance := func(c): return point.distance_squared_to(stage.at(world.cats_ai.cat_pos(c)))
+	near.sort_custom(func(a,b): return distance.call(a) < distance.call(b))
+	for c in near:
+		var status := "%d %s"%[roundi(sqrt(distance.call(c))),l("м","m")]
+		var busy_cat: bool = c.state in ["ride","drive"] or not world.cats_ai.available(i,c) or world.cats_ai.spot(c) == i
+		if busy_cat:
+			status = l("Уже здесь","Already here") if world.cats_ai.spot(c) == i else l("Занято","Busy")
+		var b := _btn(I18n.cat(c.name)+"   ·   "+status,invite_cat.bind(c,i))
+		b.icon = Spr.scaled(spr.cat_set(c.color,world.cats_ai.outfit_key(c)).stand[0],2)
+		b.disabled = busy_cat
+		box.add_child(b)
+
+
+func invite_cat(c: Dictionary, i: int) -> void:
+	close_modals()
+	world.info_target = null
+	_render_info()
+	if not world.cats.has(c) or not world.cats_ai.use_spot(c,i):
+		toast(l("Сюда сейчас не добраться или место занято","Can't get there or the spot is taken"))
+		return
+	stage.overview = false
+	world.follow_cat = c
+	if world.speed == 0:
+		toast(l("Снимите игру с паузы, чтобы котик подошёл","Resume the game to let the cat walk over"))
+
+
 func remove_selected() -> void:
 	if world.info_target != null and world.info_target.has("tile"):
 		var i: int = world.info_target.tile
@@ -376,6 +452,13 @@ func inspect(i: int) -> void:
 		box.add_child(_label(tr(D.def(o.t).get("desc",""))))
 		if o.has("decor"):
 			box.add_child(_label(tr(D.def(o.decor).name)))
+		if world.cats_ai.spot_kind(i) != "":
+			var b := accent(_btn(spot_caption(i),use_selected.bind(i)))
+			b.disabled = stage.mobility.mode != "" or not world.cats_ai.available(i)
+			box.add_child(b)
+			var call_cat := _btn(l("Позвать котика","Invite a cat"),invite_selected.bind(i))
+			call_cat.disabled = not world.cats_ai.can_invite(i)
+			box.add_child(call_cat)
 		box.add_child(_btn(l("Снести…","Demolish…"),demolish.bind(i)))
 		return
 	world.info_target = {"tile":o.i}
@@ -496,6 +579,8 @@ func back() -> void:
 		world.follow_cat = null
 	elif stage.overview:
 		stage.toggle_map()
+	elif stage.activity.kind != "":
+		stage.activity.stop()
 	elif stage.mobility.mode != "":
 		ride(stage.mobility.mode)
 	else:
@@ -515,6 +600,8 @@ func action(id: String) -> void:
 		"goals": _open_goals()
 		"event": world.center_cam(_ev_pos.x,_ev_pos.y)
 		"guide": directory(false)
+		"activity": stage.activity.toggle()
+		"invite": invite_selected(world.cats_ai.mayor_spot)
 		"music": music_panel()
 		"rides": rides()
 		"off": ride(stage.mobility.mode)
@@ -726,12 +813,13 @@ func directory(cats: bool) -> void:
 		var targets := []
 		for i in world.objs.size():
 			var o = world.objs[i]
-			if o != null and o.i == i and not world.walkable_idx(i) and not D.def(o.t).get("natural",false):
+			if o != null and o.i == i and (not world.walkable_idx(i) or world.cats_ai.spot_kind(i) != "") and not D.def(o.t).get("natural",false):
 				targets.append(i)
 		targets.sort_custom(func(a,b): return stage.mayor.position.distance_squared_to(stage.cell(a)) < stage.mayor.position.distance_squared_to(stage.cell(b)))
 		for i in targets:
-			var b := _btn("%s   ·   %d %s"%[tr(D.def(world.objs[i].t).name),roundi(stage.mayor.position.distance_to(stage.cell(i))),l("м","m")],locate.bind(i))
-			b.icon = spr.tool_texture(world.objs[i].t)
+			var kind: String = world.objs[i].get("decor",world.objs[i].t)
+			var b := _btn("%s   ·   %d %s"%[tr(D.def(kind).name),roundi(stage.mayor.position.distance_to(stage.cell(i))),l("м","m")],locate.bind(i))
+			b.icon = spr.tool_texture(kind)
 			box.add_child(b)
 
 
@@ -757,6 +845,8 @@ func rides() -> void:
 
 func ride(kind: String) -> void:
 	close_modals()
+	stage.activity.stop()
+	stage.mayor.stand()
 	stage.planner.select("hand")
 	stage.route.clear()
 	stage.destination = -1
@@ -792,6 +882,8 @@ func train_routes(i := -1) -> void:
 
 func board(i: int, target: int) -> void:
 	close_modals()
+	stage.activity.stop()
+	stage.mayor.stand()
 	stage.planner.select("hand")
 	stage.route.clear()
 	stage.destination = -1
@@ -875,6 +967,7 @@ func help() -> void:
 	var box := sheet(l("Как играть","How to play"),520)
 	for pair in [
 		["Нажмите на землю, чтобы пройти туда. WASD или стрелки ведут мэра, Shift ускоряет шаг, пробел — прыжок. На телефоне тяните слева внизу.","Tap a tile to walk. Use WASD or arrows, Shift to run and Space to jump. On touch, drag at bottom left."],
+		["Нажмите на скамейку, когтеточку или лежанку. Выберите действие для мэра или «Позвать котика». Рядом с предметом нажмите E. Чтобы закончить, нажмите E ещё раз или идите дальше.","Tap a bench, scratching post or cushion. Choose a mayor action or Invite a cat. Press E nearby to use, then press E again or walk away to finish."],
 		["Потяните за город, чтобы осмотреться. Колесо и щипок меняют масштаб. В обзоре M перетаскивайте карту или нажмите на мини-карту.","Drag to look around. Scroll or pinch to zoom. In overview M, pan or tap the minimap."],
 		["B открывает стройку. Нажмите на клетку и подтвердите кнопкой или клавишей E. Можно дважды нажать в одно место. Клавиши движения передвигают участок. R разворачивает здание. Z отменяет штрих. X выбирает снос.","B opens Build. Tap a plot and press Place or E, or tap twice. Movement keys shift the plot. R rotates, Z undoes, X removes."],
 		["Улицы, рельсы и рельеф рисуйте протяжкой. Правая кнопка вращает камеру. Esc завершает стройку.","Drag roads, rails and land. Right drag rotates the view. Esc leaves build mode."],

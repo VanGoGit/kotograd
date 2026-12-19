@@ -4,6 +4,7 @@ const D = preload("res://scripts/defs.gd")
 const Cat = preload("res://scripts/harbor/people_actor.gd")
 const Effects = preload("res://scripts/harbor/people_effects.gd")
 const Scenes = preload("res://scripts/harbor/people_scenes.gd")
+const Activity = preload("res://scripts/harbor/activity.gd")
 const T := D.T
 const INTERIOR := ["in","drive","ride"]
 const LIFT := ["mirror","binoculars","book","program","flower","cone","cup","tea","juice","water",
@@ -68,28 +69,13 @@ func pick(screen: Vector2) -> Variant:
 	return result
 
 
-func _position(c: Dictionary) -> Vector3:
-	if c.has("seat") and c.state == "idle":
-		var i := roundi(c.y)*D.W+roundi(c.x)
-		var terrain = stage.get("terrain")
-		var base: Vector3 = terrain.position_of(i) if terrain else stage.cell(i)
-		var yaw: float = terrain.rotation_at(i) if terrain else 0
-		return base+Vector3(0 if c.seat == -1 else 0.385*signi(c.seat),0.424,0.078).rotated(Vector3.UP,yaw)
-	return stage.at(world.cats_ai.cat_pos(c))
-
-
 func _wish(c: Dictionary) -> bool:
 	return c.get("wish") != null and not (world.ui and world.ui.zen)
 
 
-func _heading(cat: Cat, point: Vector3, dir: int, walk: bool, bench: int, delta: float) -> void:
+func _heading(cat: Cat, point: Vector3, dir: int, walk: bool, delta: float) -> void:
 	var v := point-cat.position
-	if bench >= 0:
-		var terrain = stage.get("terrain")
-		cat.heading = 0.19*dir
-		if terrain:
-			cat.heading += terrain.rotation_at(bench)
-	elif walk and v.length_squared() > 0.000001 and v.length_squared() < 7:
+	if walk and v.length_squared() > 0.000001 and v.length_squared() < 7:
 		cat.heading = atan2(v.x,v.z)
 	elif not walk or not cat.visible:
 		cat.heading = dir*1.135
@@ -108,7 +94,11 @@ func _resident(c: Dictionary, delta: float, selected: bool) -> void:
 			var p = mobility.vehicle_pos(c) if mobility else null
 			effects.mark(c,p if p != null else stage.at(world.cats_ai.cat_pos(c)),true,false)
 		return
-	var p := _position(c)
+	var terrain = stage.get("terrain")
+	var spot: int = world.cats_ai.spot(c) if terrain else -1
+	var kind: String = world.cats_ai.spot_kind(spot) if spot >= 0 else ""
+	var side: int = world.cats_ai.seat_side(c) if kind == "bench" else 0
+	var p: Vector3 = Activity.anchor(terrain,spot,kind,side) if spot >= 0 else stage.at(world.cats_ai.cat_pos(c))
 	var dist := p.distance_squared_to(stage.focus)
 	var follow := is_same(world.follow_cat,c)
 	if not selected and not follow and (dist > 54*54 or not stage.camera.is_position_in_frustum(p+Vector3.UP*0.64)):
@@ -121,20 +111,39 @@ func _resident(c: Dictionary, delta: float, selected: bool) -> void:
 		add_child(model)
 		residents[c.id] = model
 	model.wear(cache,c.color,world.cats_ai.outfit_key(c),c.get("sex") == "female")
-	var sit: bool = c.has("seat") and c.state == "idle"
+	if spot >= 0:
+		var yaw := Activity.facing(terrain,spot,kind,side)
+		if not model.visible or model.position.distance_squared_to(p) > 16:
+			model.position = p
+			model.rotation.y = yaw
+			model.clock = c.anim-0.4
+		model.show()
+		model.use_furniture(kind,p,yaw,clampf(c.anim-model.clock,0,0.4),c.pet>0.0)
+		p = model.position
+		effects.furniture(model)
+	else:
+		_walker(model,c,p,delta)
+		effects.shade(p)
+	var wish: bool = _wish(c) and dist < 27*27 and (spot < 0 or spot != stage.activity.camera_spot())
+	effects.mark(c,p,selected,wish)
+	visible_cats.append([model,c,wish])
+
+
+func _walker(model: Cat, c: Dictionary, p: Vector3, delta: float) -> void:
+	var sit: bool = c.has("seat") and c.state == "idle" and not stage.get("terrain")
 	var walk: bool = c.state == "walk"
-	_heading(model,p,c.dir,walk,roundi(c.y)*D.W+roundi(c.x) if sit else -1,delta)
+	var before := model.position
+	var rising := model.resting != "" and model.visible and before.distance_squared_to(p) < 10
+	_heading(model,p,c.dir,walk,delta)
+	if rising:
+		model.stand()
+		model.step_off(before)
 	var prop: String = c.get("prop","") if walk or c.state == "idle" else ""
 	model.carry(prop,world.spr.hand_props.get(prop))
 	var lift := prop in LIFT and fposmod(c.anim+c.id*0.7,3.2)<0.8
 	if prop == "camera":
 		lift = c.prop_left < 2.6 and c.prop_left > 0.8
 	model.pose(c.anim,walk,sit,c.state == "sleep",false,c.pet>0.0,lift)
-	if not sit:
-		effects.shade(p)
-	var wish := _wish(c) and dist < 27*27
-	effects.mark(c,p,selected,wish)
-	visible_cats.append([model,c,wish])
 
 
 func _visitors(delta: float) -> void:
@@ -153,7 +162,7 @@ func _visitors(delta: float) -> void:
 		var model := visitors[index]
 		index += 1
 		model.wear(cache,v.color,v.outfit)
-		_heading(model,p,v.dir,v.walking,-1,delta)
+		_heading(model,p,v.dir,v.walking,delta)
 		model.scale = Vector3.ONE*Cat.SIZE*maxf(0.01,smoothstep(0.0,1.0,v.fade))
 		model.pose(v.anim,v.walking,false,false,dance and not v.walking)
 		effects.shade(p,model.scale.x/Cat.SIZE)
@@ -168,7 +177,10 @@ func sync(delta: float) -> void:
 	var rooms = stage.get("rooms")
 	if mayor and mayor.visible and (not mobility or mobility.mode == "") and (not rooms or not rooms.active):
 		var jump: float = stage.get("jump") if stage.get("jump") != null else 0.0
-		effects.shade(mayor.position-Vector3.UP*jump,1.0/(1.0+jump*0.45))
+		if mayor.resting != "":
+			effects.furniture(mayor)
+		else:
+			effects.shade(mayor.position-Vector3.UP*jump,1.0/(1.0+jump*0.45))
 	visible_cats.clear()
 	var seen := {}
 	var target = world.info_target.get("cat") if world.info_target != null else null

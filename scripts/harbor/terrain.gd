@@ -260,7 +260,7 @@ func _refresh(full := false) -> void:
 			_remove(i)
 		_build(i, p, rotation_y, pair, stamp)
 	version = world.objs_version
-	library.lighting(world.dark, world.wind)
+	library.lighting(world.dark, world.wind, world.hour())
 	_windows()
 	water.set_shader_parameter("dusk", world.dark / 0.42)
 
@@ -357,7 +357,7 @@ func sync(delta: float) -> void:
 	for i in wheels:
 		wheels[i].rotate_z(delta * 0.23)
 	water.set_shader_parameter("dusk", world.dark / 0.42)
-	library.lighting(world.dark, world.wind)
+	library.lighting(world.dark, world.wind, world.hour())
 	_occlusion()
 
 
@@ -366,7 +366,13 @@ func _occlusion() -> void:
 	if not stage.overview and stage.camera != null and stage.mayor != null:
 		var eye: Vector3 = stage.camera.global_position
 		var target: Vector3 = stage.focus + Vector3.UP * 0.57
+		var activity = stage.get("activity")
+		var active_spot: int = activity.camera_spot() if activity != null else -1
 		for i in blocks:
+			# Keep the prop under the seated or scratching cat, even if its
+			# bounding box overlaps the last few centimetres of the ray.
+			if i == active_spot:
+				continue
 			var box: AABB = blocks[i].box
 			if box.size.y <= 0.55:
 				continue
@@ -374,6 +380,9 @@ func _occlusion() -> void:
 			# когда камера идёт вдоль края крыши.
 			var pad := 0.26 if hidden.has(i) else 0.085
 			if box.grow(pad).intersects_segment(eye, target) != null:
+				# При проходе мэра мимо отдыхающего жителя оставляем опору в кадре.
+				if activity != null and world.cats_ai.spot_kind(i) != "" and world.cats.any(func(c): return world.cats_ai.spot(c) == i):
+					continue
 				next[i] = true
 				blocks[i].node.visible = false
 	for i in hidden:
