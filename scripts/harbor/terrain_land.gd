@@ -13,8 +13,8 @@ const SEA := -0.44
 const CHUNK := 12
 const NX := ceili(float(W) / CHUNK)
 const NY := ceili(float(H) / CHUNK)
-const TINTS := [Color("88ad72"), Color("e6cc98"), Color("efd39a"), Color("86a765"),
-	Color("bf936f"), Color("d1ac6d"), Color("77b489")]
+const TINTS := [Color("76a76a"), Color("e6cc98"), Color("edc790"), Color("72a15e"),
+	Color("bf936f"), Color("d1ac6d"), Color("65ac81")]
 const PEACH := Color("ea7e5d")
 const LEAF := Color("467852")
 const PETALS := [Color("fff0ca"), Color("ffbc39"), Color("ff877f")]
@@ -27,16 +27,14 @@ var corners := PackedFloat32Array()
 var pigments := PackedColorArray()
 var platforms := PackedFloat32Array()
 var roads := Roads.new()
-var paint := StandardMaterial3D.new()
+var lawn := Models.Studio.painted(preload("res://scripts/harbor/lawn.gdshader"))
+var paint := Models.Studio.painted()
 var foliage := ShaderMaterial.new()
 var depth_map: ImageTexture
 
 
 func _init() -> void:
 	foliage.shader = preload("res://scripts/harbor/terrain_verge.gdshader")
-	paint.vertex_color_use_as_albedo = true
-	paint.roughness = 1.0
-	paint.metallic_specular = 0.0
 	platforms.resize(W*H)
 	corners.resize((W+1)*(H+1))
 	pigments.resize((W+1)*(H+1))
@@ -204,7 +202,7 @@ func chunk(world, index: int) -> Node3D:
 			var b := Vector3((x+1) * STEP, h.y, z * STEP)
 			var c := Vector3((x+1) * STEP, h.z, (z+1) * STEP)
 			var d := Vector3(x * STEP, h.w, (z+1) * STEP)
-			_surface(ground, i, a, b, c, d)
+			_surface(ground, i, a, b, c, d, o)
 			if (z == 0 or soil[i-W] == D.WATER):
 				_bank(ground, a, b, -EZ, i)
 			if (x == W-1 or soil[i+1] == D.WATER):
@@ -227,7 +225,7 @@ func chunk(world, index: int) -> Node3D:
 			elif platforms[i] > minf(minf(h.x,h.z), minf(h.y,h.w)) + 0.018:
 				_plinth(ground, platforms[i], a, b, c, d)
 	if not ground.vertices.is_empty():
-		ground.instance(root, paint).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ground.instance(root, lawn).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not street.vertices.is_empty():
 		street.instance(root, paint)
 	if not plants.vertices.is_empty():
@@ -238,7 +236,7 @@ func chunk(world, index: int) -> Node3D:
 	return root
 
 
-func _surface(m: Shapes, i: int, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+func _surface(m: Shapes, i: int, a: Vector3, b: Vector3, c: Vector3, d: Vector3, o) -> void:
 	var j := i + i/W
 	var paint0: Color = TINTS[soil[i]]
 	# Тёплые пятна сухой травы пересекают края клеток.
@@ -247,6 +245,18 @@ func _surface(m: Shapes, i: int, a: Vector3, b: Vector3, c: Vector3, d: Vector3)
 	var two := pigments[j+1].lerp(paint0, weight)
 	var three := pigments[j+W+2].lerp(paint0, weight)
 	var four := pigments[j+W+1].lerp(paint0, weight)
+	# The alpha byte encodes the footprint, in metres, for a soft contact
+	# shadow even when mobile rendering disables dynamic shadow maps.
+	var radius := 0.0
+	if o != null and o.w == 1 and o.t not in Roads.PAVING:
+		match o.t:
+			"palm", "wildpalm", "jacaranda", "lantern": radius = 0.53
+			"rock", "bench", "agave", "flowers": radius = 0.93
+			_: radius = 1.53
+	one.a = radius * 0.5
+	two.a = one.a
+	three.a = one.a
+	four.a = one.a
 	var first := m.colors.size()
 	m._triangle(a, b, c, one, N)
 	m._triangle(a, c, d, one, N)
@@ -289,11 +299,11 @@ static func _plinth(m: Shapes, top: float, a: Vector3, b: Vector3, c: Vector3, d
 func _plant(m: Shapes, i: int, center: Vector3, h: Vector4) -> void:
 	var kind := soil[i]
 	var flowers := kind == D.MEADOW
-	if not flowers and i * 1721 % 257 > 118:
+	if not flowers and i * 1721 % 257 > 198:
 		return
 	var random := Vector2(sin(i * 42.07), cos(i * 19.313))
 	var root := Roads.slope(Vector3(random.x, 0.008, random.y), h) + center
-	if kind in [D.DRY, D.GRASS, D.HILL] and i*53 % 37 < 5:
+	if kind in [D.DRY, D.GRASS, D.HILL] and i*53 % 37 < 9:
 		Coast.wildflowers(m, root, i, kind)
 		return
 	if kind == D.SAND or kind == D.MOUNTAIN:

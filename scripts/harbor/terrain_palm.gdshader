@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode world_vertex_coords, specular_disabled;
+render_mode world_vertex_coords, specular_disabled, diffuse_toon;
 uniform float wind;
 
 void vertex() {
@@ -11,6 +11,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 1.0;
+	ALBEDO = COLOR.rgb * .94;
+	ROUGHNESS = .33;
 }

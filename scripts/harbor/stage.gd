@@ -28,8 +28,8 @@ var sun := DirectionalLight3D.new()
 var focus := Vector3.ZERO
 var overview := false
 var yaw := -0.46
-var pitch := 0.29
-var zoom := 7.6
+var pitch := 0.18
+var zoom := 6.35
 var altitude := 33.0
 var route := []
 var destination := -1
@@ -88,7 +88,7 @@ func _ready() -> void:
 	terrain.setup(world,self)
 	mayor.position = nearest(focus)
 	focus = mayor.position
-	mayor.rotation.y = yaw+PI
+	mayor.rotation.y = yaw + (PI if loaded else 0.1)
 	position_camera(0)
 	people.setup(world,self)
 	mobility.setup(world,self)
@@ -195,28 +195,55 @@ func lighting_setup() -> void:
 	sky.shader = preload("res://scripts/harbor/pacific.gdshader")
 	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	# A cooler, paler background separates the small silhouettes in town
+	# from the cliffs. Keep full contrast across the entire building grid.
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 20.0
+	env.fog_depth_end = 210.0
+	env.fog_depth_curve = 0.8
+	env.fog_density = 0.34
+	env.fog_sky_affect = 0
 	environment.environment = env
 	add_child(environment)
 	sun.shadow_enabled = not world.mobile
+	sun.shadow_opacity = 0.74
+	sun.shadow_blur = 1.45
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 55
 	sun.shadow_bias = 0.05
 	add_child(sun)
+	var lines := MeshInstance3D.new()
+	var frame := QuadMesh.new()
+	frame.size = Vector2(2, 2)
+	lines.mesh = frame
+	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lines.ignore_occlusion_culling = true
+	lines.extra_cull_margin = 2.0
+	lines.position.z = -1.0
+	var pen := ShaderMaterial.new()
+	pen.shader = preload("res://scripts/harbor/outlines.gdshader")
+	pen.render_priority = -100
+	lines.material_override = pen
+	camera.add_child(lines)
 	lighting()
 
 
 func lighting() -> void:
 	var h: float = world.hour() if light_preview < 0 else light_preview
 	var night: float = clampf(world.dark*2.15,0,1)
+	preload("res://scripts/harbor/studio.gd").ink().set_shader_parameter("night",0.0 if rooms.active else night)
 	var gold := maxf(0,1-minf(absf(h-18.5),absf(h-6.25))/2)
-	sky.set_shader_parameter("zenith",Color("287bbf").lerp(Color("0c1537"),night))
-	sky.set_shader_parameter("horizon",Color("c4eaf3").lerp(Color("53527f"),night).lerp(Color("ffad70"),gold))
+	sky.set_shader_parameter("zenith",Color("2479b3").lerp(Color("0c1537"),night))
+	var horizon := Color("abe3e8").lerp(Color("53527f"),night).lerp(Color("ffad70"),gold)
+	sky.set_shader_parameter("horizon",horizon)
+	env.fog_enabled = not rooms.active
+	env.fog_light_color = horizon
 	sky.set_shader_parameter("gold",gold)
 	sky.set_shader_parameter("night",night)
 	sky.set_shader_parameter("indoors",rooms.active)
-	env.ambient_light_color = Color("ecf2ff").lerp(Color("abb6f6"),night)
-	env.ambient_light_energy = lerpf(0.48,0.38,night)
-	sun.light_energy = lerpf(0.39,0.15,night)
+	env.ambient_light_color = Color("f0efff").lerp(Color("abb6f6"),night)
+	env.ambient_light_energy = lerpf(0.57,0.38,night)
+	sun.light_energy = lerpf(0.30,0.15,night)
 	sun.light_color = Color("fff3db").lerp(Color("a2baff"),night).lerp(Color("ff925c"),gold)
 	sun.rotation_degrees = Vector3(lerpf(-51,-24,gold),-38+22*sin((h-10)*PI/12),0)
 	sky.set_shader_parameter("sunlight",sun.basis.z)

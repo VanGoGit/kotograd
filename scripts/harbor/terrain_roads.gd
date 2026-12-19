@@ -5,7 +5,7 @@ const Attractions = preload("res://scripts/island/attractions.gd")
 const Shapes = Props.Shapes
 const PAVING := ["road", "path", "blvd", "flamingotile", "pawtile", "highway", "rail", "crossing"]
 const DIRECTIONS := [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT]
-const TAR := Color("515968")
+const TAR := Color("42556a")
 const EDGE := Color("9b857b")
 const CONCRETE := Color("e2cab0")
 const LIGHT := Color("fff5d8")
@@ -87,7 +87,7 @@ static func _sandstone(m: Shapes, variant: int) -> void:
 	# Нерегулярная перевязка песчаника. Узкие швы продолжаются на
 	# соседнем участке, а у камня разный оттенок на ребре и в центре.
 	m.box(Vector3(0,0.036,0), Vector3(3.2,0.108,3.2), Color("b59d83"))
-	var tones := [Color("e2c89d"),Color("e6cfa7"),Color("d9c29f"),Color("e7cc9f")]
+	var tones := [Color("dab990"),Color("e5cda9"),Color("d7b490"),Color("eac3a1")]
 	for row in 4:
 		var bottom := (row - 2) * 0.8 + 0.013
 		var top := bottom + 0.774
@@ -105,6 +105,26 @@ static func _sandstone(m: Shapes, variant: int) -> void:
 			m._triangle(c,d,p,shade.darkened(0.02),UP)
 			m._triangle(b,c,p,shade,UP)
 			m._triangle(a,d,p,shade,UP)
+	if variant == 1:
+		_fish_tile(m)
+
+
+static func _fish_tile(m: Shapes) -> void:
+	# Enamel inlay in the sandstone. The same gold fish as the fountain
+	# and the clasp on the mayor's jacket, all in the street's draw call.
+	var center := UP * 0.102
+	var lagoon := Color("228987")
+	for i in 12:
+		var a := Vector3.RIGHT.rotated(UP, TAU * i / 12)
+		var b := Vector3.RIGHT.rotated(UP, TAU * (i+1) / 12)
+		m.face(center+a*0.49,center+b*0.49,center+b*0.57,center+a*0.57,lagoon if i%2 else LIGHT,UP)
+		m._triangle(center,center+a*0.49,center+b*0.49,lagoon,UP)
+	var nose := Vector3(0.35,0.107,0)
+	var fin := Vector3(-0.15,0.107,0)
+	for s in [-1,1]:
+		m.face(nose,Vector3(0.16,0.107,0.15*s),Vector3(-0.045,0.107,0.13*s),fin,YELLOW,UP)
+	m._triangle(fin,Vector3(-0.34,0.107,0.15),Vector3(-0.34,0.107,-0.15),YELLOW,UP)
+	_stripe(m,0.21,0,0.065,0.065,0.113,TAR)
 
 
 static func _street(m: Shapes, mask: int, express: bool, zebra: bool, crossing: bool) -> void:

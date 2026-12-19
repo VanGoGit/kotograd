@@ -30,16 +30,13 @@ class Group:
 
 var _parent: Node3D
 var _groups := {}
-var _paint := StandardMaterial3D.new()
+var _paint := preload("res://scripts/harbor/studio.gd").painted()
 var _light := StandardMaterial3D.new()
 
 
 func _init(parent: Node3D) -> void:
 	_parent = parent
-	for material in [_paint, _light]:
-		material.vertex_color_use_as_albedo = true
-		material.roughness = 0.87
-		material.metallic_specular = 0.12
+	_light.vertex_color_use_as_albedo = true
 	_light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 

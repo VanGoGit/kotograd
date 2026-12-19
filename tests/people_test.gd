@@ -1,6 +1,7 @@
 extends SceneTree
 ## godot --headless --path . -s res://tests/people_test.gd
 const People = preload("res://scripts/harbor/people.gd")
+const Planner = preload("res://scripts/harbor/planner.gd")
 const Cat = People.Cat
 const D = People.D
 const World = preload("res://scripts/harbor/simulation.gd")
@@ -12,8 +13,13 @@ class Stage extends Node3D:
 	var camera := Camera3D.new()
 	var overview := false
 	var focus := Vector3.ZERO
+	var world: World
+	var mayor: Cat
 	var terrain = null
 	var mobility = null
+
+	func after_edit() -> void:
+		pass
 
 	func at(wp: Vector2) -> Vector3:
 		return Vector3(wp.x,0,wp.y)*0.2
@@ -43,6 +49,50 @@ func _check(cond: bool, msg: String) -> void:
 	checks += 1
 	if not cond:
 		push_error(msg)
+
+
+func _painted(mesh: Mesh, swatch: Color) -> bool:
+	var colors: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	for color in colors:
+		var diff: Color = color-swatch
+		if Vector3(diff.r,diff.g,diff.b).length_squared() < 0.00055:
+			return true
+	return false
+
+
+func _check_celebration(stage: Stage, world: World, mayor: Cat) -> void:
+	stage.world = world
+	stage.mayor = mayor
+	var planner := Planner.new()
+	stage.add_child(planner)
+	planner.setup(stage)
+	world.tool = "road"
+	world.unlimited = true
+	var i := 0
+	while i < world.objs.size()-1:
+		if i%D.W < D.W-1 and world.objs[i] == null and world.objs[i+1] == null:
+			break
+		i += 1
+	mayor.set_outfit(0)
+	var origin := mayor.transform
+	_check(planner.apply(i) and planner.apply(i+1,false),"Two adjacent road tiles")
+	mayor.animate(0.24,0.0)
+	_check(mayor.arms[1].rotation.z < 0.2,"No cheer until the stroke is complete")
+	planner.finish()
+	mayor.animate(0.24,0.0)
+	_check(mayor.arms[1].rotation.z > 1.5 and mayor.head.rotation.z > 0.15 and mayor.eyes.scale.y > 1.2,"Mayor waves")
+	var wag := mayor.tail.rotation.y
+	var stride := mayor.stride
+	planner.finish()
+	mayor.set_outfit(1)
+	mayor.animate(0.16,1.0)
+	_check(mayor.stride > stride and mayor.transform == origin,"Can walk and change outfit during gesture")
+	_check(absf(mayor.tail.rotation.y-wag) > 0.5,"Tail wag")
+	mayor.animate(Cat.CHEER_SECONDS-0.39,0.0)
+	_check(mayor.arms[1].rotation.z < 0.2 and is_zero_approx(mayor.head.rotation.z),"One gesture per stroke")
+	planner.undo()
+	mayor.animate(0.24,0.0)
+	_check(is_equal_approx(mayor.eyes.scale.y,1.0) and mayor.arms[1].rotation.z < 0.2,"Undo does not cheer")
 
 
 func _run() -> void:
@@ -83,6 +133,10 @@ func _run() -> void:
 	people.sync(0.1)
 	var model: Cat = people.actor(c)
 	_check(model != null and model.position.is_equal_approx(stage.focus),"Cat world projection")
+	model.pose(0.0)
+	_check(is_equal_approx(model.eyes.scale.y,1.0),"Relaxed eyes")
+	model.pose(PI/20,true)
+	_check(model.eyes.scale.y > 1.0 and model.eyes.scale.y < 1.12,"Small bounce with each step")
 	_check(is_same(people.pick(stage.camera.unproject_position(model.position+Vector3.UP*0.68)),c),"Pick exact dictionary")
 	_check(people.effects.used > 0,"Wish bubble")
 	_check(people.effects.shadows.multimesh.visible_instance_count == 1,"Contact shadows")
@@ -92,6 +146,7 @@ func _run() -> void:
 	world.ui.zen = false
 	world.cats_ai.pet_cat(c)
 	people.sync(0.1)
+	_check(model.eyes.scale.y > 1.2 and model.head.rotation.z < 0.0,"Petting lifts the happy arcs")
 	_check(c.wish == null and world.wishes_done == 1 and people.effects.used >= 5 and people.effects.count >= 1,"Pet, wish reward, hearts and labels")
 	var original := model.shirt.mesh
 	world.cats_ai.set_look(c,"cloth","aloha")
@@ -125,9 +180,21 @@ func _run() -> void:
 	var mayor := Cat.new()
 	stage.add_child(mayor)
 	mayor.setup("ginger",Cat.TUXEDO,true)
+	_check(mayor.scale == model.scale and mayor.accessory == null,"Mayor height and uncovered ears")
+	var ginger: Mesh = mayor.head.mesh
+	_check(_painted(ginger,mayor.fur) and _painted(ginger,mayor.stripe),"Painted ginger stripes")
+	_check(_painted(mayor.shirt.mesh,Color("dc453a")),"Coral bow tie")
+	_check(mayor.feet[0].mesh == mayor.feet[1].mesh and mayor.arms[0].mesh == mayor.arms[1].mesh,"Shared limb meshes")
 	for coat in D.CAT_COLORS:
 		mayor.set_coat(coat)
-		_check(mayor.coat_name == coat and mayor.head.mesh != null,"Mayor "+coat)
+		_check(mayor.coat_name == coat and mayor.head.mesh != null and _painted(mayor.head.mesh,mayor.fur),"Mayor "+coat)
+		_check(_painted(mayor.tail.mesh,mayor.stripe),"Tail stripes "+coat)
+		if coat in ["black","siamese","tuxedo"]:
+			_check(_painted(mayor.eyes.mesh,Cat.MILK),"Light eyes on "+coat)
+		elif coat in ["white","ginger"]:
+			_check(_painted(mayor.eyes.mesh,Color("43283a")),"Dark eyes on "+coat)
+	mayor.set_coat("ginger")
+	_check(mayor.head.mesh == ginger and _painted(ginger,mayor.fur),"Reused unmodified coat")
 	for i in Cat.OUTFITS.size():
 		mayor.set_outfit(i)
 		mayor.animate(0.1,1.0)
@@ -197,6 +264,7 @@ func _run() -> void:
 		world._step(0.05)
 		people.sync(0.05)
 	_check(not people.visible_cats.is_empty(),"Simulation after respawn")
+	_check_celebration(stage,world,mayor)
 	OS.remove_logger(errors)
 	print("people_test checks=",checks," errors=",errors.count)
 	quit(1 if errors.count else 0)

@@ -239,7 +239,7 @@ func commit() -> void:
 		confirmed = false
 
 
-func finish() -> void:
+func finish(celebrate := true) -> void:
 	previous = -1
 	if stroke.is_empty():
 		return
@@ -247,11 +247,14 @@ func finish() -> void:
 	stroke = []
 	if history.size() > 32:
 		history.pop_front()
+	# Один взмах лапой на всё размещение, даже если провели целую улицу.
+	if celebrate and world.tool != "bulldoze" and not world.tool.begins_with("t_") and stage.get("mayor"):
+		stage.mayor.celebrate()
 	stage.after_edit()
 
 
 func undo() -> void:
-	finish()
+	finish(false)
 	if history.is_empty():
 		return
 	var changes: Array = history.back()

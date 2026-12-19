@@ -3,6 +3,7 @@ extends SceneTree
 const Game = preload("res://scripts/world.gd")
 const D = preload("res://scripts/defs.gd")
 const Terrain = preload("res://scripts/harbor/terrain.gd")
+const Studio = preload("res://scripts/harbor/studio.gd")
 const W := D.W
 
 class Stage extends Node3D:
@@ -24,6 +25,40 @@ func check(ok: bool, message: String) -> void:
 		push_error(message)
 
 
+func _studio(library: Terrain.Models) -> void:
+	var total := 0
+	for kind in ["townhall","farm","house","house_1","cafe","bakery","shop","lantern"]:
+		var glass := Studio.mesh(kind + "_glass")
+		check(glass != null, "Missing windows / " + kind)
+		if not glass:
+			continue
+		var colors: PackedColorArray = glass.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		check(not colors.is_empty() and colors[0].a < 0.99, "Pane tags / " + kind)
+	for kind in ["townhall","farm","house","cafe","bakery","shop","pier","fountain",
+			"bench","flowers","lantern","palm","wildpalm","jacaranda","agave","rock","umbrella","domino"]:
+		for style in (4 if kind in Terrain.Models.VARIED else 1):
+			var obj := library.model(kind, style)
+			var first := obj.get_child(0) as MeshInstance3D
+			var copy := library.model(kind, style)
+			check(first.mesh == copy.get_child(0).mesh, "Shared geometry / " + kind)
+			check(first.mesh in Studio.originals.values() or first.mesh in Studio.variations.values(), "Blender model / " + kind)
+			if kind not in ["palm","wildpalm","jacaranda"]:
+				var box := Terrain.Models.extent(obj)
+				var margin := D.size_of(kind) * 1.6 + 0.025
+				check(box.position.x >= -margin and box.end.x <= margin and box.position.z >= -margin and box.end.z <= margin, "Bounds / " + kind + str(style))
+			obj.free()
+			copy.free()
+	for key in Studio.originals:
+		var mesh: ArrayMesh = Studio.originals[key]
+		check(mesh.get_surface_count() == 1, "Extra draw calls / " + key)
+		check(mesh.get_aabb().is_finite(), "Invalid mesh / " + key)
+		var triangles := mesh.surface_get_array_index_len(0) / 3
+		check(triangles > 0 and triangles <= 3500, "Web mesh budget / " + key)
+		total += triangles
+	check(total < 80000, "Web geometry budget")
+	print("Blender meshes ", Studio.originals.size(), " triangles ", total)
+
+
 func _test() -> void:
 	var world := Game.new()
 	world.mapgen._gen_map(17)
@@ -41,6 +76,7 @@ func _test() -> void:
 	var start := Time.get_ticks_msec()
 	terrain.setup(world, stage)
 	print("Harbor map (ms) ", Time.get_ticks_msec() - start)
+	_studio(terrain.library)
 	var count := 0
 	for kind in D.DEFS:
 		var preview := terrain.model(kind, 317)

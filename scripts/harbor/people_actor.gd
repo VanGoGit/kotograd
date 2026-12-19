@@ -2,6 +2,8 @@ extends "res://scripts/island/cat.gd"
 ## Один скелет для мэра, жителей и гостей. +Z — мордочка, начало координат у лап.
 const Sprites = preload("res://scripts/sprites.gd")
 const Clothes = preload("res://scripts/harbor/people_clothes.gd")
+const Studio = preload("res://scripts/harbor/studio.gd")
+const CHEER_SECONDS := 0.84
 
 var coat_name := ""
 var outfit := ""
@@ -12,6 +14,7 @@ var held: MeshInstance3D
 var cache: Dictionary
 var prop := ""
 var heading := 0.0
+var _cheer_left := 0.0
 
 
 func setup(coat: String, jacket: Color, mayor := false) -> void:
@@ -29,11 +32,7 @@ func set_coat(coat: String) -> void:
 func _rig(shared: Dictionary) -> void:
 	cache = shared
 	if not cache.has("paint"):
-		var paint := StandardMaterial3D.new()
-		paint.vertex_color_use_as_albedo = true
-		paint.roughness = 1.0
-		paint.metallic_specular = 0.0
-		cache.paint = paint
+		cache.paint = Studio.ink()
 	scale = Vector3.ONE*SIZE
 	body = Node3D.new()
 	add_child(body)
@@ -73,16 +72,50 @@ func _shape(key: String, make: Callable) -> Mesh:
 	return mesh
 
 
+func _limbs() -> void:
+	for s in [-1,1]:
+		var arm := _piece(body,Vector3(s*0.289,0.668,0))
+		arm.rotation.z = s*0.14
+		arms.append(arm)
+		feet.append(_piece(self,Vector3(s*0.142,0.36,0)))
+
+
+func _cloth(key: String, tint: Color) -> Mesh:
+	return Studio.recolor(key,{} if tint == Color("19334b") else {"19334b":tint})
+
+
+func _dye(sleeves: Color, pants: Color) -> void:
+	var arm := _cloth("cat_arm",sleeves)
+	var leg := _cloth("cat_leg",pants)
+	for i in 2:
+		arms[i].mesh = arm
+		feet[i].mesh = leg
+
+
+func _dress(jacket: Color, style: int) -> void:
+	# У смокинга и светлого костюма один крой, включая застёжку-рыбку на спине.
+	if style == 0 or style == 4:
+		shirt = _piece(body,Vector3.ZERO)
+		_limbs()
+		var tint := Color("19334b") if jacket == TUXEDO else jacket
+		if style == 0:
+			shirt.mesh = _cloth("cat_jacket",tint)
+		else:
+			shirt.mesh = Studio.recolor("cat_jacket",{"19334b":tint,"355975":Color("bd946c")})
+		_dye(tint,Color("19334b"))
+	else:
+		super._dress(jacket,style)
+		shirt.material_override = cache.paint
+		for part in arms + feet:
+			part.material_override = cache.paint
+
+
 func wear(shared: Dictionary, coat: String, key: String, is_female := false) -> void:
 	if not body:
 		_rig(shared)
 		accessory = _piece(head,Vector3.ZERO)
 		shirt = _piece(body,Vector3.ZERO)
-		for s in [-1,1]:
-			var arm := _piece(body,Vector3(s*0.289,0.668,0))
-			arm.rotation.z = s*0.14
-			arms.append(arm)
-			feet.append(_piece(self,Vector3(s*0.142,0.36,0)))
+		_limbs()
 	if coat != coat_name or female != is_female:
 		_coat(coat,is_female)
 	if outfit == key:
@@ -91,113 +124,30 @@ func wear(shared: Dictionary, coat: String, key: String, is_female := false) -> 
 	var o := Sprites.outfit(key)
 	accessory.mesh = _shape("hat/"+key,Clothes.cap.bind(o))
 	shirt.mesh = _shape("shirt/"+key,Clothes.torso.bind(o,key))
-	var leg := "fff4db" if o.get("dress",false) else str(o.l)
-	for i in 2:
-		arms[i].mesh = _shape("arm/"+o.s,_limb.bind(Color(o.s),true))
-		feet[i].mesh = _shape("leg/"+leg,_limb.bind(Color(leg),false))
-
-
-func _coating() -> Dictionary:
-	return Defs.CAT_COLORS.get(coat_name,Defs.CAT_COLORS.ginger)
+	_dye(Color(o.s),MILK if o.get("dress",false) else Color(o.l))
 
 
 func _coat(coat: String, is_female: bool) -> void:
 	coat_name = coat
 	female = is_female
-	var color := _coating()
-	fur = Color(color.a)
-	stripe = Color(color.b)
-	head.mesh = _shape("face/"+coat,_face)
-	eyes.mesh = _shape("eyes/"+color.get("e","292035")+str(female),_eyes)
-	tail.mesh = _shape("tail/"+coat,_tail)
-
-
-func _face(m: Shapes) -> void:
-	var pattern: String = _coating().get("pat","")
-	if coat_name == "siamese":
+	var color: Dictionary = Defs.CAT_COLORS.get(coat,Defs.CAT_COLORS.ginger)
+	var pattern: String = color.get("pat","")
+	if coat == "siamese":
 		pattern = "mask"
-	elif coat_name == "calico":
+	elif coat == "calico":
 		pattern = "patch"
-	m.ball(Vector3.ZERO,Vector3(0.536,0.441,0.454),fur,16,10)
-	for side in [-1,1]:
-		var inner := Vector3(0.103*side,0.308,0.115)
-		var outer := Vector3(0.491*side,0.105,0.118)
-		var tip := Vector3(0.424*side,0.62,0.015)
-		var back := Vector3(0.336*side,0.2,-0.275)
-		var ear := stripe if pattern == "mask" or (pattern == "patch" and side < 0) else fur
-		if coat_name == "calico" and side > 0:
-			ear = INK
-		if pattern == "fold":
-			tip = Vector3(0.525*side,0.304,0.238)
-		if pattern == "bald":
-			tip.x *= 1.21
-		m._triangle(outer,inner,tip,ear,Vector3.BACK)
-		m._triangle(inner,back,tip,ear.darkened(0.12),Vector3(-side,0,-1))
-		m._triangle(outer,back,tip,ear,Vector3(side,0,-1))
-		m._triangle(outer,inner,back,ear,Vector3.DOWN)
-		if pattern != "fold":
-			m._triangle(Vector3(0.225*side,0.284,0.19),Vector3(0.431*side,0.19,0.14),
-				tip.lerp(inner,0.21)+Vector3.BACK*0.052,Color("fa8c82"),Vector3.BACK)
-		match pattern:
-			"patch":
-				if side < 0 or coat_name == "calico":
-					m.ball(Vector3(0.23*side,0.145,-0.036),Vector3(0.268,0.258,0.406),ear,10,6)
-			"tux":
-				m.ball(Vector3(0.096*side,-0.177,0.266),Vector3(0.224,0.204,0.174),stripe,8,5)
-			"mask":
-				m.ball(Vector3(0.164*side,0.01,0.309),Vector3(0.21,0.181,0.127),stripe,9,5)
-			"spots":
-				for i in 5:
-					var v := Vector3(side*0.454,0.11*(i%2),0).rotated(Vector3.UP,0.48*i)
-					m.ball(v,Vector3.ONE*0.083,stripe,6,4)
-			"bald", "fold":
-				pass
-			_:
-				for i in (3 if pattern == "stripes" else 2):
-					m.ball(Vector3(side*0.473,0.115-i*0.115,-0.057),Vector3(0.071,0.042,0.242),stripe,8,4)
-		# Щёчки и тёмные кончики усов остаются видны и на светлой набережной.
-		m.ball(Vector3(side*0.104,-0.126,0.401),Vector3(0.146,0.11,0.074),MILK,9,5)
-		m.box(Vector3(side*0.31,-0.081,0.357),Vector3(0.106,0.039,0.03),Color("ff988d"),Basis(Vector3.UP,0.51*side))
-		for s in [-1,1]:
-			m.rod(Vector3(0.282*side,-0.139+s*0.031,0.373),Vector3(0.58*side,-0.141+s*0.082,0.326),0.01,INK,0.004,4)
-		m.rod(Vector3(0,-0.141,0.481),Vector3(0.055*side,-0.16,0.481),0.011,INK,-1,4)
-	if pattern in ["","stripes","spots"]:
-		for x in [-0.129,0.0,0.129]:
-			m.ball(Vector3(x,0.327,0.23),Vector3(0.04,0.094,0.116),stripe,7,4)
-			m.ball(Vector3(x,0.184,-0.365),Vector3(0.05,0.132,0.057),stripe,7,4)
-	m.rod(Vector3(0,-0.09,0.48),Vector3(0,-0.142,0.48),0.01,INK,-1,4)
-	m.rod(Vector3(0,-0.108,0.486),Vector3(0,-0.052,0.486),0.018,Color("844252"),0.056,4)
-
-
-func _eyes(m: Shapes) -> void:
-	var iris := Color(_coating().get("e","292035"))
-	for s in [-1,1]:
-		var p := Vector3(0.203*s,0,0.423)
-		m.ball(p,Vector3(0.078,0.096,0.035),iris,9,5)
-		m.ball(p+Vector3(0,0.012,0.022),Vector3(0.057,0.075,0.032),INK,8,5)
-		m.box(p+Vector3(0.013,0.043,0.054),Vector3.ONE*0.031,Color.WHITE)
-		if female:
-			m.rod(p+Vector3(0.042*s,0.047,0.022),p+Vector3(0.095*s,0.087,0.011),0.016,INK,0.007,4)
-
-
-func _tail(m: Shapes) -> void:
-	var prev := Vector3.ZERO
-	for i in 6:
-		var t := (i+1)/6.0
-		var point := Vector3(0.105*sin(PI*t),0.365*t*t,-0.5*sin(t*1.76))
-		var tint := MILK if i == 5 else (stripe if i%2 == 0 else fur)
-		m.rod(prev,point,0.073,tint,-1,6)
-		m.ball(point, Vector3.ONE*0.075,tint,6,3)
-		prev = point
-
-
-func _limb(m: Shapes, tint: Color, arm: bool) -> void:
-	if arm:
-		m.ball(Vector3(0,-0.158,0),Vector3(0.118,0.176,0.115),tint,8,4)
-		m.ball(Vector3(0,-0.293,0.015),Vector3(0.113,0.106,0.109),MILK,8,4)
-	else:
-		m.ball(Vector3(0,-0.145,0),Vector3(0.124,0.177,0.124),tint,8,4)
-		m.ball(Vector3(0,-0.255,0.043),Vector3(0.14,0.105,0.175),MILK,8,4)
+	# Перекрашиваем размеченные в Blender грани. Смена шерсти не трогает позу и одежду.
+	fur = Color("ffab47") if coat == "ginger" else Color(color.a)
+	stripe = Color("ce532b") if coat == "ginger" else Color(color.b)
+	var palette := {} if coat == "ginger" else {"ffab47":fur,"ce532b":stripe}
+	if pattern == "patch":
+		palette["674962"] = INK if coat == "calico" else fur
+	var shape := "cat_head" if pattern in ["","stripes"] else "cat_head_"+pattern
+	head.mesh = Studio.recolor(shape,palette)
+	tail.mesh = Studio.recolor("cat_tail",palette)
+	var mask := stripe if pattern == "mask" else fur
+	eyes.mesh = Studio.recolor("cat_eyes_lash" if female else "cat_eyes",
+			{"43283a":MILK} if mask.get_luminance() < 0.43 else {})
 
 
 func _prop(m: Shapes, src: Texture2D) -> void:
@@ -230,14 +180,28 @@ func carry(key: String, src: Texture2D = null) -> void:
 	held.show()
 
 
+func celebrate() -> void:
+	_cheer_left = CHEER_SECONDS
+
+
+func _expression(step: float, joy: float, sleep := false) -> void:
+	# Дуги слегка пружинят в такт шагам. Во сне остаются две тонкие чёрточки.
+	eyes.scale.y = 0.095 if sleep else 1.0 + 0.085*step*step + 0.29*joy
+	eyes.position.y = 0.015 + 0.012*joy
+
+
 func animate(delta: float, speed: float) -> void:
 	super.animate(delta,speed)
-	_blink(false)
-
-
-func _blink(shut: bool) -> void:
-	var open := clampf(absf(fposmod(clock+1.3,4.87)-2.4)*12.0,0.095,1.0)
-	eyes.scale.y = 0.095 if shut else open
+	# Жест накладывается на походку. Положение мэра и управление не меняются.
+	_cheer_left = maxf(0.0, _cheer_left-delta)
+	var t := 1.0 - _cheer_left/CHEER_SECONDS
+	var joy := smoothstep(0.0,0.23,t) * (1.0-smoothstep(0.60,1.0,t))
+	head.rotation.z = 0.22*joy
+	head.rotation.x -= 0.16*joy
+	arms[1].rotation.x *= 1.0-joy
+	arms[1].rotation.z = 0.14 + joy*(1.82 + 0.21*sin(t*TAU*2.0))
+	tail.rotation.y = lerpf(tail.rotation.y,-0.48 + 0.79*sin(t*TAU*2.35),joy)
+	_expression(sin(stride)*clampf(speed,0,1),joy)
 
 
 func pose(time: float, walk := false, sit := false, sleep := false, dance := false, pet := false, raise := false) -> void:
@@ -254,7 +218,7 @@ func pose(time: float, walk := false, sit := false, sleep := false, dance := fal
 	head.rotation.z = 0.341 if sleep else -0.225 if pet else 0.044*breath
 	head.rotation.x = 0.219 if sleep else -0.232 if pet else -0.071+0.045*breath
 	tail.rotation.y = -0.52+sin(time*3.2)*(0.126 if sleep else 0.57)
-	_blink(sleep or pet)
+	_expression(step,1.0 if pet else hop,sleep)
 	for i in 2:
 		var swing := step if i == 0 else -step
 		feet[i].position.y = 0.36+hop*0.137+rest

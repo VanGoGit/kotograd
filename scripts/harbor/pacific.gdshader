@@ -29,15 +29,16 @@ float sheet(vec2 p) {
 void sky() {
 	vec3 ray = EYEDIR;
 	float h = max(0.,ray.y);
-	vec3 day = mix(horizon, zenith, smoothstep(0.,1.,pow(h,0.57)));
+	vec3 day = mix(horizon, zenith, smoothstep(0.,1.,pow(h,0.43)));
 	vec3 bright = mix(vec3(1.,0.95,0.8),vec3(1.,0.61,0.34),gold);
 	float sun = max(dot(ray, sunlight),0.);
 	day += bright * (pow(sun,16.)*0.24+smoothstep(0.9988,0.9991,sun)*0.82) * (1.-night);
 	vec2 p = ray.xz/max(h,0.035);
-	vec2 cloud = p*1.25 + vec2(TIME*0.022,0.);
+	vec2 cloud = p*0.74 + vec2(TIME*0.014,0.);
 	float bank = 0.66*sheet(cloud) + 0.34*sheet(cloud*2.7);
-	float vapor = smoothstep(0.62,0.67,bank)*smoothstep(0.045,0.2,h)*(1.-smoothstep(0.19,0.50,h));
-	day = mix(day,bright,vapor * (0.53-0.46*night));
+	float vapor = smoothstep(0.574,0.607,bank)*smoothstep(0.025,0.15,h)*(1.-smoothstep(0.28,0.66,h));
+	vec3 edge = mix(vec3(0.84,0.93,0.96), bright, smoothstep(0.60,0.63,bank));
+	day = mix(day,edge,vapor * (0.78-0.72*night));
 	if (night > 0.01) {
 		vec2 star = ray.xz/(1.+h)*277.;
 		float light = step(0.989,cell_noise(floor(star)))*(1.-smoothstep(0.025,0.18,length(fract(star)-0.5)));

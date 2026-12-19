@@ -9,6 +9,14 @@ const Shapes = Props.Shapes
 const Architecture = preload("res://scripts/island/architecture.gd")
 const Attractions = preload("res://scripts/island/attractions.gd")
 const Roads = preload("res://scripts/harbor/terrain_roads.gd")
+const Studio = preload("res://scripts/harbor/studio.gd")
+const PALETTES := {
+	"house2": {"ffce71":Color("f4b4bf"), "dc533e":Color("536bad"), "f77a50":Color("8194ce"), "a0393d":Color("3e497c")},
+	"house3": {"8cd6c1":Color("ffd2a3"), "178783":Color("cd4e5e"), "32aba0":Color("f3797b"), "125861":Color("973951")},
+	"cafe0": {"8cd6c1":Color("ffd992"), "dc533e":Color("178783")},
+	"cafe1": {"8cd6c1":Color("b0cdee"), "dc533e":Color("d94f75")},
+	"cafe3": {"8cd6c1":Color("ffc0a7"), "dc533e":Color("4e68a5")},
+}
 const VARIED := ["house", "cafe", "palm", "wildpalm", "agave", "rock", "trailer", "townhouse",
 	"cottage", "apartments", "umbrella", "domino", "cushion", "jacaranda"]
 const WILD := ["agave", "rock", "wildpalm"]
@@ -20,20 +28,14 @@ const YELLOW := Color("ffa839")
 const GRAVEL := Color("7e8191")
 
 var windows := StandardMaterial3D.new()
-var light_on := ShaderMaterial.new()
-var light_off := ShaderMaterial.new()
-var paint := StandardMaterial3D.new()
-var palm := ShaderMaterial.new()
+var light_on := Studio.painted(preload("res://scripts/harbor/terrain_windows.gdshader"))
+var light_off := Studio.painted(light_on.shader)
+var paint := Studio.painted()
+var palm := Studio.painted(preload("res://scripts/harbor/terrain_palm.gdshader"))
 var meshes := {}
 
 
 func _init() -> void:
-	paint.vertex_color_use_as_albedo = true
-	paint.roughness = 1.0
-	paint.metallic_specular = 0.0
-	palm.shader = preload("res://scripts/harbor/terrain_palm.gdshader")
-	light_on.shader = preload("res://scripts/harbor/terrain_windows.gdshader")
-	light_off.shader = light_on.shader
 	light_on.set_shader_parameter("occupied", true)
 	light_off.set_shader_parameter("occupied", false)
 	windows.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -57,11 +59,30 @@ static func extent(node: Node3D) -> AABB:
 	return result
 
 
+func _studio(kind: String, style: int, key: String) -> Array:
+	var name := "palm" if kind == "wildpalm" else kind
+	if name == "house":
+		style %= 2
+	if style and name in ["house","palm","jacaranda","agave","rock","umbrella","domino"]:
+		name += "_" + str(style)
+	var surface := Studio.recolor(name, PALETTES.get(key, {}))
+	if surface == null:
+		return []
+	var material: Material = palm if kind in ["palm","wildpalm","jacaranda"] else paint
+	var parts := [[surface, material, Vector3.ONE]]
+	var panes := Studio.mesh(name + "_glass")
+	if panes:
+		parts.append([panes, windows, Vector3.ONE])
+	return parts
+
+
 func model(kind: String, style: int) -> Node3D:
 	style = posmod(style, 4)
 	var key := kind + str(style) if kind in VARIED else kind
 	var root := Node3D.new()
 	if not meshes.has(key):
+		meshes[key] = _studio(kind, style, key)
+	if meshes[key].is_empty():
 		var s := Props.new()
 		_draw(s, kind, style)
 		# Тёплая охра у основания, тёмные свесы. Даёт объём на телефоне
@@ -71,7 +92,7 @@ func model(kind: String, style: int) -> Node3D:
 			var shade := maxf(-s.m.normals[i].y, 0.0)
 			s.m.colors[i] *= Color.WHITE.lerp(Color("b59290"), 0.48 * base + 0.30 * shade)
 		if not s.m.vertices.is_empty():
-			s.m.instance(root, palm if kind in ["palm","wildpalm","jacaranda"] else paint)
+			s.m.instance(root, paint)
 		if not s.lamps.vertices.is_empty():
 			# Каждая прямоугольная рама содержит 12 треугольников.
 			# Круглые лампы и одиночные окна зажигаются целиком.
@@ -82,7 +103,6 @@ func model(kind: String, style: int) -> Node3D:
 				s.lamps.colors[j].a = slot/255.0
 			s.lamps.instance(root, windows)
 		var scale := _scale(kind)
-		meshes[key] = []
 		for part in root.get_children():
 			part.scale = scale
 			meshes[key].append([part.mesh, part.material_override, scale])
@@ -106,9 +126,7 @@ static func _scale(kind: String) -> Vector3:
 		return Vector3.ONE
 	if kind.begins_with("t_"):
 		return Vector3(3.2, 1, 3.2)
-	if kind in ["house", "cafe"]:
-		return Vector3(0.91, 1, 0.86)
-	if kind in ["platform", "umbrella", "domino", "cushion", "cattree", "jacaranda", "statue", "billboard"]:
+	if kind in ["platform", "cushion", "cattree", "statue", "billboard"]:
 		return Vector3(1.42, 1.2, 1.42)
 	var w := D.size_of(kind)
 	return Vector3(w, 1.0 + (w - 1) * 0.44, w)
@@ -122,17 +140,7 @@ static func _draw(s: Props, kind: String, style: int) -> void:
 		Roads.draw(s.m, kind, 5, 10 if kind == "crossing" else 5, false, false)
 		return
 	match kind:
-		"house", "cafe": s.house(style, kind == "cafe")
-		"shop": s.shop()
-		"townhall": s.hall()
-		"flowers": s.flowers()
-		"bench": s.bench()
-		"palm", "wildpalm": s.palm(3.15 + style * 0.27)
-		"fountain": s.fountain()
-		"lantern": s.lamp()
 		"lighthouse": s.lighthouse()
-		"agave": _agave(s.m, style)
-		"rock": _rocks(s.m, style)
 		"airport": _airport(s)
 		"parking", "garage": _parking(s, kind == "garage")
 		_:
@@ -140,33 +148,6 @@ static func _draw(s: Props, kind: String, style: int) -> void:
 				Architecture.draw(s, kind, style)
 			else:
 				Attractions.draw(s, kind, style)
-
-
-static func _agave(m: Shapes, style: int) -> void:
-	for j in 17:
-		var rot := Basis(Vector3.UP, j * 2.4 + style)
-		var radial := rot.z
-		var b := 0.28 + j * 0.044
-		var tip := Vector3.UP * (1.22 - b) + radial * b
-		var back := (tip * 0.46 - radial * 0.09 + Vector3.UP * 0.18)
-		var corner := back - Vector3.UP * 0.09 + radial * 0.06
-		var left := corner - rot.x * 0.13
-		var right := corner + rot.x * 0.13
-		var paint: Color = [Color("237864"), Color("529966"), Color("80ac65")][j % 3]
-		m._triangle(Vector3.ZERO, left, back, paint.darkened(0.21), -rot.x)
-		m._triangle(Vector3.ZERO, right, back, paint, rot.x)
-		m._triangle(tip, left, back, paint, Vector3.UP)
-		m._triangle(tip, right, back, paint.lightened(0.17), Vector3.UP)
-		m.face(Vector3.ZERO, left, tip, right, paint.darkened(0.18), -Vector3.UP)
-
-
-static func _rocks(m: Shapes, style: int) -> void:
-	for j in 3:
-		var p := Vector3(cos(j * 2.24 + style), 0.04, sin(j * 2.24 + style)) * 0.44
-		var tint := Color("af8170").lerp(Color("eeb888"), (style + j) * 0.17)
-		var r := 0.91 - j * 0.25
-		m.ball(p, Vector3(0.79, 0.81 + 0.14 * style, 0.97) * r, tint, 6, 4)
-		m.ball(p + Vector3(0.23, 0, 0.30), Vector3(0.52, 0.21, 0.71) * r, tint.darkened(0.19), 5, 3)
 
 
 static func _airport(s: Props) -> void:
