@@ -19,7 +19,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2
   # Проверенный коммит codex/kotograd-3d. Обновлять при выпуске новой версии острова.
-  ISLAND_SHA: 49d992d3fbff24ac34ed3a6fcbb52ce404439fb4
+  ISLAND_SHA: 72c0e2bca1c9138e8a41e659d80ad04a96d197a6
 
 jobs:
   build:
@@ -80,12 +80,16 @@ jobs:
           path: build/island
           persist-credentials: false
 
-      - name: Проверить 3D-остров
+      - name: Проверить 3D, симуляцию и перенос городов
         working-directory: build/island
         run: |
+          mkdir -p build
+          touch build/.gdignore
           ~/godot/godot --headless --path . --import
-          for test in island city3d interiors transport scenery maps music catalog; do
-            timeout 180 ~/godot/godot --headless --path . -s "res://tests/${test}_test.gd"
+          for test in island city3d interiors transport scenery maps music catalog terrain atlas people requests mobility legacy harbor harbor_life; do
+            echo "Проверка $test"
+            timeout 180 ~/godot/godot --headless --path . --log-file "build/$test.log" -s "res://tests/${test}_test.gd"
+            if grep -qE '^(SCRIPT )?ERROR:' "build/$test.log"; then exit 1; fi
           done
 
       - name: Собрать 3D и подготовить обе страницы
