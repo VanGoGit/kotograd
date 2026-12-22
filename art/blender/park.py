@@ -143,8 +143,11 @@ def palm_leaf(m, origin, angle, length, lift, colors):
         end = point(.808, .232*sign)
         for pts in ([base, hinge, wide], [hinge, cut, wide], [hinge, bend, cut],
                     [bend, outer, cut], [bend, end, outer], [bend, tip, end]):
-            m.face(pts[::sign], color)
-            m.face(pts[::-sign], colors[2] if sign > 0 else color)
+            # Fold the veins with the leaf, even at the cuts in its edge.
+            uv = [(((a-x)*sin(angle)+(c-z)*cos(angle))/length,
+                   .5+((a-x)*cos(angle)-(c-z)*sin(angle))/.7) for a, _, c in pts]
+            m.face(pts[::sign], color, 'leaf', uv[::sign])
+            m.face(pts[::-sign], colors[2] if sign > 0 else color, 'leaf', uv[::-sign])
 
 
 def palm(m, style):
@@ -161,7 +164,7 @@ def palm(m, style):
                                       "#b46843", "#bc6d47", "#c47347")):
                 hi = (belt[i][0], y-.048, belt[i][2])
                 lo = (belt[i-1][0], y-.048, belt[i-1][2])
-                m.face([prev[i-1], prev[i], hi, lo], tint)
+                m.face([prev[i-1], prev[i], hi, lo], tint, texture='bark')
                 m.face([lo, hi, belt[i], belt[i-1]], "#905339")
         prev = belt
 
@@ -185,8 +188,8 @@ def jacaranda(m, style):
     lean = (.157, -.23, .052, -.13)[style]
     lift = (.122, .237, 0, -.097)[style]
     fork = (lean, 1.27 + lift, .035)
-    m.tube((0, 0, 0), fork, .176, "#975340", .106, 7)
-    m.tube(fork, (0, 2.43 + lift, 0), .106, "#9d5940", .074, 7)
+    m.tube((0, 0, 0), fork, .176, "#975340", .106, 7, texture='bark')
+    m.tube(fork, (0, 2.43 + lift, 0), .106, "#9d5940", .074, 7, texture='bark')
     colors = ("#a378d5", "#c698eb", "#976bc6", "#b981d4", "#c38ce2")
     for i in range(5):
         a = i*tau/5 + style*1.71
@@ -195,12 +198,12 @@ def jacaranda(m, style):
         m.tube(fork, p, .079, "#9d5940", .066, 4)
         m.tube(p, (x, y, z), .067, "#ae6b49", .046, 4)
         m.oval((x, y-.176, z), (.54, .299, .47), "#437f63", 5, 3)
-        m.oval((x, y+.105, z), (.634, .51, .633), colors[i], 6, 4, rot=(0, a, .215))
+        m.oval((x, y+.105, z), (.634, .51, .633), colors[i], 6, 4, rot=(0, a, .215), texture='petals')
         m.oval(radial(a, 1.117, y+.059), (.242, .27, .216), "#e8b3ef", 5, 3)
         m.oval(radial(a, .72+.16*sin(a*7), .03), (.093, .032, .058),
                colors[i], 5, 2, rot=(0, a, 0))
-    m.oval((-.09, 2.667 + lift, .042), (.82, .672, .78), "#ba94e7", 8, 4)
-    m.oval((.27, 2.962 + lift, .24), (.52, .377, .433), "#deb5f2", 7, 4)
+    m.oval((-.09, 2.667 + lift, .042), (.82, .672, .78), "#ba94e7", 8, 4, texture='petals')
+    m.oval((.27, 2.962 + lift, .24), (.52, .377, .433), "#deb5f2", 7, 4, texture='petals')
 
 
 def agave(m, style):
@@ -251,9 +254,9 @@ def bench(m):
         m.box((x, .613, -.276), (.091, .615, .077), INK, rot=(-.148, 0, 0))
     for i in range(3):
         m.box((0, .404, i*.174-.155), (1.399, .079, .16),
-              (MANGO, HONEY, CORAL)[i], .015)
-    m.box((0, .641, -.2), (1.4, .158, .078), HONEY, .021, rot=(-.148, 0, 0))
-    m.box((0, .857, -.232), (1.4, .223, .078), TEAL, .023, rot=(-.148, 0, 0))
+              (MANGO, HONEY, CORAL)[i], .015, texture='wood')
+    m.box((0, .641, -.2), (1.4, .158, .078), HONEY, .021, rot=(-.148, 0, 0), texture='wood')
+    m.box((0, .857, -.232), (1.4, .223, .078), TEAL, .023, rot=(-.148, 0, 0), texture='wood')
     for s in (-1, 1):
         m.oval((.523*s, .865, -.19), (.038, .038, .016), GOLD, 6, 3)
     m.prism([(-.171, .788), (-.093, .834), (-.037, .792), (.048, .784),
@@ -339,7 +342,7 @@ def parasol(m, tint, table=False):
 def umbrella(m, style):
     tint = PARASOLS[style]
     parasol(m, tint)
-    m.box((0, .043, .359), (1.56, .084, .742), tint, .031)
+    m.box((0, .043, .359), (1.56, .084, .742), tint, .031, texture='canvas')
     for s in (-1, 1):
         m.box((s*.612, .089, .359), (.103, .014, .724), CREAM)
         m.box((s*.717, .089, .359), (.037, .014, .724), CREAM)

@@ -41,6 +41,8 @@ void vertex() {
 	}
 }
 
+#include "res://scripts/harbor/gouache.gdshaderinc"
+
 void fragment() {
-	ALBEDO = COLOR.rgb * mix(vec3(1.),vec3(.69,.73,.88),expression.w);
+	ALBEDO = painted(COLOR.rgb, UV, UV2) * mix(vec3(1.),vec3(.69,.73,.88),expression.w);
 }

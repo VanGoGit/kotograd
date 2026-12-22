@@ -1,6 +1,8 @@
 extends RefCounted
 ## Один вызов отрисовки на модель. Число мест растёт только при пополнении парка.
 const Models = preload("res://scripts/harbor/mobility_models.gd")
+const Actor = preload("res://scripts/harbor/people_actor.gd")
+const Studio = preload("res://scripts/harbor/studio.gd")
 
 class Group:
 	var mesh := MultiMesh.new()
@@ -30,7 +32,8 @@ class Group:
 
 var _parent: Node3D
 var _groups := {}
-var _paint := preload("res://scripts/harbor/studio.gd").painted()
+var _drivers := {}
+var _paint := Studio.painted()
 var _light := StandardMaterial3D.new()
 
 
@@ -40,24 +43,47 @@ func _init(parent: Node3D) -> void:
 	_light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
+func _register(key: String, mesh: Mesh, material: Material, shadow := true) -> Group:
+	var group := Group.new()
+	group.mesh.transform_format = MultiMesh.TRANSFORM_3D
+	group.mesh.use_colors = true
+	group.mesh.mesh = mesh
+	var view := MultiMeshInstance3D.new()
+	view.name = key
+	view.multimesh = group.mesh
+	view.material_override = material
+	if not shadow:
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_parent.add_child(view)
+	_groups[key] = group
+	return group
+
+
 func draw(kind: String, pose: Transform3D, paint := Color.WHITE, tint := Color.WHITE) -> void:
 	var key := kind if paint == Color.WHITE else kind + paint.to_html(false)
 	var group: Group = _groups.get(key)
 	if group == null:
-		group = Group.new()
-		group.mesh.transform_format = MultiMesh.TRANSFORM_3D
-		group.mesh.use_colors = true
-		group.mesh.mesh = Models.make(kind, paint)
-		var view := MultiMeshInstance3D.new()
-		view.name = key
-		view.multimesh = group.mesh
 		var glow := kind.begins_with("light")
-		view.material_override = _light if glow else _paint
-		if glow or kind == "foam":
-			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_parent.add_child(view)
-		_groups[key] = group
+		group = _register(key, Models.make(kind, paint), _light if glow else _paint, not glow and kind != "foam")
 	group.add(pose, tint)
+
+
+## Одна группа на окрас, глаза общие для всех водителей с тем же рисунком.
+func driver(pose: Transform3D, coat: String, female := false) -> void:
+	var key := coat + ("_lash" if female else "")
+	if not _drivers.has(key):
+		var look := Actor.portrait(coat, female)
+		var head_key := "driver_head_" + coat
+		var eye_key := "driver_eyes_" + str(look.eyes.get_instance_id())
+		if not _groups.has(head_key):
+			_register(head_key, look.head, Studio.ink())
+		if not _groups.has(eye_key):
+			_register(eye_key, look.eyes, Studio.ink(), false)
+		_drivers[key] = [_groups[head_key], _groups[eye_key]]
+	var parts: Array = _drivers[key]
+	parts[0].add(pose, Color.WHITE)
+	parts[1].add(pose.translated_local(Vector3.UP * 0.015), Color.WHITE)
+	draw("driver", pose)
 
 
 func flush() -> void:

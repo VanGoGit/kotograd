@@ -20,7 +20,7 @@ const PALETTES := {
 const VARIED := ["house", "cafe", "palm", "wildpalm", "agave", "rock", "trailer", "townhouse",
 	"cottage", "apartments", "umbrella", "domino", "cushion", "jacaranda"]
 const WILD := ["agave", "rock", "wildpalm"]
-const SQUARE := ["townhall", "farm", "cafe", "bakery", "shop", "fountain", "flowers", "umbrella", "domino"]
+const SQUARE := ["townhall", "station", "farm", "cafe", "bakery", "shop", "fountain", "flowers", "umbrella", "domino"]
 const INK := Color("394657")
 const PLASTER := Color("fff3dc")
 const TURQUOISE := Color("148989")

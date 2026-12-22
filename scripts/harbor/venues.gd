@@ -100,15 +100,20 @@ func _panel(tint: Color, rim := WALNUT) -> void:
 	m.box(Vector3(0,2.1,-2.92),Vector3(2.94,1.4,0.06),tint)
 
 
+func _mural(style: Finish) -> void:
+	_panel(WALNUT,HONEY)
+	_picture(Vector3(0,2.1,-2.88),Vector2(2.89,1.35),style)
+
+
 func _dot(p: Vector3, r: float, color: Color) -> void:
 	m.rod(p,p+Vector3.BACK*0.035,r,color,-1,16)
 
 
 func _counter(x: float, z: float, width: float, color: Color) -> void:
 	_block(x,z,width,0.92)
-	m.box(Vector3(x,0.4,z),Vector3(width-0.18,0.78,0.74),color)
+	m.box(Vector3(x,0.4,z),Vector3(width-0.18,0.78,0.74),_finish(color,Finish.PANEL))
 	m.box(Vector3(x,0.7,z),Vector3(width-0.1,0.08,0.8),HONEY)
-	m.box(Vector3(x,0.84,z),Vector3(width,0.12,0.92),WALNUT)
+	m.box(Vector3(x,0.84,z),Vector3(width,0.12,0.92),_finish(WALNUT,Finish.GRAIN))
 
 
 func _cooler(x: float, z: float) -> void:
@@ -277,6 +282,7 @@ func _fitness() -> void:
 
 
 func _reading() -> void:
+	_mural(Finish.LIGHTHOUSE)
 	_rug(0,0.28,1.63,TEAL)
 	_shelves(-2.8,-2.34)
 	_shelves(2.8,-2.34)
@@ -343,7 +349,7 @@ func _draw_fish(p: Vector3, tint: Color, size: float) -> void:
 
 
 func _screen() -> void:
-	_panel(NAVY,HONEY)
+	_mural(Finish.REEF)
 	_fish(Vector3(0,2.1,-2.71),HONEY,1.34)
 	for s in [-1,1]:
 		for i in 4:
@@ -367,7 +373,7 @@ func _cinema_seat(x: float) -> void:
 	_block(x,0.21,1.12,0.94)
 	m.disk(x,0.02,0.21,0.32,0.35,NAVY,0.23)
 	m.box(Vector3(x,0.437,0.137),Vector3(0.87,0.207,0.788),CORAL)
-	m.box(Vector3(x,0.74,0.525),Vector3(0.908,0.758,0.202),ROSE,Basis(Vector3.RIGHT,0.11))
+	m.box(Vector3(x,0.74,0.525),Vector3(0.908,0.758,0.202),_finish(ROSE,Finish.QUILT),Basis(Vector3.RIGHT,0.11))
 	_dot(Vector3(x,0.868,0.64),0.087,HONEY)
 	for side in [-1,1]:
 		m.box(Vector3(x+side*0.469,0.493,0.203),Vector3(0.151,0.339,0.79),ROSE)
@@ -441,8 +447,7 @@ func _bowling_lane(x: float) -> void:
 
 
 func _gallery() -> void:
-	_panel(TEAL,HONEY)
-	_dot(Vector3(0.77,2.42,-2.86),0.218,HONEY)
+	_mural(Finish.REEF)
 	_fish(Vector3(-0.2,2.04,-2.69),CREAM,1.37)
 	_activity("camera","Сфотографировать картину","Photograph the painting",Vector3(0,2.08,-2.81),Vector3(3.14,1.6,0.46),Vector2(0,-1.46))
 	for side in [-1,1]:
@@ -491,6 +496,7 @@ func _aquarium() -> void:
 	_block(0,-2.08,4.62,1.27)
 	m.box(Vector3(0,0.32,-2.08),Vector3(4.62,0.59,1.27),NAVY)
 	m.box(Vector3(0,1.54,-2.63),Vector3(4.62,2,0.134),TEAL)
+	_picture(Vector3(0,1.54,-2.553),Vector2(4.6,2),Finish.REEF)
 	m.box(Vector3(0,2.56,-2.08),Vector3(4.62,0.134,1.27),NAVY)
 	for s in [-1,1]:
 		m.box(Vector3(s*2.24,1.58,-2.08),Vector3(0.138,2,1.27),NAVY)

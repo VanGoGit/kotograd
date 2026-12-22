@@ -29,7 +29,7 @@ var platforms := PackedFloat32Array()
 var roads := Roads.new()
 var walks := PackedByteArray()
 var lawn := Models.Studio.painted(preload("res://scripts/harbor/lawn.gdshader"))
-var paint := Models.Studio.painted()
+var paint := Models.Studio.painted(preload("res://scripts/harbor/terrain_street.gdshader"))
 var foliage := ShaderMaterial.new()
 var depth_map: ImageTexture
 
@@ -255,15 +255,14 @@ func _surface(m: Shapes, i: int, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	var two := pigments[j+1].lerp(paint0, weight)
 	var three := pigments[j+W+2].lerp(paint0, weight)
 	var four := pigments[j+W+1].lerp(paint0, weight)
-	# The alpha byte encodes the footprint, in metres, for a soft contact
-	# shadow even when mobile rendering disables dynamic shadow maps.
+	# Старшие 3 бита задают тип земли, младшие 5 хранят радиус контактной тени.
 	var radius := 0.0
 	if o != null and o.w == 1 and o.t not in Roads.PAVING:
 		match o.t:
 			"palm", "wildpalm", "jacaranda", "lantern": radius = 0.53
 			"rock", "bench", "agave", "flowers": radius = 0.93
 			_: radius = 1.53
-	one.a = radius * 0.5
+	one.a = (soil[i] * 32 + roundi(radius * 16.0)) / 255.0
 	two.a = one.a
 	three.a = one.a
 	four.a = one.a

@@ -16,13 +16,14 @@ void vertex() {
 	int key = int(COLOR.a * 255.0 + 0.5);
 	float phase = dot(MODEL_MATRIX[3].xz, vec2(0.47, 0.73));
 	float swell = TIME * 2.65 + phase;
-	if (key == 1 || key == 2) {
+	if (key == 1 || key == 2 || key == 71 || key == 72) {
 		// Undo the hands' display angles, then show actual town time.
-		vec2 center = vec2(0.0, 3.47);
-		mat2 spin = turn(key == 1 ? -1.03 - TAU * hour / 12.0 : 0.94 - TAU * fract(hour));
+		vec2 center = key > 70 ? vec2(-1.27, 5.23) : vec2(0.0, 3.47);
+		bool minutes = (key == 2 || key == 72);
+		mat2 spin = turn(minutes ? 0.94 - TAU * fract(hour) : -1.03 - TAU * hour / 12.0);
 		VERTEX.xy = center + spin * (VERTEX.xy - center);
 		NORMAL.xy = spin * NORMAL.xy;
-		if (key == 2) { VERTEX.z += 0.006; }
+		if (minutes) { VERTEX.z += 0.006; }
 	} else if (key == 3 || key == 4) {
 		// Fish weather vanes over the town clock and grain silo.
 		vec2 pole = key == 3 ? vec2(0.0, 1.48) : vec2(1.77, -1.778);
@@ -79,7 +80,9 @@ void vertex() {
 	}
 }
 
+#include "res://scripts/harbor/gouache.gdshaderinc"
+
 void fragment() {
-	ALBEDO = COLOR.rgb * .94;
+	ALBEDO = painted(COLOR.rgb, UV, UV2) * .94;
 	ROUGHNESS = .36;
 }

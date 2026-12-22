@@ -61,8 +61,8 @@ func _chair(x: float, z: float, tint: Color, action := "sit", ru := "Сесть 
 		for end in [-1,1]:
 			m.disk(x+side*0.302,0.02,z+end*0.27,0.05,0.435,WALNUT,0.068)
 		m.disk(x+side*0.302,0.44,z-0.31,0.05,0.536,WOOD)
-	m.box(Vector3(x,0.406,z),Vector3(0.85,0.106,0.757),WOOD)
-	m.box(Vector3(x,0.493,z),Vector3(0.792,0.097,0.708),tint)
+	m.box(Vector3(x,0.406,z),Vector3(0.85,0.106,0.757),_finish(WOOD,Finish.GRAIN))
+	m.box(Vector3(x,0.493,z),Vector3(0.792,0.097,0.708),_finish(tint,Finish.QUILT))
 	m.box(Vector3(x,0.908,z-0.31),Vector3(0.866,0.324,0.137),tint)
 	m.rod(Vector3(x,0.92,z-0.246),Vector3(x,0.92,z-0.221),0.075,HONEY)
 	_seat(Vector3(x,0.54,z+0.07),0,Vector2(x,z+0.97),ru,en,action)

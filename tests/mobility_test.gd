@@ -153,6 +153,42 @@ func _count(prefix: String) -> int:
 	return result
 
 
+func _test_driver() -> void:
+	# В белом кабриолете должна быть та же трёхцветная кошка, что и на улице.
+	var look := Cat.portrait("calico", true)
+	var shell := Mobility.Models.make("convertible", Color.WHITE)
+	var head := Transform3D.IDENTITY
+	var eyes := Transform3D.IDENTITY
+	var car := Transform3D.IDENTITY
+	for group in mobility._batch._groups.values():
+		if group.mesh.visible_instance_count != 1:
+			continue
+		if group.mesh.mesh == look.head:
+			head = group.poses[0]
+		if group.mesh.mesh == look.eyes:
+			eyes = group.poses[0]
+		if group.mesh.mesh == shell:
+			car = group.poses[0]
+	_check(head != Transform3D.IDENTITY and eyes != Transform3D.IDENTITY, "driver has pedestrian coat and eyes")
+	_check(eyes.is_equal_approx(head.translated_local(Vector3.UP * 0.015)), "driver eyes follow head")
+	var local := car.orthonormalized().affine_inverse() * head
+	var bounds: AABB = local * look.head.get_aabb()
+	_check(head.basis.get_scale().is_equal_approx(Vector3.ONE * Cat.SIZE), "driver keeps pedestrian size")
+	_check(bounds.size.x < shell.get_aabb().size.x * car.basis.x.length() and absf(local.origin.z) < 0.19
+			and local.origin.y > 0.8 and local.origin.y < 1.0, "driver fits cockpit above windscreen")
+	for kind in ["car", "taxi", "police", "sport", "convertible", "bus", "truck", "van", "mail",
+			"ambulance", "cargo", "empty", "fire", "boat", "yacht"]:
+		var seated := Mobility.driver_pose(kind)
+		_check(seated.basis.is_equal_approx(local.basis), "same driver proportions / " + kind)
+		if kind in ["boat", "yacht"]:
+			continue
+		var body := Mobility.Models.make(kind, Color.WHITE).get_aabb()
+		_check(body.size.x * Mobility.CITY_BODY.x < 1.2, "oncoming vehicles clear each other / " + kind)
+		_check(body.size.x * Mobility.EXPRESS_BODY.x < 0.6, "express lanes clear each other / " + kind)
+		if kind != "convertible":
+			_check((seated * look.head.get_aabb()).end.y < body.end.y, "ears inside cabin / " + kind)
+
+
 func _test_traffic() -> void:
 	var route: Array = world.paths.road_route([23 * W + 3], {23 * W + 41: true})
 	for kind in D.SERVICE_COLORS.keys() + ["car", "convertible", "sport", "cargo"]:
@@ -160,9 +196,10 @@ func _test_traffic() -> void:
 		vehicle.k = 3 * world.cars.size()
 		world._car_pos(vehicle)
 		world.cars.append(vehicle)
-	var driver := {"id": 10, "color": "calico", "state": "drive"}
-	var car: Dictionary = world.cars[8]
+	var driver := {"id": 10, "color": "calico", "state": "drive", "sex": "female"}
+	var car: Dictionary = world.cars.filter(func(c): return c.kind == "convertible").front()
 	car.cat = driver
+	car.color = "ffffff"
 	world.dark = 0.4
 	world.street_parked = [{"id": 2, "car_tile": 23 * W + 40, "car_dir": "l", "car": "ee8822"}]
 	world.lot_colors = {22 * W + 7: D.CAR_COLORS.slice(0, 4), 21 * W + 10: D.CAR_COLORS}
@@ -172,6 +209,7 @@ func _test_traffic() -> void:
 	stage.camera.position = center + Vector3(1, 4, 7)
 	stage.camera.look_at(center)
 	mobility.sync(0.1)
+	_test_driver()
 	_check(is_same(mobility.pick(stage.camera.unproject_position(center + Vector3.UP * 0.44)), car), "screen picks original car")
 	_check(mobility.pick(Vector2(-1000, -1000)) == null, "empty screen")
 	_check(_count("traffic") == 4 and _count("gate") == 2 and _count("boom") == 2, "road controls")
@@ -181,6 +219,14 @@ func _test_traffic() -> void:
 	var nodes := mobility.get_child_count()
 	mobility.sync(0.1)
 	_check(mobility.get_child_count() == nodes, "mesh reuse")
+	var closed := _count("glass_car")
+	car.hw = true
+	mobility.sync(0)
+	_check(_count("glass_car") == closed + 1 and _count("driver_head_calico") == 0, "express windshield")
+	car.hw = false
+	mobility.sync(0)
+	_check(_count("glass_car") == closed and _count("driver_head_calico") == 1, "driver back on city street")
+	_test_driver()
 	world.cars[-1].dropped = true
 	mobility.sync(0)
 	_check(_count("cargo") == 0 and _count("empty") == 1, "unloaded truck")

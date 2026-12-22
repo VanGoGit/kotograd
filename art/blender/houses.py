@@ -44,7 +44,7 @@ def _fish(m, x, y, z, scale, color):
 def _door(m, glass, x, floor, z, color):
     m.prism(_arch(x, floor, .87, 1.53), z-.015, z+.064, MILK)
     m.prism(_arch(x, floor, .72, 1.455), z+.06, z+.094, INK)
-    m.prism(_arch(x, floor, .63, 1.405), z+.09, z+.112, color)
+    m.prism(_arch(x, floor, .63, 1.405), z+.09, z+.112, color, texture='boards')
     m.tube((x, floor+1.02, z+.107), (x, floor+1.02, z+.14), .196, CREAM, n=10)
     glass.face([(x+.14*cos(i*pi/5), floor+1.02+.14*sin(i*pi/5), z+.145) for i in range(10)], GLASS)
     m.tube((x+.2, floor+.60, z+.1), (x+.2, floor+.60, z+.18), .052, SUN, n=7)
@@ -58,7 +58,7 @@ def _hip(m, z, y, w, d, top, upper_w, upper_d, color):
     a = rim(w, y, d)
     b = rim(upper_w, top, upper_d)
     for i in range(4):
-        m.face([a[i-1], a[i], b[i], b[i-1]], color)
+        m.face([a[i-1], a[i], b[i], b[i-1]], color, texture='tiles')
     m.face(b, color)
 
 
@@ -87,8 +87,8 @@ def _clock(m):
 
 def _hall(m, glass):
     # Broad wings under a shallow terracotta roof.
-    m.box((0, 1.42, -.14), (5.66, 2.84, 3.94), MELON, .095)
-    m.box((0, .23, -.14), (5.81, .46, 4.06), SEA, .065)
+    m.box((0, 1.42, -.14), (5.66, 2.84, 3.94), MELON, .095, texture='plaster')
+    m.box((0, .23, -.14), (5.81, .46, 4.06), SEA, .065, texture='brick')
     m.box((0, .49, -.14), (5.87, .125, 4.11), CREAM)
     m.box((0, 2.67, -.14), (5.94, .22, 4.19), CREAM, .052)
     m.box((0, 2.81, -.14), (6.1, .14, 4.32), BRICK)
@@ -106,13 +106,13 @@ def _hall(m, glass):
         m.tube((s*3.06, 2.87, -2.32), (s*1.80, 3.68, -.75), .068, '#f77a50', n=6)
 
     # Stepped portal, double doors, fanlight and gilded sign.
-    m.box((0, 2.2, 1.48), (2.12, 4.4, 1.86), CREAM, .10)
+    m.box((0, 2.2, 1.48), (2.12, 4.4, 1.86), CREAM, .10, texture='plaster')
     for i in range(3):
         m.box((0, .065+i*.13, 2.58-i*.125), (2.54-.1*i, .13, 1.06-.18*i), CREAM, .035)
     for s in (-1, 1):
         _window(m, glass, -s*1.72, 3.17, 1.06, .735, .995, s*pi/2, MELON)
     m.prism(_arch(0, .38, 1.43, 2.13), 2.40, 2.51, DEEP)
-    m.prism(_arch(0, .38, 1.22, 2.02), 2.50, 2.55, SEA)
+    m.prism(_arch(0, .38, 1.22, 2.02), 2.50, 2.55, SEA, texture='boards')
     glass.face([(x, y, 2.566) for x, y in _arch(0, 1.78, 1.08, .57)], GLASS)
     m.box((0, 1.79, 2.575), (1.24, .08, .052), DEEP)
     m.box((0, 1.38, 2.58), (.062, 1.97, .056), DEEP)
@@ -150,12 +150,12 @@ def _house(m, glass, tall):
     outline = [(-x, y) for x, y in profile[:0:-1]] + profile
     eave = 2.26 if tall else 1.98
     m.prism([(-1.22, 0), (1.22, 0), (1.22, eave)] + outline[-2:0:-1] +
-            [(-1.22, eave)], -1.08, 1.08, wall)
+            [(-1.22, eave)], -1.08, 1.08, wall, texture='plaster')
     m.box((0, .11, 0), (2.51, .22, 2.24), edge, .034)
     # Bent roof boards, with a narrow painted lip along the cut edge.
     for z, d, offset, tint in ((0, 2.56, .02, edge), (0, 2.605, .13, roof), (1.321, .06, .067, CREAM)):
         m.prism([(x, y+offset-.083) for x, y in outline] +
-                [(x, y+offset+.083) for x, y in reversed(outline)], z-d*.5, z+d*.5, tint)
+                [(x, y+offset+.083) for x, y in reversed(outline)], z-d*.5, z+d*.5, tint, texture='tiles' if tint == roof else None)
     for x, y in outline[1:-1]:
         m.tube((x, y+.191, -1.32), (x, y+.191, 1.32), .059, cap, n=6)
     for s in (-1, 1):
@@ -185,7 +185,7 @@ def _house(m, glass, tall):
         m.oval((cx, .715, 1.287), (.15, .115, .12), LEAF, n=6, rings=3)
         m.oval((cx, .796+(j%2)*.06, 1.31), (.088, .09, .09),
                SUN if j%2 else '#ee626d', n=5, rings=3)
-    m.box((-.89*side, 2.39, -.78), (.358, .96, .36), wall, .035)
+    m.box((-.89*side, 2.39, -.78), (.358, .96, .36), wall, .035, texture='brick')
     m.box((-.89*side, 2.86, -.78), (.456, .18, .45), edge, .032)
 
 
@@ -198,18 +198,40 @@ def _awning(m, angle, z, width, reach, color, stripes):
         a = (2.12, z-.02)
         for b in [(2.07, z+reach*.56), (1.96, z+reach*.88), (1.79, z+reach)]:
             m.face([_on_wall(u, y, d, angle) for u, (y, d) in
-                    [(x, b), (x+w, b), (x+w, a), (x, a)]], tint)
+                    [(x, b), (x+w, b), (x+w, a), (x, a)]], tint, texture='canvas')
             a = b
         shape = [(x, 1.80), (x, 1.727), (x+w*.21, 1.657), (x+w*.5, 1.632),
                  (x+w*.79, 1.657), (x+w, 1.727), (x+w, 1.80)]
         start = len(m.vertices)
-        m.prism(shape, z+reach-.035, z+reach+.009, tint, rot=(0, angle, 0))
+        m.prism(shape, z+reach-.035, z+reach+.009, tint, rot=(0, angle, 0), texture='canvas')
         m.tag(start, 5 if angle == 0 else 6)
 
 
-def _store(m, glass, wall, trim, stripe):
-    m.box((0, 1.075, -.13), (2.46, 2.15, 2.06), wall, .074)
-    m.box((0, .146, -.13), (2.55, .292, 2.15), trim, .042)
+def _medallion(m, trim, emblem):
+    """Enamel on the door side of the awning. Leave the round window clear."""
+    x, y = 1.275, 1.359
+    m.box((x, 1.87, 1.063), (.054, .061, .437), DEEP)
+    m.box((x, 1.969, .91), (.054, .255, .053), DEEP)
+    m.box((x, 1.691, 1.238), (.043, .361, .043), SUN)
+    m.tube((x,y,1.193), (x,y,1.265), .221, SUN, n=14)
+    m.tube((x,y,1.26), (x,y,1.28), .185, trim, n=14)
+    if emblem == 'coffee':
+        m.oval((x,y,1.28), (.092,.136,.013), CREAM, 9, 4, rot=(0,0,-.55))
+        m.tube((x-.055,y-.113,1.294), (x+.055,y+.113,1.294), .014, trim, n=5)
+    elif emblem == 'bread':
+        m.oval((x,y,1.28), (.144,.082,.016), MELON, 10, 4)
+        for i in (-1,0,1):
+            m.box((x+i*.062,y+.02,1.297), (.021,.076,.008), BRICK, rot=(0,0,-.37))
+    else:
+        # A button with contrasting thread.
+        m.tube((x,y,1.278), (x,y,1.292), .127, MILK, n=12)
+        for s in (-1,1):
+            m.box((x,y,1.301), (.027,.171,.011), CORAL, rot=(0,0,s*pi/4))
+
+
+def _store(m, glass, wall, trim, stripe, emblem):
+    m.box((0, 1.075, -.13), (2.46, 2.15, 2.06), wall, .074, texture='plaster')
+    m.box((0, .146, -.13), (2.55, .292, 2.15), trim, .042, texture='brick')
     m.box((0, .315, -.13), (2.60, .07, 2.20), CREAM)
     for s in (-1, 1):
         _window(m, glass, s*.55, .65, 1.16, .86, 1.16, pi)
@@ -217,14 +239,15 @@ def _store(m, glass, wall, trim, stripe):
     _window(m, glass, -.13, .60, 1.23, 1.47, 1.17, -pi/2)
     _door(m, glass, .68, .132, .9, trim)
     _window(m, glass, -.466, .58, .90, 1.25, 1.16, frame=MILK)
-    m.box((-.466, .65, 1.094), (1.46, .10, .444), trim, .039)
+    m.box((-.466, .65, 1.094), (1.46, .10, .444), trim, .039, texture='wood')
     m.box((0, 2.099, -.13), (2.71, .16, 2.34), trim, .04)
     _awning(m, 0, .90, 2.62, .60, stripe, 9)
     _awning(m, -pi/2, 1.23, 1.93, .295, stripe, 7)
+    _medallion(m, trim, emblem)
 
 
 def _cafe(m, glass):
-    _store(m, glass, MINT, DEEP, CORAL)
+    _store(m, glass, MINT, DEEP, CORAL, 'coffee')
     m.box((0, 2.236, -.13), (2.89, .175, 2.47), CORAL, .075)
     m.box((0, 2.338, -.13), (2.73, .071, 2.33), MILK)
     for x in (-.834, -.128):
@@ -279,27 +302,27 @@ def _cafe(m, glass):
 
 
 def _bakery(m, glass):
-    _store(m, glass, MELON, BRICK, SUN)
+    _store(m, glass, MELON, BRICK, SUN, 'bread')
     # A long, scored loaf forms the entire barrel roof.
     m.box((0, 2.201, -.13), (2.81, .131, 2.46), CREAM, .045)
     loaf = [(-1.30, 2.2), (1.30, 2.2), (1.409, 2.52), (1.327, 2.73),
             (1.125, 2.86), (.81, 2.93), (-.81, 2.93), (-1.125, 2.86),
             (-1.327, 2.73), (-1.409, 2.52)]
-    m.prism(loaf, -1.32, 1.085, '#d97933', .077)
+    m.prism(loaf, -1.32, 1.085, '#d97933', .077, texture='stone')
     for s in (-1, 0, 1):
         m.oval((s*.508, 2.92, -.118), (.138, .046, .827), MELON,
                n=9, rings=4, rot=(0, .27, 0))
         m.oval((-.469+s*.368, .794, 1.169), (.169, .131, .131), '#d97933', n=8, rings=4)
-    m.box((-.94, 2.924, -.81), (.393, .94, .398), BRICK, .04)
+    m.box((-.94, 2.924, -.81), (.393, .94, .398), BRICK, .04, texture='brick')
     m.box((-.94, 3.389, -.81), (.54, .225, .533), CORAL, .05)
-    m.box((0, 2.555, 1.111), (1.82, .528, .126), BRICK, .053)
+    m.box((0, 2.555, 1.111), (1.82, .528, .126), BRICK, .053, texture='wood')
     _fish(m, 0, 2.554, 1.187, .965, CREAM)
     for s in (-1, 1):
         m.box((s*.694, 2.55, 1.178), (.135, .135, .056), SUN, rot=(0, 0, pi/4))
 
 
 def _shop(m, glass):
-    _store(m, glass, '#9ccfe4', SEA, SEA)
+    _store(m, glass, '#9ccfe4', SEA, SEA, 'button')
     m.box((0, 2.246, -.13), (2.86, .164, 2.41), MILK, .054)
     m.box((0, 2.352, -.13), (2.678, .113, 2.292), SEA, .04)
     # Yarn with two knitting needles. Wide overlapping wraps read from above.
@@ -332,13 +355,13 @@ def _farm(m, glass):
     x = -1.05
     slope = [(-1.91, 1.84), (-1.285, 2.946), (0, 3.459), (1.285, 2.946), (1.91, 1.84)]
     m.prism([(x-1.64, 0), (x+1.64, 0), (x+1.64, 2.333)] +
-            [(x+u, y) for u, y in slope[-2:0:-1]] + [(x-1.64, 2.333)], -2.65, .88, CORAL)
-    m.box((x, .143, -.886), (3.365, .286, 3.634), BRICK, .037)
+            [(x+u, y) for u, y in slope[-2:0:-1]] + [(x-1.64, 2.333)], -2.65, .88, CORAL, texture='boards')
+    m.box((x, .143, -.886), (3.365, .286, 3.634), BRICK, .037, texture='brick')
     for z, depth, tint, offset in [(-.89, 4.04, DEEP, .02), (-.89, 4.065, SEA, .144),
                                     (1.171, .115, CREAM, .081), (-2.927, .115, CREAM, .081)]:
         profile = [(x+u, y+offset-.112) for u, y in slope]
         profile += [(x+u, y+offset+.112) for u, y in reversed(slope)]
-        m.prism(profile, z-depth/2, z+depth/2, tint)
+        m.prism(profile, z-depth/2, z+depth/2, tint, texture='tiles' if tint == SEA else None)
     for u, y in slope[1:-1]:
         m.tube((x+u, y+.216, -2.965), (x+u, y+.216, 1.213), .084, '#32aba0', n=7)
     for s in (-1, 1):

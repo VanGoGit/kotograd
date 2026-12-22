@@ -5,6 +5,7 @@ const D = preload("res://scripts/defs.gd")
 const Terrain = preload("res://scripts/harbor/terrain.gd")
 const Studio = preload("res://scripts/harbor/studio.gd")
 const W := D.W
+const LANDMARKS := ["school","hospital","hotel","cinema","library","station","lifeguard","post","police","fire"]
 
 class Stage extends Node3D:
 	var camera := Camera3D.new()
@@ -25,16 +26,41 @@ func check(ok: bool, message: String) -> void:
 		push_error(message)
 
 
+func _print(key: String) -> void:
+	var mesh := Studio.mesh(key)
+	check(mesh != null, "Missing textured mesh / " + key)
+	if not mesh:
+		return
+	var arrays := mesh.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_TEX_UV] == null or arrays[Mesh.ARRAY_TEX_UV2] == null:
+		check(false, "Missing brush coordinates / " + key)
+		return
+	var cells: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var printed := false
+	for i in cells.size():
+		if cells[i].x < 0.1:
+			continue
+		var center := (cells[i] * 4.0 - Vector2(0.5, 0.5))
+		if not uv[i].is_finite() or center.distance_to(center.round()) > 0.01:
+			check(false, "Invalid print coordinates / " + key)
+			return
+		printed = true
+	check(printed, "No printed faces / " + key)
+
+
 func _studio(library: Terrain.Models) -> void:
 	var total := 0
-	for kind in ["townhall","farm","house","house_1","cafe","bakery","shop","lantern"]:
+	for kind in LANDMARKS + ["townhall","farm","house","house_1","cafe","bakery","shop","lantern"]:
 		var glass := Studio.mesh(kind + "_glass")
 		check(glass != null, "Missing windows / " + kind)
 		if not glass:
 			continue
 		var colors: PackedColorArray = glass.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		check(not colors.is_empty() and colors[0].a < 0.99, "Pane tags / " + kind)
-	for kind in ["townhall","farm","house","cafe","bakery","shop","pier","fountain",
+	for kind in LANDMARKS + ["cat_head","cat_jacket","townhall","farm","house","cafe","bakery","shop","pier","palm","bench","jacaranda"]:
+		_print(kind)
+	for kind in LANDMARKS + ["townhall","farm","house","cafe","bakery","shop","pier","fountain",
 			"bench","cattree","flowers","lantern","palm","wildpalm","jacaranda","agave","rock","umbrella","domino"]:
 		for style in (4 if kind in Terrain.Models.VARIED else 1):
 			var obj := library.model(kind, style)

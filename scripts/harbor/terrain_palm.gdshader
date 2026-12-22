@@ -11,7 +11,9 @@ void vertex() {
 	VERTEX.y += bend * (0.044 + 0.05 * abs(wind)) * sin(VERTEX.x * 2.2 + TIME * 3.2);
 }
 
+#include "res://scripts/harbor/gouache.gdshaderinc"
+
 void fragment() {
-	ALBEDO = COLOR.rgb * .94;
+	ALBEDO = painted(COLOR.rgb, UV, UV2) * .94;
 	ROUGHNESS = .33;
 }

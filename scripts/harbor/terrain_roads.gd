@@ -6,9 +6,10 @@ const Attractions = preload("res://scripts/island/attractions.gd")
 const Shapes = Props.Shapes
 const PAVING := ["road", "path", "blvd", "flamingotile", "pawtile", "highway", "rail", "crossing"]
 const DIRECTIONS := [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT]
-const TAR := Color("42556a")
+# Альфа хранит тип покрытия для terrain_street. Разметку рисуем без фактуры.
+const TAR := Color("42556a", 0.25)
 const EDGE := Color("9b857b")
-const CONCRETE := Color("e2cab0")
+const CONCRETE := Color("e2cab0", 0.5)
 const LIGHT := Color("fff5d8")
 const YELLOW := Color("ffbf51")
 const BLUE := Color("33797d")
@@ -106,6 +107,7 @@ static func _sandstone(m: Shapes, variant: int) -> void:
 			var left := maxf(-1.6, (k - slots * 0.5) * 1.06667) + 0.013
 			var right := minf(1.6, (k+1 - slots * 0.5) * 1.06667) - 0.013
 			var shade: Color = tones[(k+row*3+variant*(row+1))%4]
+			shade.a = 0.5
 			var a := Vector3(left,0.096,bottom)
 			var b := Vector3(right,0.096,bottom)
 			var c := Vector3(right,0.096,top)
@@ -371,7 +373,7 @@ func sidewalk(mask: int) -> Shapes:
 			var w := WALK if col else 2.0*WALK_INNER
 			var d := WALK if row else 2.0*WALK_INNER
 			m.box(Vector3(x,0.03,z), Vector3(w,0.11,d), EDGE)
-			_stripe(m,x,z,w-0.017,d-0.017,RISE,CONCRETE if col and row else Color("efd6b7"))
+			_stripe(m,x,z,w-0.017,d-0.017,RISE,CONCRETE if col and row else Color("efd6b7",0.5))
 	sidewalks[mask] = m
 	return m
 

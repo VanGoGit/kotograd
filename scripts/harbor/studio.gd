@@ -3,6 +3,7 @@ extends RefCounted
 ## belongs in town. Instances, construction previews and citizens share it.
 const SCENE = preload("res://assets/promenade.glb")
 const MATTE = preload("res://scripts/harbor/cel.gdshader")
+const PRINTS = preload("res://assets/gouache.png")
 static var shared: ShaderMaterial
 static var cartoon: ShaderMaterial
 static var originals := {}
@@ -11,8 +12,7 @@ static var variations := {}
 
 static func ink() -> ShaderMaterial:
 	if cartoon == null:
-		cartoon = ShaderMaterial.new()
-		cartoon.shader = preload("res://scripts/harbor/ink.gdshader")
+		cartoon = painted(preload("res://scripts/harbor/ink.gdshader"))
 	return cartoon
 
 
@@ -21,6 +21,8 @@ static func painted(shader: Shader = MATTE) -> ShaderMaterial:
 		return shared
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
+	if shader != preload("res://scripts/harbor/terrain_windows.gdshader"):
+		mat.set_shader_parameter("gouache", PRINTS)
 	if shader == MATTE:
 		shared = mat
 	return mat

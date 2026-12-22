@@ -3,7 +3,7 @@ extends Node3D
 ## автобус KotoWorld, а маршрут катера огибает текущий, изменяемый берег.
 const D = preload("res://scripts/defs.gd")
 const I18n = preload("res://scripts/i18n.gd")
-const Vehicle = preload("res://scripts/island/vehicle_models.gd")
+const Vehicle = preload("res://scripts/harbor/mobility_vehicle.gd")
 const Rail = preload("res://scripts/harbor/mobility_rail.gd")
 const HINTS := {
 	"car": ["Автомобиль · WASD или стрелки", "Car · WASD or arrow keys"],

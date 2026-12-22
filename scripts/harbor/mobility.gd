@@ -3,10 +3,13 @@ extends "res://scripts/harbor/mobility_ride.gd"
 ## встречу новосёла по событию заселения, не меняя распорядок жителя.
 const Batch = preload("res://scripts/harbor/mobility_batch.gd")
 const Signals = preload("res://scripts/harbor/mobility_signals.gd")
-const Civic = preload("res://scripts/island/civic.gd")
+const Passenger = preload("res://scripts/harbor/people_actor.gd")
+const Models = preload("res://scripts/harbor/mobility_models.gd")
 const SEA := -0.44
 const ANGLE := {"r": PI / 2, "l": -PI / 2, "d": 0.0, "u": PI}
 const SHORT := ["taxi", "police", "sport", "car", "convertible"]
+const CITY_BODY := Vector3(1.30, 1.0, 1.0)
+const EXPRESS_BODY := Vector3(0.63, 0.68, 0.932)
 const HEADLIGHT := Color("fff7a4")
 const STOP := Color("ff3936")
 const BLUE := Color("45adff")
@@ -17,7 +20,7 @@ var _pier_version := -1
 var _pier := -1
 var _voyage_pier := -1
 var _ferry: Node3D
-var _passenger: Civic.Cat
+var _passenger: Passenger
 var _waterway := Curve3D.new()
 var _passage := 0.0
 var _arrivals := []
@@ -40,6 +43,8 @@ func sync(delta: float) -> void:
 	_railway(delta)
 	_aircraft()
 	_boats()
+	if mode == "boat":
+		_batch.draw("foam", _driver.transform.scaled_local(Vector3.ONE * 1.15))
 	_ferry_tick(delta)
 	_batch.flush()
 
@@ -50,7 +55,8 @@ func pick(screen: Vector2) -> Variant:
 	var selection = null
 	for car in world.cars:
 		var at: Vector3 = stage.at(Vector2(car.px, car.py))
-		var point := at + Vector3.UP * 0.437
+		var narrow: bool = car.get("hw", false)
+		var point := at + Vector3.UP * (0.445 if narrow else 0.665)
 		if camera.is_position_behind(point) or _far(at):
 			continue
 		var forward := Vector3.BACK.rotated(Vector3.UP, _turn(car, car.route))
@@ -58,7 +64,8 @@ func pick(screen: Vector2) -> Variant:
 		var a := camera.unproject_position(point + nose)
 		var b := camera.unproject_position(point - nose)
 		var center := camera.unproject_position(point)
-		var radius := maxf(8.0, center.distance_to(camera.unproject_position(point + camera.basis.x * 0.542)))
+		var reach := 0.435 if narrow else 0.685
+		var radius := maxf(8.0, center.distance_to(camera.unproject_position(point + camera.basis.x * reach)))
 		var dist := screen.distance_to(Geometry2D.get_closest_point_to_segment(screen, a, b))
 		if dist > radius:
 			continue
@@ -118,34 +125,55 @@ func _surface(p: Vector3, yaw: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw), p)
 
 
+## Различается только место за рулём. Уши, мордочка и лапы сохраняют
+## масштаб пешехода, даже если у кузова свои пропорции.
+static func driver_pose(kind: String) -> Transform3D:
+	var at := Vector3(0, 0.885, -0.038)
+	match kind:
+		"convertible":
+			at = Vector3(0, 0.885, -0.084)
+		"sport":
+			at = Vector3(0, 0.83, -0.068)
+		"bus":
+			at = Vector3(0, 0.936, 0.568)
+		"boat", "yacht":
+			at = Vector3(0, 0.785, -0.368)
+		_:
+			if kind not in SHORT:
+				at = Vector3(0, 0.936, 0.55)
+	return Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * Passenger.SIZE), at)
+
+
+func _windshield(kind: String, pose: Transform3D) -> void:
+	if kind == "convertible":
+		return
+	var shape := kind if kind in ["sport", "bus"] else ("car" if kind in SHORT else "truck")
+	_batch.draw("glass_" + shape, pose)
+
+
 func _traffic(car: Dictionary) -> void:
 	var p: Vector3 = stage.at(Vector2(car.px, car.py))
 	if _far(p):
 		return
-	var pose := _surface(p, _turn(car, car.route))
-	if car.get("hw", false):
-		# В классике расстояние между полосами попутного движения — 3 пикселя.
-		pose = pose.scaled_local(Vector3(0.649, 0.849, 0.932))
+	var frame := _surface(p, _turn(car, car.route))
+	var narrow: bool = car.get("hw", false)
+	var pose := frame.scaled_local(EXPRESS_BODY if narrow else CITY_BODY)
 	var kind: String = "empty" if car.kind == "cargo" and car.get("dropped", false) else car.kind
+	# На четырёхполосной магистрали на машину отведено всего 0,6 м.
+	# Закрываем верх и показываем отражение в стекле, как при виде с карты.
+	if narrow and kind == "convertible":
+		kind = "car"
 	_batch.draw(kind, pose, Color(car.color))
 	var short := kind in SHORT
-	if not stage.overview and p.distance_squared_to(stage.focus) < 1444:
+	if not narrow and not stage.overview and p.distance_squared_to(stage.focus) < 1444:
 		var fur: String = car.cat.color if car.cat != null else ["ginger", "gray", "white", "tabby"][kind.length() % 4]
-		var at := Vector3(0.135, 0.618, 0.354) if short else Vector3(0.147, 0.67, 0.885)
-		var scale_head := 0.526
-		if kind == "convertible":
-			at = Vector3(0, 0.737, -0.04)
-			scale_head = 1.126
-		elif kind == "sport":
-			at.y = 0.512
-		elif kind == "bus":
-			at.z = 0.949
-		var head := pose.translated_local(at).scaled_local(Vector3.ONE * scale_head)
-		_batch.draw("head", head, Color(D.CAT_COLORS.get(fur, D.CAT_COLORS.ginger).a))
+		_batch.driver(frame * driver_pose(kind), fur, car.cat != null and car.cat.get("sex") == "female")
+	else:
+		_windshield(kind, pose)
 	if kind in ["police", "ambulance", "fire"]:
 		var left := int(world.anim_time * 4) % 2 == 0
 		for s in [-1, 1]:
-			var light := Vector3(0.151 * s, 0.904 if short else 0.934, -0.061 if short else 0.657)
+			var light := Vector3(0.151 * s, 1.471 if short else 1.53, -0.061 if short else 0.657)
 			_lamp(pose, light, Vector3(0.241, 0.116, 0.14), STOP if (s < 0) == left else BLUE)
 	var length := 0.823 if short else 1.053
 	if world.dark > 0.1:
@@ -161,7 +189,10 @@ func _parked() -> void:
 		var tile := Vector2(c.car_tile % D.W, c.car_tile / D.W)
 		var p: Vector3 = stage.at(tile * D.T + Vector2(8, 8) + world.LANE[c.car_dir])
 		if not _far(p):
-			_batch.draw(world.car_model(c), _surface(p, ANGLE[c.car_dir]), Color(c.car))
+			var kind: String = world.car_model(c)
+			var pose := _surface(p, ANGLE[c.car_dir]).scaled_local(CITY_BODY)
+			_batch.draw(kind, pose, Color(c.car))
+			_windshield(kind, pose)
 	for lot in world.lot_colors:
 		if not world.is_ready(lot):
 			continue
@@ -175,12 +206,13 @@ func _parked() -> void:
 			var side := 1 if k / count % 2 else -1
 			var off := float(k % count) - float(count - 1) * 0.5
 			var local := Vector3(off, 0.13 + 1.11 * (k / 10), side * 1.28)
-			var scale_car := Vector3.ONE
+			var scale_car := Vector3(1.0, 0.68, 1.0)
 			if not garage:
 				local = Vector3(off * 3 / count, 0.11, side * 0.76)
-				scale_car = Vector3(minf(0.864, 3.0 / count), 0.843, 0.823)
+				scale_car = Vector3(minf(0.864, 3.0 / count), 0.64, 0.823)
 			var pose := base.translated_local(local).rotated_local(Vector3.UP, PI if side > 0 else 0.0)
 			_batch.draw("car", pose.scaled_local(scale_car), Color(colors[k]))
+			_windshield("car", pose.scaled_local(scale_car))
 
 
 func _railway(delta: float) -> void:
@@ -306,8 +338,8 @@ func _boats() -> void:
 		var pose := Transform3D(axes, p)
 		_batch.draw(bt.kind, pose, Color(bt.col))
 		if bt.cat:
-			var seat := pose.translated_local(Vector3(0, 0.606, -0.368))
-			_batch.draw("head", seat.scaled_local(Vector3.ONE * 1.381), world.boats._fur(bt))
+			var coats := D.CAT_COLORS.keys()
+			_batch.driver(pose * driver_pose(bt.kind), coats[bt.home % coats.size()])
 		if moving:
 			var wake := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, SEA + 0.049, p.z))
 			_batch.draw("foam", wake.scaled_local(Vector3(1, 1, 1 + sin(wave * 3) * 0.099)))
@@ -368,13 +400,11 @@ func _ferry_route(pier: int) -> void:
 
 func _welcome() -> void:
 	if _ferry == null:
-		var builder := Civic.new()
-		_ferry = builder.make_ferry()
-		builder.remove_child(_ferry)
-		builder.free()
+		_ferry = Node3D.new()
+		Models.attach(_ferry, "ferry").rotation.y = PI / 2
 		add_child(_ferry)
 	var newcomer: Dictionary = _arrivals.front()
-	_passenger = Civic.Cat.new()
+	_passenger = Passenger.new()
 	_ferry.add_child(_passenger)
 	_passenger.setup(newcomer.color, Color(D.CAR_COLORS[newcomer.id % D.CAR_COLORS.size()]))
 	_passenger.position = Vector3(0.61, 0.48, 0)

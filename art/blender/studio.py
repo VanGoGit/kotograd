@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 from kit import Part
-import jetty, houses, cats, park, scratcher
+import jetty, houses, cats, park, scratcher, landmarks, vehicles, gouache
 
 
 SQUARE = {
@@ -71,7 +71,7 @@ def display(scene, paint):
             space.region_3d.view_location = Vector((.05, 0, 1.95))
 
 
-def make_studio():
+def make_studio(texture_path):
     scene = bpy.context.scene
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.object.delete()
@@ -84,32 +84,33 @@ def make_studio():
     colors.layer_name = 'Paint'
     colors.location = (-350, 260)
     paint.node_tree.links.new(colors.outputs['Color'], shader.inputs['Base Color'])
+    printed = gouache.preview(paint, gouache.bake(texture_path))
     parts = {}
 
     def kit(name):
         return parts.setdefault(name, Part(name.endswith('_glass')))
 
-    for module in (houses, jetty, park, cats, scratcher):
+    for module in (houses, jetty, park, cats, scratcher, landmarks, vehicles):
         module.build(kit)
 
     # Store alternate models on shelves behind the plaza. The game uses
     # only local mesh coordinates, so moving a model here is harmless.
     groups = {}
-    shelf = 0
+    shelves = {}
     for key, part in parts.items():
         name = key.removesuffix('_glass')
         group = 'Mayor' if name.startswith('cat_') and name in SQUARE else name
         if group not in groups:
             groups[group] = bpy.data.collections.new(group)
             scene.collection.children.link(groups[group])
-        obj = part.finish(key, groups[group], paint)
+        obj = part.finish(key, groups[group], printed if any(part.prints) else paint)
         obj['game_asset'] = True
         if name in SQUARE:
             obj.location = SQUARE[name]
         else:
-            obj.location = ((shelf % 8 - 3.5)*4, 13 + (shelf // 8)*5, 0)
+            shelf = shelves.setdefault(name, len(shelves))
+            obj.location = ((shelf % 10 - 4.5)*7, 13 + (shelf // 10)*7, 0)
             obj.hide_render = True
-            shelf += 1
     scene.view_settings.view_transform = 'Standard'
     display(scene, paint)
     bpy.context.preferences.filepaths.save_version = 0
@@ -117,17 +118,17 @@ def make_studio():
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE.parent/'Kotograd.blend'), compress=True)
 
 
+target = HERE.parents[1] / 'assets' / 'promenade.glb'
+target.parent.mkdir(exist_ok=True)
 if '--export-only' not in sys.argv:
-    make_studio()
+    make_studio(target.with_name('gouache.png'))
 models = [obj for obj in bpy.context.scene.objects if obj.get('game_asset')]
 if not models:
     raise ValueError('Open art/Kotograd.blend for --export-only')
 bpy.ops.object.select_all(action='DESELECT')
 for obj in models:
     obj.select_set(True)
-target = HERE.parents[1] / 'assets' / 'promenade.glb'
-target.parent.mkdir(exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', export_yup=True,
                           use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE',
-                          export_animations=False, export_texcoords=False, export_apply=True)
+                          export_animations=False, export_texcoords=True, export_apply=True)
 print("Packed", target, target.stat().st_size, "bytes")

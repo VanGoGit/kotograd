@@ -25,7 +25,7 @@ def ring(y, rx, rz, n, z=0.0):
 
 def band(m, lower, upper, color):
     for i in range(len(lower)):
-        m.face([lower[i-1], lower[i], upper[i], upper[i-1]], color)
+        m.face([lower[i-1], lower[i], upper[i], upper[i-1]], color, texture='twill' if color==CLOTH else None)
 
 
 def lathe(m, rows, n=12):
@@ -83,10 +83,10 @@ def head(m, pattern):
                 cut = .26 if abs(sector) in (0,12) else .58
                 p = tuple(a[k]+(d[k]-a[k])*cut for k in range(3))
                 q = tuple(b[k]+(c[k]-b[k])*cut for k in range(3))
-                m.face([a,b,q,p],FUR)
-                m.face([p,q,c,d],STRIPE)
+                m.face([a,b,q,p],FUR, texture='coat')
+                m.face([p,q,c,d],STRIPE, texture='coat')
             else:
-                m.face([a,b,c,d],color)
+                m.face([a,b,c,d],color, texture='coat' if pattern != 'bald' and color != MILK else None)
     m.face(rows[-1], FUR)
     for s in (-1,1):
         first = len(m.vertices)

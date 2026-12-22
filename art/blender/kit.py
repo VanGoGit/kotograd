@@ -11,10 +11,12 @@ class Part:
         self.vertices = []
         self.faces = []
         self.colors = []
+        self.prints = []
+        self.uv = {}
         self.windows = windows
         self.pane = 0
 
-    def _add(self, points, faces, color, bevel=0.0):
+    def _add(self, points, faces, color, bevel=0.0, texture=None):
         if bevel:
             # Work on a single solid so joined details never weld to a neighbour.
             bm = bmesh.new()
@@ -31,6 +33,7 @@ class Part:
         base = len(self.vertices)
         self.vertices.extend((x, -z, y) for x, y, z in points)
         self.faces.extend(tuple(base + v for v in face) for face in faces)
+        self.prints.extend([texture] * len(faces))
         rgb = tuple(v / 255 for v in bytes.fromhex(color.lstrip('#')))
         # An opaque shader reads a stable pane number in the alpha channel.
         alpha = (self.pane % 255) / 255 if self.windows else 1.0
@@ -42,10 +45,12 @@ class Part:
         for i in range(start, len(self.colors)):
             self.colors[i] = (*self.colors[i][:3], key / 255)
 
-    def face(self, points, color):
-        self._add(points, [range(len(points))], color)
+    def face(self, points, color, texture=None, uv=None):
+        if uv is not None:
+            self.uv[len(self.faces)] = uv
+        self._add(points, [range(len(points))], color, texture=texture)
 
-    def prism(self, profile_xy, z_back, z_front, color, bevel=0, center=(0, 0, 0), rot=(0, 0, 0)):
+    def prism(self, profile_xy, z_back, z_front, color, bevel=0, center=(0, 0, 0), rot=(0, 0, 0), texture=None):
         profile = list(profile_xy)
         if profile[0] == profile[-1]:
             profile.pop()
@@ -61,14 +66,14 @@ class Part:
         for i in range(n):
             j = (i+1) % n
             fs.append((i, j, j+n, i+n))
-        self._add(vs, fs, color, bevel)
+        self._add(vs, fs, color, bevel, texture)
 
-    def box(self, center, size, color, bevel=0, rot=(0, 0, 0)):
+    def box(self, center, size, color, bevel=0, rot=(0, 0, 0), texture=None):
         x, y, z = [v * 0.5 for v in size]
         self.prism([(-x, -y), (x, -y), (x, y), (-x, y)], -z, z, color,
-                   min(bevel, min(x, y, z) * 0.98), center, rot)
+                   min(bevel, min(x, y, z) * 0.98), center, rot, texture)
 
-    def tube(self, a, b, r, color, r2=None, n=10):
+    def tube(self, a, b, r, color, r2=None, n=10, texture=None):
         axis = (Vector(b) - Vector(a)).normalized()
         u = Vector((1, 0, 0) if abs(axis.x) < 0.95 else (0, 1, 0))
         v = axis.cross(u).normalized()
@@ -86,9 +91,9 @@ class Part:
                 fs.append((i, j, j+n, i+n))
             else:
                 fs.append((i, j, n) if r else (0, 1+j, 1+i))
-        self._add(vs, fs, color)
+        self._add(vs, fs, color, texture=texture)
 
-    def oval(self, center, radii, color, n=12, rings=6, rot=(0, 0, 0)):
+    def oval(self, center, radii, color, n=12, rings=6, rot=(0, 0, 0), texture=None):
         mat = Euler(rot).to_matrix()
         pos = Vector(center)
         x, y, z = radii
@@ -106,7 +111,7 @@ class Part:
                 fs.append((a, b, b+n, a+n))
                 a, b = a+n, b+n
             fs.append((a, b, len(vs)-1))
-        self._add(vs, fs, color)
+        self._add(vs, fs, color, texture=texture)
 
     def finish(self, name, collection, paint):
         mesh = bpy.data.meshes.new(name)
@@ -119,6 +124,8 @@ class Part:
         mesh.materials.append(paint)
         mesh.update()
         if not self.windows:
+            from gouache import unwrap
+            unwrap(self, mesh)
             soften(mesh, .64 if name.startswith('cat_') else .43)
         obj = bpy.data.objects.new(name, mesh)
         collection.objects.link(obj)

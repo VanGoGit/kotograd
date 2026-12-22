@@ -2,7 +2,7 @@ extends RefCounted
 ## Мэр занимает место в настоящем составе. Его билет живёт только до выхода,
 ## в списки жителей, работников и в файл города пассажир не добавляется.
 const D = preload("res://scripts/defs.gd")
-const Shapes = preload("res://scripts/island/shapes.gd")
+const Models = preload("res://scripts/harbor/mobility_models.gd")
 const I18n = preload("res://scripts/i18n.gd")
 var world
 var stage
@@ -220,7 +220,7 @@ func _previous_track(service: Dictionary, distance: float) -> Transform2D:
 
 func place(pose: Transform3D, delta: float) -> void:
 	if _cab == null:
-		_cab = _observation_car()
+		_cab = Models.attach(_parent, "observation")
 	_cab.transform = pose
 	_cab.show()
 	stage.mayor.position = pose * Vector3(0, 0.53, 0.125)
@@ -229,29 +229,3 @@ func place(pose: Transform3D, delta: float) -> void:
 	for arm in stage.mayor.arms:
 		arm.rotation.x = -0.721
 	stage.mayor.tail.hide()
-
-
-func _observation_car() -> MeshInstance3D:
-	# Открытая передняя площадка, чтобы мэра можно было увидеть и сверху.
-	var m := Shapes.new()
-	var navy := Color("244a75")
-	var trim := Color("fff3db")
-	var dark := Color("29334a")
-	m.box(Vector3(0, 0.309, 0), Vector3(1.981, 0.414, 2.339), navy)
-	m.box(Vector3(0, 0.512, 0), Vector3(1.914, 0.041, 2.215), Color("c48c5c"))
-	m.box(Vector3(0, 0.73, 1.073), Vector3(1.92, 0.53, 0.196), navy)
-	m.box(Vector3(0, 0.931, 1.067), Vector3(1.971, 0.091, 0.242), trim)
-	m.box(Vector3(0, 0.693, 1.179), Vector3(0.649, 0.248, 0.054), Color("ffbe37"))
-	m.box(Vector3(0, 1.023, -0.849), Vector3(1.912, 1.07, 0.473), navy)
-	m.box(Vector3(0, 1.178, -0.816), Vector3(1.928, 0.531, 0.459), Color("336884"))
-	m.box(Vector3(0, 1.603, -0.788), Vector3(2.07, 0.116, 0.857), trim)
-	for side in [-1, 1]:
-		var x: float = side * 0.914
-		m.box(Vector3(x, 0.907, 0.21), Vector3(0.079, 0.083, 1.646), trim)
-		m.box(Vector3(x, 0.587, 0.21), Vector3(0.134, 0.223, 1.648), navy)
-		m.box(Vector3(0.691 * side, 0.69, 1.196), Vector3(0.189, 0.185, 0.071), Color("fffbab"))
-		for z in [-0.71, 0.71]:
-			m.rod(Vector3(side * 0.768, 0.158, z), Vector3(x, 0.158, z), 0.16, dark, -1, 8)
-		for j in 4:
-			m.box(Vector3(x, 0.793, j * 0.438 - 0.47), Vector3(0.067, 0.267, 0.071), navy)
-	return m.instance(_parent)

@@ -95,7 +95,10 @@ func _resident(c: Dictionary, delta: float, selected: bool) -> void:
 		if selected and c.state in ["drive","ride"]:
 			var mobility = stage.get("mobility")
 			var p = mobility.vehicle_pos(c) if mobility else null
-			effects.mark(c,p if p != null else stage.at(world.cats_ai.cat_pos(c)),true,false)
+			var anchor: Vector3 = p if p != null else stage.at(world.cats_ai.cat_pos(c))
+			if c.state == "drive":
+				anchor.y += 0.34  # Сердечко должно быть выше крыши и мигалок.
+			effects.mark(c,anchor,true,false)
 		return
 	var terrain = stage.get("terrain")
 	var spot: int = world.cats_ai.spot(c) if terrain else -1

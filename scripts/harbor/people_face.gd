@@ -5,14 +5,13 @@ const INK = preload("res://scripts/harbor/people_face.gdshader")
 
 var _eyes: MeshInstance3D
 var _paint: ShaderMaterial
-var _face := ShaderMaterial.new()
+var _face := preload("res://scripts/harbor/studio.gd").painted(INK)
 var _tempo: float
 
 
 func _init(head: MeshInstance3D, eyes: MeshInstance3D) -> void:
 	_eyes = eyes
 	_paint = eyes.material_override
-	_face.shader = INK
 	head.material_override = _face
 	eyes.material_override = _face
 	# Два собеседника не моргают в такт. ГСЧ симуляции не трогаем.

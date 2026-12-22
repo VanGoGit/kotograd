@@ -69,6 +69,15 @@ func _shape(key: String, make: Callable) -> Mesh:
 	arrays[Mesh.ARRAY_VERTEX] = m.vertices
 	arrays[Mesh.ARRAY_NORMAL] = m.normals
 	arrays[Mesh.ARRAY_COLOR] = m.colors
+	if key.begins_with("shirt/"):
+		# Тот же рисунок ткани, что на пиджаке из мастерской.
+		var uv := PackedVector2Array()
+		var cell := PackedVector2Array()
+		for p in m.vertices:
+			uv.append(Vector2(p.x + 0.46 * p.z, -p.y) / 0.36)
+			cell.append(Vector2(0.375, 0.875))
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_TEX_UV2] = cell
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	# Не сохраняем навсегда все сочетания цветов, примеренные в гардеробе.
@@ -137,6 +146,16 @@ func wear(shared: Dictionary, coat: String, key: String, is_female := false) -> 
 func _coat(coat: String, is_female: bool) -> void:
 	coat_name = coat
 	female = is_female
+	var look := portrait(coat, female)
+	fur = look.fur
+	stripe = look.stripe
+	head.mesh = look.head
+	eyes.mesh = look.eyes
+	tail.mesh = Studio.recolor("cat_tail",look.palette)
+
+
+## У пешехода и водителя одна и та же мордочка, включая рисунок шерсти и глаза.
+static func portrait(coat: String, is_female: bool) -> Dictionary:
 	var color: Dictionary = Defs.CAT_COLORS.get(coat,Defs.CAT_COLORS.ginger)
 	var pattern: String = color.get("pat","")
 	if coat == "siamese":
@@ -144,17 +163,17 @@ func _coat(coat: String, is_female: bool) -> void:
 	elif coat == "calico":
 		pattern = "patch"
 	# Перекрашиваем размеченные в Blender грани. Смена шерсти не трогает позу и одежду.
-	fur = Color("ffab47") if coat == "ginger" else Color(color.a)
-	stripe = Color("ce532b") if coat == "ginger" else Color(color.b)
-	var palette := {} if coat == "ginger" else {"ffab47":fur,"ce532b":stripe}
+	var main := Color("ffab47") if coat == "ginger" else Color(color.a)
+	var accent := Color("ce532b") if coat == "ginger" else Color(color.b)
+	var palette := {} if coat == "ginger" else {"ffab47":main,"ce532b":accent}
 	if pattern == "patch":
-		palette["674962"] = INK if coat == "calico" else fur
+		palette["674962"] = INK if coat == "calico" else main
 	var shape := "cat_head" if pattern in ["","stripes"] else "cat_head_"+pattern
-	head.mesh = Studio.recolor(shape,palette)
-	tail.mesh = Studio.recolor("cat_tail",palette)
-	var mask := stripe if pattern == "mask" else fur
-	eyes.mesh = Studio.recolor("cat_eyes_lash" if female else "cat_eyes",
+	var mask := accent if pattern == "mask" else main
+	var eye_mesh := Studio.recolor("cat_eyes_lash" if is_female else "cat_eyes",
 			{"43283a":MILK} if mask.get_luminance() < 0.43 else {})
+	return {"head": Studio.recolor(shape,palette), "eyes": eye_mesh,
+			"fur": main, "stripe": accent, "palette": palette}
 
 
 func _prop(m: Shapes, src: Texture2D) -> void:
