@@ -5,14 +5,15 @@ const D = preload("res://scripts/defs.gd")
 const Models = preload("res://scripts/harbor/terrain_models.gd")
 const Coast = preload("res://scripts/harbor/theme.gd")
 const Hud = preload("res://scripts/harbor/hud.gd")
-const SEA := Hud.SEA
-const TEAL := Hud.TEAL
+const Sunset = preload("res://scripts/harbor/sunset.gd")
+const AUBERGINE := Hud.AUBERGINE
+const BERRY := Hud.BERRY
 const FOAM := Hud.FOAM
-const SUN := Hud.SUN
-const RED := Color("ac4127")
+const ROSE := Hud.ROSE
+const RED := Color("b01e58")
 const MUTED := Coast.MUTED
 const PAPER := Coast.MILK
-const MINT := Hud.MINT
+const LILAC := Hud.LILAC
 var ui
 var page: VBoxContainer
 var query: LineEdit
@@ -37,24 +38,18 @@ var generation := 0
 class Backdrop extends Control:
 	func _draw() -> void:
 		var bounds := Rect2(Vector2.ZERO,size)
-		draw_style_box(Coast.frame(Color("a2deea"),SEA,0,15,0),bounds)
-		draw_circle(size*Vector2(0.75,0.38),size.y*0.23,Color("fff0ac"),true,-1,true)
-		for i in 2:
-			var start := size*Vector2(0.08+i*0.59,0.24+i*0.13)
-			var width := size.x*(0.23-i*0.04)
-			draw_line(start,start+Vector2(width,0),FOAM,3,true)
-			for j in 3:
-				var r := width*(0.14 if j == 1 else 0.09)
-				draw_circle(start+Vector2(width*(0.29+0.21*j),-r*0.5),r,FOAM,true,-1,true)
-		var surf := Coast.frame(Color("55bfbf"),SEA,0,15,0)
-		surf.corner_radius_top_left = 0
-		surf.corner_radius_top_right = 0
-		draw_style_box(surf,Rect2(0,size.y*0.66,size.x,size.y*0.34))
-		for j in 5:
-			var x := 0.07 if j%2 else 0.78
-			var start := size*Vector2(x,0.69+0.055*j)
-			draw_line(start,start+Vector2(size.x*(0.14-0.01*j),0),Color("ccf6de"),2,true)
-		var outline := Coast.frame(Color.TRANSPARENT,SEA,2,15,0)
+		var sky := Color("ff92a7")
+		var horizon := size.y*0.66
+		Sunset.ribbon(self,Rect2(0,0,size.x,horizon+1),Color("b076cd"),Color("ffb28d"),0,2)
+		Sunset.sun(self,size*Vector2(0.76,0.37),size.y*0.23,sky)
+		Sunset.sparkle(self,size*Vector2(0.17,0.31),7,FOAM)
+		Sunset.sparkle(self,size*Vector2(0.23,0.23),4,FOAM)
+		Sunset.sparkle(self,size*Vector2(0.9,0.21),5,FOAM)
+		Sunset.ribbon(self,Rect2(0,horizon,size.x,size.y-horizon),Color("ca69a4"),Color("5d5398"),0,2)
+		for j in 6:
+			var start := size*Vector2(0.65+0.07*(j%2),0.69+0.043*j)
+			draw_line(start,start+Vector2(size.x*(0.2-0.02*j),0),Color("ffc1ba"),2,true)
+		var outline := Coast.frame(Color.TRANSPARENT,AUBERGINE,2,4,0)
 		draw_style_box(outline,bounds)
 
 
@@ -133,7 +128,7 @@ func setup(host) -> void:
 	ui = host
 
 
-func _label(text: String, size: int, color := SEA, wrap := false) -> Label:
+func _label(text: String, size: int, color := AUBERGINE, wrap := false) -> Label:
 	var item: Label = ui._label(text, size, wrap)
 	item.custom_minimum_size = Vector2.ZERO
 	item.add_theme_color_override("font_color", color)
@@ -142,14 +137,14 @@ func _label(text: String, size: int, color := SEA, wrap := false) -> Label:
 
 
 func _paint(b: Button, color: Color) -> void:
-	var chosen := color in [SUN,MINT]
-	var ink := SEA if chosen else Color("b0c1ae")
+	var chosen := color in [ROSE,LILAC]
+	var ink := AUBERGINE if chosen else Color("d2b2cb")
 	var skin := Coast.frame(color,ink,2 if chosen else 1,11,6)
 	if color == FOAM:
-		skin = Coast.frame(FOAM,SEA,0,11,6)
+		skin = Coast.frame(FOAM,AUBERGINE,0,11,6)
 	b.add_theme_stylebox_override("normal",skin)
-	b.add_theme_stylebox_override("hover",Coast.frame(color.lerp(SUN,0.36),TEAL,2,11,6))
-	b.add_theme_stylebox_override("pressed",Coast.frame(SUN,SEA,2,11,6))
+	b.add_theme_stylebox_override("hover",Coast.frame(color.lerp(ROSE,0.36),BERRY,2,11,6))
+	b.add_theme_stylebox_override("pressed",Coast.frame(ROSE,AUBERGINE,2,11,6))
 
 
 func _clear(node: Node) -> void:
@@ -214,7 +209,7 @@ func open(k: int) -> void:
 	remove.add_theme_constant_override("icon_max_width", 22)
 	remove.add_theme_font_size_override("font_size", 13)
 	remove.custom_minimum_size.x = 36 if narrow else 86
-	_paint(remove,Color("ffcab4"))
+	_paint(remove,Color("ffc1d6"))
 	controls.add_child(remove)
 	var undo: Button = ui._btn("" if narrow else ui.l("Отменить","Undo"), _undo, ui.l("Отменить последнее действие","Undo the last construction action"))
 	undo.icon = Hud.icon("undo")
@@ -233,7 +228,7 @@ func open(k: int) -> void:
 		locked.tooltip_text = ui.l("Показать постройки, для которых нужно больше жителей", "Include buildings that require more residents")
 		locked.add_theme_font_size_override("font_size", 13)
 		for state in ["font_color","font_pressed_color","font_hover_color","font_hover_pressed_color"]:
-			locked.add_theme_color_override(state, TEAL)
+			locked.add_theme_color_override(state, BERRY)
 		locked.button_pressed = ui.show_locked
 		locked.toggled.connect(_toggle)
 		controls.add_child(locked)
@@ -248,7 +243,7 @@ func open(k: int) -> void:
 	var title := HBoxContainer.new()
 	column.add_child(title)
 	if wide:
-		headline = _label("",17,TEAL)
+		headline = _label("",17,BERRY)
 		headline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.add_child(headline)
 	else:
@@ -384,7 +379,7 @@ func _render() -> void:
 	if wide:
 		headline.text = tr(D.TABS[ui.tab].name) if text == "" else ui.l("Все разделы","All categories")
 		for i in tabs.size():
-			_paint(tabs[i], SUN if i == ui.tab and text == "" else FOAM)
+			_paint(tabs[i], ROSE if i == ui.tab and text == "" else FOAM)
 	for kind in items:
 		_row(kind)
 	scroller.scroll_vertical = 0
@@ -393,9 +388,9 @@ func _render() -> void:
 		selected = ""
 		details.add_child(_label(ui.l("Здесь пока пусто","No matches yet"), 18))
 		if locked and not locked.button_pressed:
-			details.add_child(_label(ui.l("Включите закрытые постройки, чтобы увидеть условия открытия.", "Show locked buildings to see how to unlock them."), 14, TEAL, true))
+			details.add_child(_label(ui.l("Включите закрытые постройки, чтобы увидеть условия открытия.", "Show locked buildings to see how to unlock them."), 14, BERRY, true))
 		else:
-			details.add_child(_label(ui.l("Попробуйте другое название.","Try another name."), 14, TEAL, true))
+			details.add_child(_label(ui.l("Попробуйте другое название.","Try another name."), 14, BERRY, true))
 		return
 	var preferred: String = saved.get(ui.tab, [ui.world.tool, 0])[0] if text == "" else selected
 	_select(preferred if preferred in items else items[0])
@@ -426,7 +421,7 @@ func _row(kind: String) -> void:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	caption.add_child(title)
 	var poor: bool = not ui.world.unlimited and D.DEFS[kind].get("cost",0) > ui.world.coins
-	var tint := MUTED if _unavailable(kind) else RED if poor else TEAL
+	var tint := MUTED if _unavailable(kind) else RED if poor else BERRY
 	caption.add_child(_label(_cost(kind), 12, tint))
 
 
@@ -434,10 +429,10 @@ func _select(kind: String) -> void:
 	if buttons.has(selected):
 		_paint(buttons[selected], PAPER)
 	selected = kind
-	_paint(buttons[kind], MINT)
+	_paint(buttons[kind], LILAC)
 	_clear(details)
 	var data: Dictionary = D.DEFS[kind]
-	var title := _label(tr(data.name), 19, SEA, true)
+	var title := _label(tr(data.name), 19, AUBERGINE, true)
 	details.add_child(title)
 	var info := HBoxContainer.new() if narrow else null
 	var left: VBoxContainer = VBoxContainer.new() if narrow else details
@@ -463,7 +458,7 @@ func _select(kind: String) -> void:
 		b.add_theme_font_size_override("font_size",16)
 	turns.add_child(previous)
 	var size := D.size_of(kind)
-	var dimensions := _label("%d × %d" % [size,size],13,TEAL)
+	var dimensions := _label("%d × %d" % [size,size],13,BERRY)
 	dimensions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dimensions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	turns.add_child(dimensions)
@@ -474,7 +469,7 @@ func _select(kind: String) -> void:
 	if locked_now:
 		facts.insert(0, ui.l("Жителей %d из %d", "Residents %d of %d") % [ui.world.max_cats, data.unlock])
 	var notes := _scroll(127 if narrow else maxf(76, result_height - backdrop.custom_minimum_size.y - 119))
-	var description := _label("\n".join(facts), 14, SEA, true)
+	var description := _label("\n".join(facts), 14, AUBERGINE, true)
 	description.add_theme_constant_override("line_spacing",3)
 	description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	notes.add_child(description)

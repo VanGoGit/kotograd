@@ -3,6 +3,7 @@ extends Node3D
 const Shapes = preload("res://scripts/island/shapes.gd")
 const Sprites = preload("res://scripts/sprites.gd")
 const Defs = preload("res://scripts/defs.gd")
+const Lettering = preload("res://scripts/harbor/lettering.gd")
 const INK := Color("3b3045")
 const PATTERNS := {
 	"claws":["..#..#..#","..#..#..#",".#..#..#.",".#..#..#.","#..#..#..","#..#..#.."],
@@ -24,6 +25,7 @@ var stage
 var icons := {}
 var sprites: Array[Sprite3D] = []
 var labels: Array[Label3D] = []
+var floating_font := Lettering.body()
 var used := 0
 var count := 0
 var flags: MeshInstance3D
@@ -332,6 +334,7 @@ func _float_text(f: Dictionary) -> void:
 		return
 	if count >= labels.size():
 		var label := Label3D.new()
+		label.font = floating_font
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.font_size = 34
 		label.outline_size = 9

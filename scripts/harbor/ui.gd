@@ -66,8 +66,8 @@ func build(w, sprites, snd) -> void:
 
 func _sb(bg: Color, border := INK, bw := 3, radius := 8, pad := 8.0) -> StyleBoxFlat:
 	# Окна из общей 2D-версии запрашивают цвета по старой палитре.
-	var fill: Color = {PAPER:Hud.FOAM, PAPER2:Coast.INSET, PINK:Coast.PUNCH, GOLD:Hud.SUN}.get(bg,bg)
-	return Coast.frame(fill,Color(Hud.SEA,border.a),mini(bw,2),radius+4,pad,2 if bw else 0)
+	var fill: Color = {PAPER:Hud.FOAM, PAPER2:Coast.INSET, PINK:Coast.PUNCH, GOLD:Hud.ROSE}.get(bg,bg)
+	return Coast.frame(fill,Color(Hud.AUBERGINE,border.a),mini(bw,2),radius+4,pad,2 if bw else 0)
 
 
 func _make_theme() -> Theme:
@@ -79,11 +79,14 @@ func _cross_tex() -> Texture2D:
 
 
 func accent(button: Button) -> Button:
-	return Coast.tint(button,Hud.SUN,Color("ffe493"))
+	return Coast.tint(button,Hud.ROSE,Color("ffb29f"))
 
 
 func _label(text: String, size := 16, wrap := true) -> Label:
 	var lb := super(text,size,wrap)
+	if size >= 18:
+		lb.add_theme_font_override("font",root.theme.get_font("font","Headline"))
+		lb.add_theme_color_override("font_color",Hud.BERRY)
 	if wrap:
 		lb.custom_minimum_size.x = 0
 		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -129,7 +132,7 @@ func fit_settings() -> void:
 	for lb in setting_labels:
 		lb.visible = not slim or lb.text != ""
 		if lb.text != "":
-			lb.add_theme_color_override("font_color",Hud.TEAL)
+			lb.add_theme_color_override("font_color",Hud.BERRY)
 	var help_line := page.get_child(2) as Label
 	help_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help_line.add_theme_color_override("font_color",Coast.MUTED)
@@ -142,7 +145,7 @@ func _goal_row(g: Dictionary, m: Dictionary, current: bool) -> Control:
 	var body := row.get_child(0).get_child(1)
 	body.get_child(0).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.get_child(1).custom_minimum_size.x = 0
-	body.get_child(1).add_theme_color_override("font_color",Hud.SEA)
+	body.get_child(1).add_theme_color_override("font_color",Hud.AUBERGINE)
 	return row
 
 
@@ -197,9 +200,9 @@ func _fit_root() -> void:
 
 func _modal(content: Control) -> Control:
 	var m := super(content)
-	m.color = Color("14394e77")
+	m.color = Color("210f3c88")
 	var sc: ScrollContainer = m.get_meta("scroll")
-	sc.get_parent().add_theme_stylebox_override("panel",Coast.frame(Hud.FOAM,Hud.SEA,2,19,18,5))
+	sc.get_parent().add_theme_stylebox_override("panel",Coast.frame(Hud.FOAM,Hud.AUBERGINE,2,19,18,5))
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	# Высота многострочных подписей известна после разметки контейнера.
 	content.minimum_size_changed.connect(_fit_modal.bind(m),CONNECT_DEFERRED)
@@ -258,19 +261,25 @@ func _style_dialog(modal: Control, emblem: String) -> void:
 
 
 func _heading(title_text: Label, emblem: String) -> HBoxContainer:
-	var title_row := HBoxContainer.new()
-	title_row.add_theme_constant_override("separation",10)
+	var title_row := Coast.Masthead.new()
+	title_row.custom_minimum_size.y = 52
+	title_row.add_theme_constant_override("separation",9)
+	title_row.add_spacer(true).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	title_row.add_child(Coast.badge(emblem,36))
+	title_text.add_theme_font_override("font",root.theme.get_font("font","Headline"))
+	title_text.add_theme_color_override("font_color",Hud.ROSE)
 	title_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_row.caption = title_text
 	title_row.add_child(title_text)
-	var close := Coast.tint(_btn("",close_modals,tr("Закрыть")),Coast.PUNCH,Color("ffb894"))
+	var close := Coast.tint(_btn("",close_modals,tr("Закрыть")),Coast.PUNCH,Color("ffad96"))
 	close.icon = _cross_tex()
 	close.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(close)
+	title_row.add_spacer(false).size_flags_horizontal = Control.SIZE_SHRINK_END
 	return title_row
 
 
@@ -297,9 +306,11 @@ func _build_info() -> void:
 	info_panel.reparent(window,false)
 	info_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_panel.add_theme_stylebox_override("panel",Coast.frame(Hud.FOAM,Hud.SEA,2,16,14))
+	info_panel.add_theme_stylebox_override("panel",Coast.frame(Hud.FOAM,Hud.AUBERGINE,2,16,14))
 	info_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info_sub.add_theme_color_override("font_color",Hud.TEAL)
+	info_name.add_theme_font_override("font",root.theme.get_font("font","Headline"))
+	info_name.add_theme_color_override("font_color",Hud.BERRY)
+	info_sub.add_theme_color_override("font_color",Hud.BERRY)
 	info_img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var symbols := {"now":"paw","wish":"goal","traits":"goal","job":"job","home":"build","car":"rides",
 		"best":"heart","friends":"cat","mood":"heart","food":"fish"}
@@ -315,17 +326,17 @@ func _build_info() -> void:
 		record[1].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	accent(info_pet)
 	var box := info_panel.get_child(0)
-	Coast.tint(box.get_child(0).get_child(-1),Coast.PUNCH,Color("ffb894"))
+	Coast.tint(box.get_child(0).get_child(-1),Coast.PUNCH,Color("ffad96"))
 	request_text = _label("",14)
-	request_text.add_theme_stylebox_override("normal",Coast.frame(Coast.INSET,Hud.TEAL,0,9,8))
+	request_text.add_theme_stylebox_override("normal",Coast.frame(Coast.INSET,Hud.BERRY,0,9,8))
 	box.add_child(request_text)
-	ask = Coast.tint(_btn("",accept_request),Hud.MINT,Color("d4f7e9"))
+	ask = Coast.tint(_btn("",accept_request),Hud.LILAC,Color("ffe4ed"))
 	box.add_child(ask)
 	visit = _btn(l("Подойти","Walk there"),go_to_selected.bind(false))
 	use_spot = accent(_btn("",use_selected))
 	invite = _btn(l("Позвать котика","Invite a cat"),invite_selected)
 	enter = accent(_btn(l("Войти","Enter"),go_to_selected.bind(true)))
-	raze = Coast.tint(_btn(l("Снести…","Demolish…"),remove_selected),Color("ffddd0"),Coast.PUNCH,false)
+	raze = Coast.tint(_btn(l("Снести…","Demolish…"),remove_selected),Color("ffd8e4"),Coast.PUNCH,false)
 	rail = accent(_btn(l("Сесть в поезд","Take a train"),train_routes))
 	for b in [use_spot,invite,visit,enter,rail,raze]:
 		box.add_child(b)
@@ -866,7 +877,7 @@ func found(town: bool) -> void:
 		b.button_group = group
 		b.custom_minimum_size = Vector2(90,102)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_stylebox_override("pressed",_sb(Hud.SUN))
+		b.add_theme_stylebox_override("pressed",_sb(Hud.ROSE))
 		row.add_child(b)
 		if island == spec[0]:
 			b.set_pressed_no_signal(true)
