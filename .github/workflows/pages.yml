@@ -19,7 +19,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2
   # Проверенный коммит codex/kotograd-3d. Обновлять при выпуске новой версии острова.
-  ISLAND_SHA: cfe846351670cb1c2a4a577c287193394aa6ce44
+  ISLAND_SHA: dad9ad4e57dc66abf04488becf2983acd05a44a0
 
 jobs:
   build:
