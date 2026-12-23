@@ -10,6 +10,16 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 from kit import Part
 import jetty, houses, cats, park, scratcher, landmarks, vehicles, gouache
+import outdoors, wardrobe, furnish, districts, coast
+
+
+PACKS = {
+    'promenade': (houses, jetty, park, cats, scratcher, landmarks, vehicles),
+    'outdoors': (outdoors, coast),
+    'districts': (districts,),
+    'wardrobe': (wardrobe,),
+    'furnish': (furnish,),
+}
 
 
 SQUARE = {
@@ -90,13 +100,19 @@ def make_studio(texture_path):
     def kit(name):
         return parts.setdefault(name, Part(name.endswith('_glass')))
 
-    for module in (houses, jetty, park, cats, scratcher, landmarks, vehicles):
-        module.build(kit)
+    libraries = {}
+    for pack, modules in PACKS.items():
+        for module in modules:
+            module.build(kit)
+        for key in parts:
+            libraries.setdefault(key, pack)
 
     # Store alternate models on shelves behind the plaza. The game uses
     # only local mesh coordinates, so moving a model here is harmless.
     groups = {}
     shelves = {}
+    row_y = 13
+    last_pack = None
     for key, part in parts.items():
         name = key.removesuffix('_glass')
         group = 'Mayor' if name.startswith('cat_') and name in SQUARE else name
@@ -105,11 +121,25 @@ def make_studio(texture_path):
             scene.collection.children.link(groups[group])
         obj = part.finish(key, groups[group], printed if any(part.prints) else paint)
         obj['game_asset'] = True
+        pack = obj['library'] = libraries[key]
+        if pack != last_pack:
+            if last_pack:
+                row_y += ((len(shelves) + 9) // 10) * spacing + 6
+            last_pack = pack
+            shelves = {}
+            spacing = {'promenade': 7, 'districts': 11, 'wardrobe': 2, 'furnish': 5}.get(pack, 6)
         if name in SQUARE:
             obj.location = SQUARE[name]
         else:
             shelf = shelves.setdefault(name, len(shelves))
-            obj.location = ((shelf % 10 - 4.5)*7, 13 + (shelf // 10)*7, 0)
+            obj.location = ((shelf % 10 - 4.5)*spacing, row_y + (shelf // 10)*spacing, 0)
+            # The remote coastline is built in world metres. Keep the four
+            # formations together at the back, clear of the street props.
+            if name in ('out_light_islet', 'out_butte', 'out_cliffs', 'out_arch'):
+                obj.location = {'out_light_islet':(-75,30,0), 'out_butte':(-75,60,0),
+                                'out_cliffs':(73,40,0), 'out_arch':(75,105,0)}[name]
+            elif name == 'out_bunting':
+                obj.location = (56, row_y, 0)
             obj.hide_render = True
     scene.view_settings.view_transform = 'Standard'
     display(scene, paint)
@@ -125,10 +155,15 @@ if '--export-only' not in sys.argv:
 models = [obj for obj in bpy.context.scene.objects if obj.get('game_asset')]
 if not models:
     raise ValueError('Open art/Kotograd.blend for --export-only')
-bpy.ops.object.select_all(action='DESELECT')
-for obj in models:
-    obj.select_set(True)
-bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', export_yup=True,
-                          use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE',
-                          export_animations=False, export_texcoords=True, export_apply=True)
-print("Packed", target, target.stat().st_size, "bytes")
+for pack in PACKS:
+    target = target.with_name(pack + '.glb')
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in models:
+        if obj.get('library', 'promenade') == pack:
+            obj.select_set(True)
+    if not bpy.context.selected_objects:
+        raise ValueError(f'No selection for {pack}')
+    bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', export_yup=True,
+                              use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE',
+                              export_animations=False, export_texcoords=True, export_apply=True)
+    print("Packed", target, target.stat().st_size, "bytes")

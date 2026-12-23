@@ -224,6 +224,18 @@ def siding(t):
     t.pix[:,:,1] += .38*(v<.047)
 
 
+def calico(t):
+    """Top half printed hibiscus, bottom half a dotted skirt, see wardrobe.py."""
+    for x, y, r in ((.22, .192, .081), (.72, .312, .077)):
+        t.dab(x-.156, y+.077, .078, .032, (.78, 0, 0), -.49)
+        t.dab(x+.161, y-.048, .073, .027, (.8, 0, 0), -.69)
+        t.flower(x, y, r, (0, 1, 0))
+    for i in range(3):
+        x = i/3+.09
+        t.dab(x, .637, .048, .069, (0, 1, 0))
+        t.dab(x+1/6, .863, .048, .069, (0, 1, 0))
+
+
 # Order matches the four rows of the atlas. Sizes are repeats in metres.
 BLOCKS = {
     'meadow': (meadow, 7, 7), 'beach': (beach, 5, 5), 'stone': (stone, 2.4, 2.4),
@@ -231,7 +243,7 @@ BLOCKS = {
     'wood': (grain, 1.38, .69), 'plaster': (lambda t: masonry(t, True), 1.75, 1.57),
     'leaf': (frond, 1, 1), 'bark': (bark, .47, .77), 'petals': (blossom, 1.05, 1.05),
     'canvas': (canvas, .48, .57), 'coat': (coat, .86, .73), 'twill': (twill, .36, .36),
-    'boards': (siding, 1.84, 1.07),
+    'boards': (siding, 1.84, 1.07), 'calico': (calico, 1, 1),
 }
 
 

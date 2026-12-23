@@ -149,7 +149,7 @@ func _walker(model: Cat, c: Dictionary, p: Vector3, delta: float) -> void:
 		model.stand()
 		model.step_off(before)
 	var prop: String = c.get("prop","") if walk or c.state == "idle" else ""
-	model.carry(prop,world.spr.hand_props.get(prop))
+	model.carry(prop)
 	var lift := prop in LIFT and fposmod(c.anim+c.id*0.7,3.2)<0.8
 	if prop == "camera":
 		lift = c.prop_left < 2.6 and c.prop_left > 0.8

@@ -4,12 +4,7 @@ extends Node3D
 const Cat = preload("res://scripts/harbor/people_actor.gd")
 const D = preload("res://scripts/defs.gd")
 const Drawer = preload("res://scripts/drawer.gd")
-const Shapes = preload("res://scripts/island/shapes.gd")
-const CREAM := Color("fff4d9")
-const INK := Color("3c364d")
-const WOOD := Color("a96842")
-const TANGERINE := Color("f56942")
-const HONEY := Color("ffc244")
+const Studio = preload("res://scripts/harbor/studio.gd")
 
 var world
 var stage
@@ -75,18 +70,9 @@ func _stock() -> void:
 			crates[o.i] = stack
 		if not stacks.has(key):
 			var color := Color(D.GOODS[D.MAKES[o.t][0]].col)
-			var m := Shapes.new()
-			for j in n:
-				var q := Vector3((j%2)*0.433,(j/2)*0.333+0.166,0)
-				m.box(q,Vector3(0.415,0.327,0.335),WOOD)
-				m.box(q,Vector3(0.355,0.243,0.346),color)
-				m.box(q+Vector3.UP*0.167,Vector3(0.358,0.022,0.272),color)
-				m.box(q,Vector3(0.055,0.348,0.355),CREAM)
-			var template := m.instance(self)
-			stacks[key] = [template.mesh,template.material_override]
-			template.free()
-		stack.mesh = stacks[key][0]
-		stack.material_override = stacks[key][1]
+			stacks[key] = Studio.recolor("out_stock_" + str(n), {"ef6352":color})
+		stack.mesh = stacks[key]
+		stack.material_override = Studio.painted()
 		stack.rotation.y = terrain.rotation_at(o.i) if terrain else 0
 		stack.position = p+stack.basis*Vector3(1.47*o.w-0.736,0.221 if o.t == "pier" else 0,1.343*o.w)
 	for id in crates.keys():
@@ -170,7 +156,6 @@ func _make(o: Dictionary, kind: String) -> Dictionary:
 	var node := Node3D.new()
 	add_child(node)
 	var scene := {"kind":kind,"id":o.i,"cast":[],"node":node,"offset":world.hashf(o.i,3)*10.0}
-	var m := Shapes.new()
 	match kind:
 		"builder":
 			var coat: String = ["ginger","gray","tabby","cream"][int(o.v)%4]
@@ -180,81 +165,44 @@ func _make(o: Dictionary, kind: String) -> Dictionary:
 			var tennis := kind == "tennis"
 			var d := 2.201 if tennis else 1.305
 			var h := 0.211 if tennis else 0.149
+			if tennis:
+				scene.rackets = []
 			for s in [-1,1]:
 				var actor := _person(scene,"trainer" if tennis else ("surfer" if s < 0 else "casual2"),Vector3(s*d,h,0),-s*PI/2)
 				if tennis:
-					var racket := Shapes.new()
-					racket.disk(0,-0.049,0,0.023,0.36,WOOD)
-					racket.rod(Vector3(-0.027,0.422,0),Vector3(0.027,0.422,0),0.207,TANGERINE)
-					racket.rod(Vector3(-0.029,0.422,0),Vector3(0.029,0.422,0),0.169,CREAM)
-					racket.instance(actor.body).position = Vector3(0.256,0.545,0.412)
-			m.ball(Vector3.ZERO,Vector3.ONE*(0.084 if tennis else 0.156),Color("e7ed5b") if tennis else CREAM,8,5)
-			if not tennis:
-				m.disk(0,-0.035,0,0.157,0.07,TANGERINE)
-			scene.ball = m.instance(node)
+					var racket := Studio.place(actor.body, "out_racket")
+					scene.rackets.append(racket)
+			scene.ball = Studio.place(node, "out_tennis_ball" if tennis else "out_volleyball")
 		"skatepark","surf":
 			var surf := kind == "surf"
 			var actor := _person(scene,"surfer" if surf else "casual4",Vector3.ZERO,0)
-			m.ball(Vector3.ZERO,Vector3(0.897 if surf else 0.496,0.065,0.258 if surf else 0.199),HONEY if surf else INK,10,4)
-			for s in [-1,1]:
-				if surf:
-					m.box(Vector3(s*0.191,0.042,0),Vector3(0.079,0.046,0.398),TANGERINE)
-				else:
-					m.rod(Vector3(s*0.275,-0.059,-0.155),Vector3(s*0.275,-0.059,0.155),0.067,HONEY)
-			scene.board = m.instance(node)
+			scene.board = Studio.place(node, "out_surf" if surf else "out_skate")
 			actor.rotation.y = 0.63
 		"playground":
-			# Второе сиденье рядом со стационарным из модели площадки.
 			var pivot := Vector3(-1.478,2.658,1.327)
-			for s in [-1,1]:
-				for d in [-1,1]:
-					m.rod(pivot+Vector3(s*0.951,0,0),pivot+Vector3(s*0.951,-2.5,d*0.923),0.09,Color("108981"))
-			m.box(pivot,Vector3(2.218,0.159,0.166),TANGERINE)
-			m.instance(node)
-			m = Shapes.new()
-			m.box(Vector3(0,-1.882,0),Vector3(1.035,0.076,0.413),TANGERINE)
-			for s in [-1,1]:
-				m.disk(s*0.502,-1.884,0,0.023,1.884,WOOD)
-			scene.swing = m.instance(node)
+			Studio.place(node, "out_swing_frame").position = pivot
+			scene.swing = Studio.place(node, "out_swing")
 			scene.swing.position = pivot
-			var actor := _person(scene,"casual1",Vector3(0,-1.839,0),0)
+			var actor := _person(scene,"casual1",Vector3(0,-1.842,0),0)
 			actor.reparent(scene.swing,false)
-			actor.scale *= 0.845
 		"umbrella":
 			_person(scene,"surfer",Vector3(0,0.098,0.359),0)
 		"fountain":
 			_person(scene,"casual3",Vector3(-1.343,0,0.587),1.727)
 		"domino":
 			for s in [-1,1]:
-				var actor := _person(scene,"casual%d"%((o.i+1+s)%6),Vector3(0.595*s,0.54,0),-s*PI/2)
-				actor.scale *= 0.853
-			m.box(Vector3.ZERO,Vector3(0.139,0.039,0.082),CREAM)
-			m.box(Vector3(0.033,0.017,0),Vector3.ONE*0.023,INK)
-			scene.tile = m.instance(node)
+				_person(scene,"casual%d"%((o.i+1+s)%6),Vector3(0.69*s,0.543,0),-s*PI/2)
+			scene.tile = Studio.place(node, "out_domino")
 		"cafe","boba","juicebar":
-			m.disk(0,0,0,0.112,0.642,WOOD)
-			m.disk(0,0,0,0.319,0.078,WOOD)
-			m.disk(0,0.615,0,0.556,0.087,CREAM)
+			Studio.place(node, "out_table", {"c393dd":Color.WHITE} if kind == "cafe" else {})
 			for s in [-1,1]:
 				_person(scene,"casual%d"%((o.i+(3 if s>0 else 0))%6),Vector3(0.895*s,0,0),-s*PI/2)
-				m.disk(0.321*s,0.697,0,0.078,0.172,Color("c393dd") if kind != "cafe" else Color.WHITE,0.103)
-				m.disk(0.321*s,0.869,0,0.089,0.009,Color("734637"))
-			m.instance(node)
 			if kind == "cafe":
-				scene.steam = []
-				m = Shapes.new()
-				m.ball(Vector3.ZERO,Vector3.ONE*0.046,CREAM,6,3)
-				for s in [-1,1]:
-					scene.steam.append(m.instance(node))
+				scene.steam = [Studio.place(node, "out_steam"), Studio.place(node, "out_steam")]
 		"pier":
 			_person(scene,"fisher",Vector3(0,0.219,1.065),0)
-			m.rod(Vector3(0.245,0.687,1.105),Vector3(0.325,1.781,2.563),0.037,WOOD,0.017)
-			m.disk(0.325,-0.117,2.563,0.008,1.886,CREAM,-1,4)
-			m.instance(node)
-			m = Shapes.new()
-			m.ball(Vector3.ZERO,Vector3(0.079,0.127,0.079),TANGERINE,7,5)
-			m.disk(0,-0.039,0,0.081,0.074,CREAM)
-			scene.cork = m.instance(node)
+			Studio.place(node, "out_fishing")
+			scene.cork = Studio.place(node, "out_bobber")
 	return scene
 
 
@@ -264,15 +212,21 @@ func _animate(s: Dictionary, t: float) -> void:
 		"tennis","volleyball":
 			var tennis: bool = s.kind == "tennis"
 			var k := fposmod(t*(0.9 if tennis else 0.7),2)
-			var x := 1.897 if tennis else 0.934
-			var y := 0.891 if tennis else 1.436
-			s.ball.position = Vector3((1-2*absf(1-k))*x,y+absf(sin(k*PI))*(0.912 if tennis else 1.169),-0.174)
+			var x := 1.826 if tennis else 0.934
+			var y := 0.973 if tennis else 1.436
+			s.ball.position = Vector3((1-2*absf(1-k))*x,y+absf(sin(k*PI))*(0.912 if tennis else 1.169),-0.239)
 			for i in 2:
 				var cat: Cat = s.cast[i]
 				var strike := maxf(0,1-minf(absf(k-i),2-absf(k-i))*4.79)
 				cat.pose(t)
-				cat.arms[1].rotation.x = -1.136-1.189*strike
-				if not tennis:
+				var arm: MeshInstance3D = cat.arms[1-i]
+				if tennis:
+					arm.rotation.x = -0.79 - 0.58*strike
+					var racket: MeshInstance3D = s.rackets[i]
+					racket.position = arm.transform * Vector3(0,-0.309,0.042)
+					racket.rotation = Vector3(0,PI/2,0.64-0.48*strike)
+				else:
+					arm.rotation.x = -1.136-1.189*strike
 					cat.position.y = 0.149+0.407*strike
 		"skatepark":
 			var k := sin(t*1.4)
@@ -294,17 +248,24 @@ func _animate(s: Dictionary, t: float) -> void:
 		"playground":
 			s.swing.rotation.x = sin(t*2.2)*0.607
 			a.pose(t,false,true)
-			a.arms[0].rotation.z = -0.812
-			a.arms[1].rotation.z = 0.812
+			for i in 2:
+				a.arms[i].rotation = Vector3(-0.38,0,1.24 * (2*i-1))
 		"domino":
 			var turn := fposmod(t,6)
 			var k := smoothstep(0.7,1.2,fposmod(turn,3))
-			s.tile.position = Vector3((0.351-0.237*k)*(-1 if turn < 3 else 1),0.851,0.078)
+			s.tile.position = Vector3((0.397-0.19*k)*(-1 if turn < 3 else 1),0.832,0.11)
 			for i in 2:
 				var cat: Cat = s.cast[i]
 				cat.pose(t+i,false,true)
-				if int(turn/3.0) == i:
-					cat.arms[1].rotation.x -= sin(k*PI)*0.908
+				var side := 2*i - 1
+				cat.head.rotation.y = side*(0.39+0.12*sin(t*1.45))
+				cat.head.rotation.x += 0.17
+				var reach := sin(k*PI) if int(turn/3.0) == i else 0.0
+				cat.body.position.z = 0.117 * reach
+				for arm in cat.arms:
+					arm.rotation.x = -1.56
+				cat.arms[i].rotation.y = -side * 0.45
+				cat.arms[i].rotation.x -= reach * 0.15
 		"cafe","boba","juicebar":
 			for i in 2:
 				s.cast[i].pose(t+i)

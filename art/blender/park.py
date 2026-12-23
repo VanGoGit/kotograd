@@ -312,8 +312,8 @@ def flowers(m):
 def parasol(m, tint, table=False):
     # Broad bands continue over the scalloped valance. Giving each wedge a
     # rounded belly keeps the alternating colours visible from the street.
-    peak = 2.343 if table else 2.098
-    radius = 1.091 if table else 1.017
+    peak = 2.44 if table else 2.098
+    radius = 1.24 if table else 1.017
     z = 0 if table else -.208
     m.tube((0, 0, z), (0, peak + .088, z), .043, HONEY, n=8)
     m.oval((0, peak + .054, z), (.093, .093, .093), GOLD, 8, 4)
@@ -333,8 +333,8 @@ def parasol(m, tint, table=False):
             if prev:
                 p, q, r = prev
                 for face in [[(0, peak, z), p, mid], [p, q, edge, mid], [q, r, hem, edge]]:
-                    m.face(face, color)
-                    m.face(face[::-1], color)
+                    m.face(face, color, texture='canvas')
+                    m.face(face[::-1], color, texture='canvas')
             prev = (mid, edge, hem)
     m.tag(start, 22)
 
@@ -354,13 +354,14 @@ def domino(m, style):
     tint = PARASOLS[style]
     parasol(m, tint, True)
     m.tube((0, 0, 0), (0, .734, 0), .171, TEAL, .121, 8)
-    m.tube((0, .707, 0), (0, .797, 0), .463, HONEY, n=14)
+    m.tube((0, .707, 0), (0, .797, 0), .472, HONEY, n=14, texture='wood')
     m.tube((0, .796, 0), (0, .811, 0), .421, TEAL, n=14)
     for s in (-1, 1):
-        x = .596*s
-        m.box((x, .253, 0), (.193, .506, .29), HONEY)
-        m.box((x, .501, 0), (.381, .107, .445), tint, .024)
-        m.box((x + s*.227, .699, 0), (.074, .506, .416), CORAL, .021)
+        x = .69*s
+        m.box((x, .253, 0), (.216, .506, .33), HONEY, texture='wood')
+        m.box((x, .501, 0), (.45, .107, .61), tint, .029, texture='canvas')
+        m.box((x+s*.246, .676, 0), (.074, .465, .59), CORAL, .029, texture='wood')
+        m.box((x+s*.246, .88, 0), (.08, .045, .555), CREAM)
         for j in range(3):
             x = .139*(j-1)
             m.box((x, .828, s*.246), (.122, .036, .064), CREAM)

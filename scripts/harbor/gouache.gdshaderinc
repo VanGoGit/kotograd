@@ -21,6 +21,11 @@ vec3 pigments(vec3 base, vec3 inks) {
 vec3 painted(vec3 base, vec2 uv, vec2 cell) {
 	if (cell.x < .1) { return base; }
 	vec3 inks = print_inks(uv, cell);
+	// У гибискусов и горошка плотная светлая краска, в центре цветка коралловая.
+	if (cell.x > .8 && cell.y > .8) {
+		vec3 cloth = mix(base * (1. - .32 * inks.r), vec3(1.,.96,.81), inks.g);
+		return mix(cloth, vec3(1.,.35,.31), inks.b);
+	}
 	vec3 spot = cell.y > .5 ? vec3(1.,.8,.24) : vec3(.81,.37,.22);
 	return mix(pigments(base, inks), spot, inks.b);
 }

@@ -287,29 +287,28 @@ func _build(i: int, p: Vector3, yaw: float, pair: bool, stamp: int) -> void:
 	node.position = p
 	node.add_child(building)
 	building.rotation.y = yaw
-	var extra := Models.Shapes.new()
 	if world.patios.has(i):
-		Models.patio(extra, kind, yaw, world.patios[i])
+		if kind == "bench":
+			Models.Studio.place(building, "out_bookcase")
+		elif kind == "domino":
+			var direction: Vector2i = world.patios[i]
+			Models.Studio.place(node, "out_deck").rotation.y = atan2(direction.x, direction.y)
 	if o.lvl > 1:
-		if not kind in ["airport", "garage", "parking", "helipad", "playground"]:
+		if kind not in ["airport", "garage", "parking", "helipad", "playground"]:
 			building.scale.y = 1.0 + minf(2, o.lvl-1) * 0.125
-		extra.frame.basis = Basis(Vector3.UP, yaw)
-		Models.flower_boxes(extra, o.w, o.lvl)
-		extra.frame = Transform3D.IDENTITY
+		for j in range(1, o.lvl):
+			var x: float = (1 if j == 1 else -1) * (o.w * 1.42 - 0.32)
+			var box := Models.Studio.place(node, "out_herbs")
+			box.rotation.y = yaw
+			box.position = box.basis * Vector3(x, 0, o.w * 1.5)
 	if pair:
-		# Общая галерея соединяет соседние дома. Входы и выбор каждого
-		# из двух адресов по-прежнему независимы.
-		extra.box(Vector3(1.6, 0.72, 0), Vector3(1.48, 1.44, 1.86), Color("f5cd91"))
-		extra.box(Vector3(1.6, 1.48, 0), Vector3(1.6, 0.13, 2.09), Models.TURQUOISE)
-		for side in [-1, 1]:
-			extra.box(Vector3(1.6, 1.12, side * 0.945), Vector3(0.57, 0.48, 0.066), Models.INK)
-	if not extra.vertices.is_empty():
-		extra.instance(node, library.paint)
+		Models.Studio.place(node, "out_gallery")
 	if kind == "pier_wheel":
 		wheels[i] = building.get_node("Wheel")
 	if o.build > 0:
 		var h := Models.extent(building).size.y
-		node.add_child(Models.scaffold(o.w, h))
+		var scaffold := Models.Studio.place(node, "out_scaffold")
+		scaffold.scale = Vector3(o.w, clampf(h, 1.92, 5.4) / 3.2, o.w)
 		works[i] = {"building":building, "height":building.scale.y, "duration":maxf(o.build, D.def(o.t).get("build", 1.0))}
 		_grow(i, o.build)
 	add_child(node)

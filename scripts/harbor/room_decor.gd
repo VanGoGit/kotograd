@@ -27,13 +27,6 @@ const GOODS := {
 var building := ""
 var spots: Array[Dictionary] = []
 var lamp: OmniLight3D
-var globe: MeshInstance3D
-var _root: Node3D
-
-
-func build(parent: Node3D, kind: String, furniture: Array[int]) -> void:
-	_root = parent
-	super(parent,kind,furniture)
 
 
 func _accent(kind: String) -> Color:
@@ -57,14 +50,7 @@ func _seat(pos: Vector3, angle: float, front: Vector2, ru: String, en: String, a
 
 func _chair(x: float, z: float, tint: Color, action := "sit", ru := "Сесть на стул", en := "Sit on a chair") -> void:
 	_block(x,z,0.88,0.9)
-	for side in [-1,1]:
-		for end in [-1,1]:
-			m.disk(x+side*0.302,0.02,z+end*0.27,0.05,0.435,WALNUT,0.068)
-		m.disk(x+side*0.302,0.44,z-0.31,0.05,0.536,WOOD)
-	m.box(Vector3(x,0.406,z),Vector3(0.85,0.106,0.757),_finish(WOOD,Finish.GRAIN))
-	m.box(Vector3(x,0.493,z),Vector3(0.792,0.097,0.708),_finish(tint,Finish.QUILT))
-	m.box(Vector3(x,0.908,z-0.31),Vector3(0.866,0.324,0.137),tint)
-	m.rod(Vector3(x,0.92,z-0.246),Vector3(x,0.92,z-0.221),0.075,HONEY)
+	_place("chair",Vector3(x,0,z),tint)
 	_seat(Vector3(x,0.54,z+0.07),0,Vector2(x,z+0.97),ru,en,action)
 
 
@@ -89,13 +75,7 @@ func _shelves(x: float, z: float) -> void:
 
 
 func _globe(x: float, z: float) -> void:
-	var room_mesh := m
-	m = Shapes.new()
-	m.frame.origin = Vector3(-x,0,-z)
 	super(x,z)
-	globe = m.instance(_root)
-	globe.position = Vector3(x,0,z)
-	m = room_mesh
 	_activity("globe","Покрутить глобус","Spin the globe",Vector3(x,0.83,z),
 			Vector3(1.04,1.68,1.04),Vector2(x-0.83,z+0.53),2.08)
 

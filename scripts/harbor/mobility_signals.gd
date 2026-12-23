@@ -28,7 +28,7 @@ func sync(batch: Batch, delta: float) -> void:
 			continue
 		var state: int = world.light_state(signal_head[1], signal_head[2])
 		var lit := pose.translated_local(Vector3(0, 1.599 - 0.164 * state, 0.123))
-		batch.draw("light", lit.scaled_local(Vector3(0.134, 0.13, 0.035)), Color.WHITE, COLORS[state])
+		batch.draw("light_signal", lit.scaled_local(Vector3(0.134, 0.13, 0.035)), Color.WHITE, COLORS[state])
 	for gate in _gates:
 		var pose: Transform3D = gate[0]
 		var closed: bool = world.transit.closed.has(gate[1])
@@ -38,7 +38,7 @@ func sync(batch: Batch, delta: float) -> void:
 		if closed:
 			var x := 0.119 if int(world.anim_time * 4) % 2 else -0.119
 			var flash := pose.translated_local(Vector3(x, 0.982, 0.114))
-			batch.draw("light", flash.scaled_local(Vector3(0.142, 0.142, 0.027)), Color.WHITE, COLORS[0])
+			batch.draw("light_signal", flash.scaled_local(Vector3(0.142, 0.142, 0.027)), Color.WHITE, COLORS[0])
 
 
 func _rebuild() -> void:

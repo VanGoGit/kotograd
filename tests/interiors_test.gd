@@ -2,6 +2,7 @@ extends SceneTree
 ## godot --headless --path . -s res://tests/interiors_test.gd
 const Cat = preload("res://scripts/island/cat.gd")
 const Interiors = preload("res://scripts/island/interiors.gd")
+const Venues = preload("res://scripts/harbor/venues.gd")
 
 var mayor := Cat.new()
 var camera := Camera3D.new()
@@ -19,7 +20,46 @@ func check(ok: bool, message: String) -> void:
 		failures += 1
 
 
+# По обе стороны от центра сиденья, чтобы учитывать шов между подушками.
+func supported(triangles: PackedVector3Array, seat: Vector3) -> bool:
+	var rise := Vector3.UP*0.02
+	for side in [-1,1]:
+		var p: Vector3 = seat+Vector3.RIGHT*side*0.08
+		var hit := false
+		for i in range(0,triangles.size(),3):
+			if Geometry3D.segment_intersects_triangle(p+rise,p-rise,
+					triangles[i],triangles[i+1],triangles[i+2]) != null:
+				hit = true
+				break
+		if not hit:
+			return false
+	return true
+
+
+func furnishings() -> void:
+	var furniture: Array[int] = [0,1,2,3,4]
+	for kind in ["hall","house","shop","cafe","screen"]:
+		var holder := Node3D.new()
+		var decor := Venues.new()
+		decor.build(holder,kind,furniture)
+		var mesh: Mesh = holder.get_node("Interior").mesh
+		check(mesh.get_surface_count()==1,"Разделилась мебель в "+kind)
+		var triangles := mesh.get_faces()
+		for spot in decor.spots:
+			if spot.has("seat"):
+				check(supported(triangles,spot.seat),"Высота сиденья в "+kind+" / "+spot.ru)
+		if kind=="hall":
+			# Проверяем вместе перекраску спинки дивана и метку текстиля после импорта GLB.
+			var colors: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			var back := Color("ce444f")
+			back.a8 = Venues.Finish.QUILT
+			check(colors.has(back),"Потерян цвет или узор дивана в мэрии")
+			check(decor.globe.mesh==Venues.Studio.mesh("room_globe"),"Глобус должен вращаться отдельно")
+		holder.free()
+
+
 func run() -> void:
+	furnishings()
 	root.add_child(mayor)
 	root.add_child(camera)
 	root.add_child(rooms)

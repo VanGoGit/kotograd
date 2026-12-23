@@ -1,13 +1,20 @@
 extends RefCounted
 ## The Blender workbench places models on shelves. Only the local geometry
 ## belongs in town. Instances, construction previews and citizens share it.
-const SCENE = preload("res://assets/promenade.glb")
+const LIBRARIES := {
+	"promenade":"res://assets/promenade.glb",
+	"outdoors":"res://assets/outdoors.glb",
+	"districts":"res://assets/districts.glb",
+	"wardrobe":"res://assets/wardrobe.glb",
+	"furnish":"res://assets/furnish.glb",
+}
 const MATTE = preload("res://scripts/harbor/cel.gdshader")
 const PRINTS = preload("res://assets/gouache.png")
 static var shared: ShaderMaterial
 static var cartoon: ShaderMaterial
 static var originals := {}
 static var variations := {}
+static var loaded := {}
 
 
 static func ink() -> ShaderMaterial:
@@ -28,13 +35,45 @@ static func painted(shader: Shader = MATTE) -> ShaderMaterial:
 	return mat
 
 
+## Сохраняем только сетки. Комнаты загружаются при первом входе.
+static func library(name: String) -> void:
+	if loaded.has(name):
+		return
+	var scene: PackedScene = load(LIBRARIES[name])
+	var studio := scene.instantiate()
+	var keys := PackedStringArray()
+	for part in studio.find_children("*", "MeshInstance3D", true, false):
+		var key := String(part.name)
+		assert(not originals.has(key), "Duplicate Blender model: " + key)
+		originals[key] = part.mesh
+		keys.append(key)
+	studio.free()
+	loaded[name] = keys
+
+
 static func mesh(key: String) -> Mesh:
-	if originals.is_empty():
-		var studio := SCENE.instantiate()
-		for part in studio.find_children("*", "MeshInstance3D", true, false):
-			originals[String(part.name)] = part.mesh
-		studio.free()
+	if originals.has(key):
+		return originals[key]
+	if key.begins_with("room_"):
+		library("furnish")
+	elif key.begins_with("wear_") or key.begins_with("hat_") or key.begins_with("prop_"):
+		library("wardrobe")
+	elif key.begins_with("out_"):
+		library("outdoors")
+	else:
+		library("promenade")
+		if not originals.has(key.trim_suffix("_glass")) and not key.begins_with("t_"):
+			library("districts")
 	return originals.get(key)
+
+
+static func place(parent: Node3D, key: String, palette := {}) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = recolor(key, palette)
+	assert(part.mesh != null, "Unknown Blender model: " + key)
+	part.material_override = painted()
+	parent.add_child(part)
+	return part
 
 
 static func recolor(key: String, palette: Dictionary) -> Mesh:

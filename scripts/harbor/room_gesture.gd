@@ -1,9 +1,6 @@
 extends RefCounted
 ## Небольшие жесты поверх общей анимации котов. Реквизит живёт только до конца занятия.
-const Shapes = preload("res://scripts/island/shapes.gd")
-const CREAM := Color("fff3d4")
-const TEAL := Color("12847d")
-const GOLD := Color("ffbf4a")
+const Studio = preload("res://scripts/harbor/studio.gd")
 var drops: Array[MeshInstance3D] = []
 var prop: MeshInstance3D
 var page: MeshInstance3D
@@ -11,6 +8,7 @@ var page: MeshInstance3D
 
 func clear(cat) -> void:
 	cat.carry("")
+	cat.release_grip()
 	if cat.held:
 		cat.held.rotation = Vector3.ZERO
 		cat.held.scale = Vector3.ONE
@@ -23,53 +21,29 @@ func clear(cat) -> void:
 	drops.clear()
 
 
+func _attach(parent: Node3D, key: String, palette := {}) -> MeshInstance3D:
+	var part := Studio.place(parent,"prop_"+key,palette)
+	part.material_override = Studio.ink()
+	return part
+
+
 func water(scene: Node3D, at: Vector3) -> void:
-	var shape := Shapes.new()
-	shape.ball(Vector3.ZERO,Vector3(0.048,0.072,0.048),Color("54d4fd"),7,4)
 	for i in 6:
-		var bead := shape.instance(scene) if i == 0 else MeshInstance3D.new()
-		if i > 0:
-			bead.mesh = drops[0].mesh
-			bead.material_override = drops[0].material_override
-			scene.add_child(bead)
+		var bead := _attach(scene,"drop")
 		bead.position = Vector3(at.x+0.19*sin(i*2.4),1.1,at.z+0.19*cos(i*2.4))
 		drops.append(bead)
 
 
 func _object(cat, action: String) -> void:
-	var mesh := Shapes.new()
 	match action:
 		"book":
-			for s in [-1,1]:
-				var tilt := Basis(Vector3.BACK,s*0.19)
-				mesh.box(Vector3(s*0.16,0,0),Vector3(0.32,0.043,0.37),TEAL,tilt)
-				mesh.box(Vector3(s*0.16,0.042,0),Vector3(0.297,0.052,0.343),CREAM,tilt)
-				mesh.box(Vector3(s*0.16,0,0.186),Vector3(0.23,0.022,0.012),GOLD,tilt)
-		"water_plant":
-			mesh.disk(0,0,0,0.18,0.27,TEAL,0.19)
-			mesh.rod(Vector3(0,0.067,0),Vector3(0,0.26,0.41),0.065,TEAL,0.042)
-			mesh.ball(Vector3(0,0.26,0.41),Vector3(0.083,0.066,0.05),GOLD)
-			mesh.rod(Vector3(0,0.04,-0.13),Vector3(0,0.164,-0.261),0.028,GOLD)
-			mesh.rod(Vector3(0,0.164,-0.261),Vector3(0,0.24,-0.12),0.028,GOLD)
+			prop = _attach(cat.body,"open_book")
+			page = _attach(prop,"book_page")
+			page.position.y = 0.044
+		"tea":
+			prop = _attach(cat.body,"cup",{"24847d":Color("e76374")})
 		_:
-			var tint := TEAL if action=="cup" else Color("e76374")
-			mesh.disk(0,0,0,0.137,0.245,tint,0.16)
-			mesh.disk(0,0.232,0,0.165,0.026,CREAM)
-			mesh.disk(0,0.258,0,0.133,0.008,Color("824437"))
-			for i in 9:
-				var a := i*PI/9
-				var b := (i+1)*PI/9
-				mesh.rod(Vector3(0.141+0.098*sin(a),0.128+0.089*cos(a),0),
-						Vector3(0.141+0.098*sin(b),0.128+0.089*cos(b),0),0.026,tint)
-			mesh.rod(Vector3(0,0.12,0.14),Vector3(0,0.12,0.159),0.049,GOLD)
-	prop = mesh.instance(cat.body,cat.cache.paint)
-	if action=="book":
-		var paper := Shapes.new()
-		paper.box(Vector3(0.143,0,0),Vector3(0.287,0.007,0.334),CREAM)
-		for i in 4:
-			paper.box(Vector3(0.14,0.004,-0.109+i*0.057),Vector3(0.18,0.01,0.012),TEAL)
-		page = paper.instance(prop,cat.cache.paint)
-		page.position.y = 0.044
+			prop = _attach(cat.body,action)
 
 
 func play(cat, action: String, time: float, items: Dictionary) -> void:
@@ -113,12 +87,12 @@ func play(cat, action: String, time: float, items: Dictionary) -> void:
 			prop.position = Vector3(0.19-0.138*sip,0.5+0.22*sip,0.456+0.16*sip)
 			prop.rotation.x = -0.49*sip
 			cat.head.rotation = Vector3(-0.15*sip,0.03*beat,0)
-			cat.arms[1].rotation.x = -1.29-0.71*sip
+			cat.grip(1,prop.position+Vector3(.168,.104,-.055))
 			cat.arms[0].rotation.x = -0.59-0.57*sip
 		_:
 			if not items.has(action) and action != "hammer":
 				return
-			cat.carry(action,items.get(action))
+			cat.carry(action)
 			if action in ["hammer","balloon","music"]:
 				return
 			var lift := sip
@@ -126,9 +100,7 @@ func play(cat, action: String, time: float, items: Dictionary) -> void:
 				lift = k*(0.68+0.32*beat)
 			elif action in ["plush","bag","box"]:
 				lift = 0.12
-			cat.held.position = Vector3(0.22-0.18*lift,0.43+0.29*lift,0.45+0.24*lift)
-			cat.held.rotation.x = -0.21*lift
-			cat.arms[1].rotation.x = -1.21-0.83*lift
+			cat.lift_prop(lift)
 			cat.arms[0].rotation.x = -0.49-0.76*lift
 			cat.head.rotation.y = beat*0.09
 			cat.head.rotation.x = 0.12-0.24*lift

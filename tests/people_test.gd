@@ -60,6 +60,27 @@ func _painted(mesh: Mesh, swatch: Color) -> bool:
 	return false
 
 
+func _check_wardrobe(actor: Cat, cache: Dictionary) -> void:
+	actor.wear(cache,"ginger","surfer")
+	_check(_painted(actor.shirt.mesh,Color("5fd3c8")),"Surfer's turquoise wave")
+	var sleeve: Mesh = actor.arms[0].mesh
+	actor.wear(cache,"ginger","developer")
+	_check(actor.accessory.mesh != null and actor.accessory.get_child_count()==1,"Headphones and glasses")
+	_check(actor.arms[0].mesh != sleeve,"Hoodie and surf shirt use different sleeves")
+	actor.wear(cache,"ginger","wear:aloha:57a9b5+pack:ea7755")
+	_check(actor.accessory.mesh == null and actor.accessory.get_child_count()==0,"No leftover headwear")
+	_check(_painted(actor.shirt.mesh,Color("57a9b5")),"Custom shirt colour")
+	var cells: PackedVector2Array = actor.shirt.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	_check(Array(cells).any(func(uv: Vector2): return uv.x>.8 and uv.y>.8),"Printed hibiscus")
+	var pack := actor.shirt.get_child(0) as MeshInstance3D
+	_check(_painted(pack.mesh,Color("ea7755")) and _painted(pack.mesh,Color("ea7755").darkened(.18)),"Backpack and trim")
+	actor.wear(cache,"ginger","casual0")
+	_check(actor.shirt.get_child_count()==0,"Remove backpack when changing clothes")
+	actor.carry("hammer")
+	_check(actor.held.mesh == Cat.Studio.mesh("prop_hammer"),"Blender hammer")
+	actor.carry("")
+
+
 func _check_celebration(stage: Stage, world: World, mayor: Cat) -> void:
 	stage.world = world
 	stage.mayor = mayor
@@ -175,7 +196,7 @@ func _run() -> void:
 		c.prop = item
 		c.prop_left = 1.1
 		people.sync(0.1)
-		_check(model.held.visible and model.held.mesh != null,"Hand prop "+item)
+		_check(model.held.visible and model.held.mesh == Cat.Studio.mesh("prop_"+item),"Hand prop "+item)
 	c.erase("prop")
 	var mayor := Cat.new()
 	stage.add_child(mayor)
@@ -207,6 +228,7 @@ func _run() -> void:
 	for key in outfits:
 		model.wear(people.cache,c.color,key,true)
 		_check(model.shirt.mesh != null and model.outfit == key,"Outfit "+key)
+	_check_wardrobe(model,people.cache)
 	var pos := Vector2(c.x,c.y)
 	world.events._start("beach",{"pos":pos,"area":[Vector2i(pos)]})
 	world.events._spawn_visitor()
@@ -255,6 +277,17 @@ func _run() -> void:
 		var scene := people.scenes._make({"i":13,"v":17,"w":1},kind)
 		people.scenes._animate(scene,1.39)
 		_check(not scene.cast.is_empty() and scene.cast[0].position.is_finite(),"Scene "+kind)
+		if kind in ["domino", "playground"]:
+			_check(scene.cast.size() == (2 if kind == "domino" else 1), "Seated players / "+kind)
+			for time in [0.0, PI/4.4, PI/2.2, 3.0*PI/4.4, 4.0]:
+				people.scenes._animate(scene,time)
+				for player in scene.cast:
+					var size: Vector3 = player.head.global_basis.get_scale()
+					_check(size.is_equal_approx(Vector3.ONE*Cat.SIZE), "Pedestrian head size / "+kind)
+					if kind == "playground":
+						_check(player.get_parent() == scene.swing, "Swing carries its passenger")
+					else:
+						_check(is_equal_approx(absf(player.position.x),0.69), "Domino seat centre")
 		scene.node.free()
 	world.cats.erase(c)
 	people.sync(0.1)

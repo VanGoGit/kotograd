@@ -56,38 +56,6 @@ func _piece(parent: Node3D, p: Vector3) -> MeshInstance3D:
 	return piece
 
 
-func _shape(key: String, make: Callable) -> Mesh:
-	if cache.has(key):
-		return cache[key]
-	var m := Shapes.new()
-	make.call(m)
-	if m.vertices.is_empty():
-		cache[key] = null
-		return null
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = m.vertices
-	arrays[Mesh.ARRAY_NORMAL] = m.normals
-	arrays[Mesh.ARRAY_COLOR] = m.colors
-	if key.begins_with("shirt/"):
-		# Тот же рисунок ткани, что на пиджаке из мастерской.
-		var uv := PackedVector2Array()
-		var cell := PackedVector2Array()
-		for p in m.vertices:
-			uv.append(Vector2(p.x + 0.46 * p.z, -p.y) / 0.36)
-			cell.append(Vector2(0.375, 0.875))
-		arrays[Mesh.ARRAY_TEX_UV] = uv
-		arrays[Mesh.ARRAY_TEX_UV2] = cell
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	# Не сохраняем навсегда все сочетания цветов, примеренные в гардеробе.
-	if cache.size() >= 512:
-		var oldest: String = cache.keys()[1]
-		cache.erase(oldest)
-	cache[key] = mesh
-	return mesh
-
-
 func _limbs() -> void:
 	for s in [-1,1]:
 		var arm := _piece(body,Vector3(s*0.289,0.668,0))
@@ -100,8 +68,8 @@ func _cloth(key: String, tint: Color) -> Mesh:
 	return Studio.recolor(key,{} if tint == Color("19334b") else {"19334b":tint})
 
 
-func _dye(sleeves: Color, pants: Color) -> void:
-	var arm := _cloth("cat_arm",sleeves)
+func _dye(sleeves: Color, pants: Color, short_sleeve := false) -> void:
+	var arm := _cloth("wear_short_sleeve" if short_sleeve else "cat_arm",sleeves)
 	var leg := _cloth("cat_leg",pants)
 	for i in 2:
 		arms[i].mesh = arm
@@ -109,21 +77,28 @@ func _dye(sleeves: Color, pants: Color) -> void:
 
 
 func _dress(jacket: Color, style: int) -> void:
-	# У смокинга и светлого костюма один крой, включая застёжку-рыбку на спине.
-	if style == 0 or style == 4:
-		shirt = _piece(body,Vector3.ZERO)
-		_limbs()
-		var tint := Color("19334b") if jacket == TUXEDO else jacket
-		if style == 0:
-			shirt.mesh = _cloth("cat_jacket",tint)
-		else:
-			shirt.mesh = Studio.recolor("cat_jacket",{"19334b":tint,"355975":Color("bd946c")})
-		_dye(tint,Color("19334b"))
-	else:
-		super._dress(jacket,style)
-		shirt.material_override = cache.paint
-		for part in arms + feet:
-			part.material_override = cache.paint
+	shirt = _piece(body,Vector3.ZERO)
+	_limbs()
+	var tint := Color("19334b") if jacket == TUXEDO else jacket
+	var pants := Color("19334b")
+	match style:
+		0,4:
+			# Смокинг и светлый костюм отличаются расцветкой лацканов.
+			shirt.mesh = _cloth("cat_jacket",tint) if style == 0 else Studio.recolor(
+					"cat_jacket",{"19334b":tint,"355975":Color("bd946c")})
+		1:
+			shirt.mesh = Clothes.shirt("sailor",tint,BOW,MILK,pants)
+		2:
+			pants = Color("316c83")
+			shirt.mesh = Clothes.shirt("raincoat",tint,Color("ee8d10"),MILK,pants)
+		3:
+			pants = Color("ce894e")
+			shirt.mesh = Clothes.shirt("aloha",tint,Color("ff7e77"),MILK,pants)
+		_:
+			# Попутчик в автобусе или на катере.
+			pants = fur
+			shirt.mesh = Clothes.shirt("tee",tint,tint,MILK,pants)
+	_dye(tint,pants,style == 3)
 
 
 func wear(shared: Dictionary, coat: String, key: String, is_female := false) -> void:
@@ -138,9 +113,10 @@ func wear(shared: Dictionary, coat: String, key: String, is_female := false) -> 
 		return
 	outfit = key
 	var o := Sprites.outfit(key)
-	accessory.mesh = _shape("hat/"+key,Clothes.cap.bind(o))
-	shirt.mesh = _shape("shirt/"+key,Clothes.torso.bind(o,key))
-	_dye(Color(o.s),MILK if o.get("dress",false) else Color(o.l))
+	Clothes.headwear(accessory,o)
+	var cut := Clothes.uniform(shirt,o,key)
+	var short_sleeve := cut in ["aloha","surfshirt","tee","sundress","guayabera"]
+	_dye(Color(o.s),MILK if o.get("dress",false) else Color(o.l),short_sleeve)
 
 
 func _coat(coat: String, is_female: bool) -> void:
@@ -176,34 +152,47 @@ static func portrait(coat: String, is_female: bool) -> Dictionary:
 			"fur": main, "stripe": accent, "palette": palette}
 
 
-func _prop(m: Shapes, src: Texture2D) -> void:
-	if prop == "hammer":
-		m.disk(0,-0.08,0,0.033,0.402,Color("a25b35"))
-		m.box(Vector3(0,0.33,0),Vector3(0.14,0.118,0.29),Color("52485e"))
-		return
-	var img := src.get_image()
-	var unit := 0.083
-	for x in img.get_width():
-		for y in img.get_height():
-			var c := img.get_pixel(x,y)
-			if c.a > 0.5:
-				m.box(Vector3((x-img.get_width()*0.5+0.5)*unit,(img.get_height()-y)*unit,0),Vector3(unit,unit,0.12),c)
-	if prop == "balloon":
-		m.disk(0,-0.617,0,0.012,0.646,MILK,-1,4)
-
-
-func carry(key: String, src: Texture2D = null) -> void:
+func carry(key: String) -> void:
 	if prop == key:
 		return
+	if prop != "":
+		release_grip()
 	prop = key
-	if key == "" or (not src and key != "hammer"):
+	var model := Studio.mesh("prop_"+key) if key != "" else null
+	if model == null:
 		if held:
 			held.hide()
 		return
 	if not held:
 		held = _piece(body,Vector3.ZERO)
-	held.mesh = _shape("prop/"+key,_prop.bind(src))
+	held.mesh = model
 	held.show()
+
+
+func release_grip() -> void:
+	for i in 2:
+		arms[i].position.z = 0.0
+		arms[i].scale = Vector3.ONE
+		arms[i].rotation = Vector3(0,0,(i*2-1)*.14)
+
+
+func grip(i: int, point: Vector3) -> void:
+	# Центр лапки лежит на оси -Y рукава. Когда предмет поднят к мордочке,
+	# подаём плечо вперёд и тянемся к его краю, сохраняя размер предмета.
+	var arm := arms[i]
+	arm.position.z = clampf(point.z-.34,0,.139)
+	var delta := point-arm.position
+	arm.basis = Basis(Quaternion(Vector3.DOWN,delta.normalized())).scaled_local(
+			Vector3(1,clampf(delta.length()/.313,.96,1.42),1))
+
+
+func lift_prop(lift: float) -> void:
+	var view := prop in ["camera","binoculars","mirror","book","program"]
+	var top := held.mesh.get_aabb().end.y
+	var high := .835 if view else .963-top
+	held.position = Vector3(.321,.447,.443).lerp(Vector3(.104,high,.616),lift)
+	held.rotation.x = -.089*lift
+	grip(1,held.position+Vector3(.09,.051,-.079))
 
 
 func celebrate() -> void:
@@ -221,11 +210,9 @@ func _reset_pose() -> void:
 	body.position = Vector3.ZERO
 	body.rotation = Vector3.ZERO
 	tail.rotation = Vector3.ZERO
+	release_grip()
 	for i in 2:
 		feet[i].position = Vector3((i*2-1)*0.142,0.36,0)
-		arms[i].rotation = Vector3(0,0,(i*2-1)*0.14)
-		arms[i].position.z = 0.0
-		arms[i].scale = Vector3.ONE
 
 
 func step_off(from: Vector3) -> void:
@@ -297,7 +284,7 @@ func pose(time: float, walk := false, sit := false, sleep := false, dance := fal
 		arms[i].rotation.x = -1.83 if dance else -0.56 if sit else -0.65*swing
 		arms[i].rotation.z = (-1 if i == 0 else 1)*(0.153+hop*0.74)
 	if held and held.visible:
-		arms[1].rotation.x = -1.15 if not raise else -1.88
+		arms[1].rotation.x = -1.15
 		held.rotation.x = 0.0
 		held.position = Vector3(0.369,0.461,0.411)
 		match prop:
@@ -311,9 +298,7 @@ func pose(time: float, walk := false, sit := false, sleep := false, dance := fal
 			"music":
 				held.position += Vector3(0.31,0.376+fposmod(time*0.6,1.0),0)
 			_:
-				if raise:
-					held.position = Vector3(0.142,0.843,0.53)
-					held.rotation.x = -0.137
+				lift_prop(1.0 if raise else 0.0)
 	_dismount(dt)
 
 

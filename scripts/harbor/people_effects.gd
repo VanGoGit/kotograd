@@ -1,6 +1,6 @@
 extends Node3D
 ## Значки из атласа 2D и частицы мира. Жизнью частиц управляет только KotoWorld.
-const Shapes = preload("res://scripts/island/shapes.gd")
+const Studio = preload("res://scripts/harbor/studio.gd")
 const Sprites = preload("res://scripts/sprites.gd")
 const Defs = preload("res://scripts/defs.gd")
 const Lettering = preload("res://scripts/harbor/lettering.gd")
@@ -209,22 +209,7 @@ func _party() -> void:
 			flags.hide()
 		return
 	if not flags:
-		var m := Shapes.new()
-		var colors := ["ff6b8b","ffd75e","7fc4e8","9ed8c8","c8a8ff"]
-		for s in [-1,1]:
-			m.disk(6.8*s,0,0,0.077,3.588,Color("946347"))
-			m.ball(Vector3(6.8*s,3.622,0),Vector3.ONE*0.117,Color("ffd75e"),7,4)
-		var prev := Vector3(-6.8,3.455,0)
-		for i in range(1,17):
-			var t := i/16.0
-			var p := Vector3(13.6*t-6.8,3.455-0.779*sin(t*PI),0)
-			m.rod(prev,p,0.022,INK,-1,4)
-			var q := prev.lerp(p,0.5)+Vector3(0,-0.503,0.118)
-			var tint := Color(colors[i%5])
-			m._triangle(prev,p,q,tint,Vector3.BACK)
-			m._triangle(prev,p,q,tint,Vector3.FORWARD)
-			prev = p
-		flags = m.instance(self)
+		flags = Studio.place(self, "out_bunting")
 	flags.position = stage.at(ev.pos*16+Vector2(8,8))
 	flags.show()
 

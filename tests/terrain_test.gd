@@ -6,6 +6,7 @@ const Terrain = preload("res://scripts/harbor/terrain.gd")
 const Studio = preload("res://scripts/harbor/studio.gd")
 const W := D.W
 const LANDMARKS := ["school","hospital","hotel","cinema","library","station","lifeguard","post","police","fire"]
+const BUDGETS := {"promenade":80000, "districts":65000, "furnish":24000, "wardrobe":24000, "outdoors":16000}
 
 class Stage extends Node3D:
 	var camera := Camera3D.new()
@@ -60,10 +61,18 @@ func _studio(library: Terrain.Models) -> void:
 		check(not colors.is_empty() and colors[0].a < 0.99, "Pane tags / " + kind)
 	for kind in LANDMARKS + ["cat_head","cat_jacket","townhall","farm","house","cafe","bakery","shop","pier","palm","bench","jacaranda"]:
 		_print(kind)
-	for kind in LANDMARKS + ["townhall","farm","house","cafe","bakery","shop","pier","fountain",
-			"bench","cattree","flowers","lantern","palm","wildpalm","jacaranda","agave","rock","umbrella","domino"]:
+	var kinds := ["wildpalm","agave","rock"]
+	for tab in D.TABS:
+		for tool in tab.tools:
+			if tool not in Terrain.Roads.PAVING and not tool.begins_with("t_"):
+				kinds.append(tool)
+	for kind in kinds:
 		for style in (4 if kind in Terrain.Models.VARIED else 1):
 			var obj := library.model(kind, style)
+			if not obj.get_child_count():
+				check(false, "Missing model / " + kind)
+				obj.free()
+				continue
 			var first := obj.get_child(0) as MeshInstance3D
 			var copy := library.model(kind, style)
 			check(first.mesh == copy.get_child(0).mesh, "Shared geometry / " + kind)
@@ -74,14 +83,20 @@ func _studio(library: Terrain.Models) -> void:
 				check(box.position.x >= -margin and box.end.x <= margin and box.position.z >= -margin and box.end.z <= margin, "Bounds / " + kind + str(style))
 			obj.free()
 			copy.free()
-	for key in Studio.originals:
-		var mesh: ArrayMesh = Studio.originals[key]
-		check(mesh.get_surface_count() == 1, "Extra draw calls / " + key)
-		check(mesh.get_aabb().is_finite(), "Invalid mesh / " + key)
-		var triangles := mesh.surface_get_array_index_len(0) / 3
-		check(triangles > 0 and triangles <= 3500, "Web mesh budget / " + key)
-		total += triangles
-	check(total < 80000, "Web geometry budget")
+	for pack in Studio.LIBRARIES:
+		Studio.library(pack)
+		var count := 0
+		for key in Studio.loaded[pack]:
+			var mesh: ArrayMesh = Studio.originals[key]
+			check(mesh.get_surface_count() == 1, "Extra draw calls / " + key)
+			check(mesh.get_aabb().is_finite(), "Invalid mesh / " + key)
+			var triangles := mesh.surface_get_array_index_len(0) / 3
+			check(triangles > 0 and triangles <= 3500, "Web mesh budget / " + key)
+			count += triangles
+		check(count > 0 and count < BUDGETS[pack], "Geometry budget / " + pack)
+		print(pack, " triangles ", count)
+		total += count
+	check(total < 200000, "Combined geometry budget")
 	print("Blender meshes ", Studio.originals.size(), " triangles ", total)
 
 
