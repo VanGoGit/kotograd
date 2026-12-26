@@ -3,8 +3,6 @@ extends RefCounted
 const Icons = preload("res://scripts/harbor/icons.gd")
 const Catalog = preload("res://scripts/island/catalog.gd")
 const Plan = preload("res://scripts/harbor/room_plan.gd")
-const Sunset = preload("res://scripts/harbor/sunset.gd")
-const ART = preload("res://assets/room_icons.svg")
 const STRIP := ["kitchen","bath","wc","edit","wall","floor"]
 const DIRECTIONS := [Vector2.LEFT,Vector2.DOWN,Vector2.RIGHT,Vector2.UP]
 const SYMBOLS := {"lounge":"room_sofa","dressing":"room_garment","stock":"prop_box",
@@ -34,7 +32,6 @@ var h
 var ui
 var rooms
 var edit
-var _icons := {}
 
 
 func setup(hud) -> void:
@@ -45,16 +42,7 @@ func setup(hud) -> void:
 
 
 func icon(key: String) -> Texture2D:
-	if not key in STRIP:
-		return Icons.tool(SYMBOLS.get(key,key))
-	if not _icons.has(key):
-		var tex := AtlasTexture.new()
-		tex.atlas = ART
-		var side := ART.get_height()
-		tex.region = Rect2(side*STRIP.find(key),0,side,side)
-		tex.filter_clip = true
-		_icons[key] = tex
-	return _icons[key]
+	return Icons.badge(key) if key in STRIP else Icons.tool(SYMBOLS.get(key,key))
 
 
 func furniture_icon(kind: String) -> Texture2D:
@@ -65,9 +53,9 @@ func furniture_icon(kind: String) -> Texture2D:
 func _tab(r: Rect2, action: String, caption: String, symbol, active: bool) -> void:
 	h.hits.append([r,"room/"+action])
 	if active:
-		Sunset.ribbon(h,r.grow(-3),h.PEACH,h.ROSE,6)
+		h.draw_style_box(Icons.plate("mint"),r.grow(-3))
 	elif r.has_point(h.cursor):
-		Sunset.ribbon(h,r.grow(-3),h.PLUM,h.BERRY,6)
+		h.draw_style_box(Icons.plate("plum"),r.grow(-3))
 	var with_icon: bool = caption.is_empty() or r.size.x >= h._width(caption,13)+43
 	h._content(r.grow(-4),caption,symbol if with_icon else null,16,
 		h.AUBERGINE if active else h.FOAM,29 if r.size.x>=120 else 23)
@@ -146,13 +134,13 @@ func _toolbar() -> void:
 		name.size.x = minf(name.size.x,218)
 		h.panel(name)
 		h._content(name,title,icon("edit"),17,h.FOAM,29,h.sign)
-		h.key(Rect2(w-h.margin-height,y,height,height),"help","?",h.NIGHT,null,22)
+		h.key(Rect2(w-h.margin-height,y,height,height),"help","","night","help")
 		if edit.surface == "items" and name.size.x >= height+123:
 			_add_button(Rect2(w-h.margin-name.size.x,y,name.size.x-height-6,height))
 
 
 func _add_button(rect: Rect2) -> void:
-	h.key(rect,"room/add",ui.l("Добавить","Add furniture"),h.NIGHT,"catalog",15)
+	h.key(rect,"room/add",ui.l("Добавить","Add furniture"),"night","catalog",15)
 
 
 func _fine_controls(yy: float) -> void:

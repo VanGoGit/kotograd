@@ -10,11 +10,8 @@ const Sunset = preload("res://scripts/harbor/sunset.gd")
 const AUBERGINE := Hud.AUBERGINE
 const BERRY := Hud.BERRY
 const FOAM := Hud.FOAM
-const ROSE := Hud.ROSE
 const RED := Color("b01e58")
 const MUTED := Coast.MUTED
-const PAPER := Coast.MILK
-const LILAC := Hud.LILAC
 var ui
 var page: VBoxContainer
 var query: LineEdit
@@ -137,15 +134,10 @@ func _label(text: String, size: int, color := AUBERGINE, wrap := false) -> Label
 	return item
 
 
-func _paint(b: Button, color: Color) -> void:
-	var chosen := color in [ROSE,LILAC]
-	var ink := AUBERGINE if chosen else Color("d2b2cb")
-	var skin := Coast.frame(color,ink,2 if chosen else 1,11,6)
-	if color == FOAM:
-		skin = Coast.frame(FOAM,AUBERGINE,0,11,6)
-	b.add_theme_stylebox_override("normal",skin)
-	b.add_theme_stylebox_override("hover",Coast.frame(color.lerp(ROSE,0.36),BERRY,2,11,6))
-	b.add_theme_stylebox_override("pressed",Coast.frame(ROSE,AUBERGINE,2,11,6))
+func _paint(b: Button, skin := "paper") -> void:
+	Coast.tint(b,skin,"peach" if skin == "rose" else "rose",6)
+	if skin == "sheet":
+		b.add_theme_stylebox_override("normal",Coast.frame(Color.TRANSPARENT,AUBERGINE,0,11,6))
 
 
 func _clear(node: Node) -> void:
@@ -195,7 +187,7 @@ func open(k: int) -> void:
 	query = LineEdit.new()
 	query.placeholder_text = ui.l("Поиск","Search") if ui.root.size.x < 750 else ui.l("Поиск по всем разделам","Search all categories")
 	query.clear_button_enabled = true
-	query.right_icon = Coast.glyph(96,24)
+	query.right_icon = Coast.glyph("search")
 	query.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	query.custom_minimum_size = Vector2(106, 36)
 	query.expand_to_text_length = false
@@ -210,7 +202,7 @@ func open(k: int) -> void:
 	remove.add_theme_constant_override("icon_max_width", 22)
 	remove.add_theme_font_size_override("font_size", 13)
 	remove.custom_minimum_size.x = 36 if narrow else 86
-	_paint(remove,Color("ffc1d6"))
+	_paint(remove,"rose")
 	controls.add_child(remove)
 	var undo: Button = ui._btn("" if narrow else ui.l("Отменить","Undo"), _undo, ui.l("Отменить последнее действие","Undo the last construction action"))
 	undo.icon = Hud.icon("undo")
@@ -221,7 +213,7 @@ func open(k: int) -> void:
 	undo.custom_minimum_size.x = 35
 	undo.disabled = ui.stage.planner.history.is_empty()
 	undo.add_theme_font_size_override("font_size", 18 if narrow else 13)
-	_paint(undo, PAPER)
+	_paint(undo)
 	controls.add_child(undo)
 	if not ui.world.unlimited:
 		locked = CheckBox.new()
@@ -380,7 +372,7 @@ func _render() -> void:
 	if wide:
 		headline.text = tr(D.TABS[ui.tab].name) if text == "" else ui.l("Все разделы","All categories")
 		for i in tabs.size():
-			_paint(tabs[i], ROSE if i == ui.tab and text == "" else FOAM)
+			_paint(tabs[i],"rose" if i == ui.tab and text == "" else "sheet")
 	for kind in items:
 		_row(kind)
 	scroller.scroll_vertical = 0
@@ -401,7 +393,7 @@ func _row(kind: String) -> void:
 	var b: Button = ui._btn("", _select.bind(kind), ui._tooltip(kind))
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, row_height)
-	_paint(b,PAPER)
+	_paint(b)
 	results.add_child(b)
 	buttons[kind] = b
 	var content := HBoxContainer.new()
@@ -428,9 +420,9 @@ func _row(kind: String) -> void:
 
 func _select(kind: String) -> void:
 	if buttons.has(selected):
-		_paint(buttons[selected], PAPER)
+		_paint(buttons[selected])
 	selected = kind
-	_paint(buttons[kind], LILAC)
+	_paint(buttons[kind],"lilac")
 	_clear(details)
 	var data: Dictionary = D.DEFS[kind]
 	var title := _label(tr(data.name), 19, AUBERGINE, true)
@@ -454,7 +446,7 @@ func _select(kind: String) -> void:
 	var previous: Button = ui._btn("‹",art.turn.bind(-1),ui.l("Повернуть влево","Rotate left"))
 	var next: Button = ui._btn("›",art.turn.bind(1),ui.l("Повернуть вправо","Rotate right"))
 	for b in [previous,next]:
-		_paint(b, PAPER)
+		_paint(b)
 		b.custom_minimum_size = Vector2(31,27)
 		b.add_theme_font_size_override("font_size",16)
 	turns.add_child(previous)

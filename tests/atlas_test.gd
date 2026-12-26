@@ -2,6 +2,7 @@ extends SceneTree
 ## Exercise the 3D catalogue against the same models and filters as the city.
 const Atlas = preload("res://scripts/harbor/catalog.gd")
 const Icons = preload("res://scripts/harbor/icons.gd")
+const Coast = preload("res://scripts/harbor/theme.gd")
 const Sprites = preload("res://scripts/sprites.gd")
 const D = preload("res://scripts/defs.gd")
 const Town = preload("res://scenes/harbor.tscn")
@@ -19,7 +20,29 @@ func check(ok: bool, reason: String) -> void:
 		push_error(reason)
 
 
+func _interface() -> void:
+	var sheet := Icons.UI_SHEET.get_image()
+	var seen := {}
+	check(sheet.has_mipmaps(),"Small HUD icons need mipmaps")
+	for key in Icons.Interface.KEYS:
+		var rect := Rect2i(Icons.badge(key).region)
+		check(not seen.has(rect),"Duplicate HUD icon "+key)
+		seen[rect] = true
+		check(Rect2i(Vector2i.ZERO,sheet.get_size()).encloses(rect),"Outside HUD atlas "+key)
+		var bounds := sheet.get_region(rect).get_used_rect()
+		check(bounds.has_area() and Rect2i(Vector2i.ZERO,rect.size).grow(-2).encloses(bounds),"Empty or clipped HUD icon "+key)
+	for id in ["night","plum","rose","lilac","peach","paper","sheet","mint"]:
+		var crop := Rect2i(Icons.plate(id).region_rect)
+		var face := sheet.get_region(crop)
+		check(face.get_pixelv(crop.size/2).a > 0.99 and face.get_pixel(0,0).a < 0.01,"Panel crop "+id)
+	for id in ["close","arrow","checked","unchecked","off","on","search","slider"]:
+		for offset in ([-12,12] if id == "slider" else [0]):
+			var crop := Rect2i(Coast.glyph(id,offset).region)
+			check(sheet.get_region(crop).get_used_rect().has_area(),"Missing widget "+id)
+
+
 func _art(ui) -> void:
+	_interface()
 	var sheet := Icons.SHEET.get_image()
 	var seen := {}
 	for key in Icons.Layout.KEYS:

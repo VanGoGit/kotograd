@@ -180,7 +180,7 @@ func setup(user_interface, w, spr) -> void:
 	add_child(foot)
 
 
-## Логотип — тот же, что на загрузочной картинке.
+## Логотип классической 2D-версии.
 static func make_logo() -> Control:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 0)

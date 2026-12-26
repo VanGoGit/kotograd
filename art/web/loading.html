@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#4c398b">
+	<title>$GODOT_PROJECT_NAME</title>
+	<link rel="preload" as="image" href="$GODOT_SPLASH" fetchpriority="high">
+	$GODOT_HEAD_INCLUDE
+	<style>
+		html, body { margin: 0; height: 100%; overflow: hidden; background: #292452; }
+		body { touch-action: none; }
+		canvas { display: block; outline: none; }
+		#status {
+			/* Keep the sign in frame on phones and both ears visible on wide screens. */
+			--bay-height: min(max(62.5vw, 100vh), 118.75vw, 127.5vh);
+			position: fixed;
+			inset: 0;
+			overflow: hidden;
+			background: linear-gradient(#4c398b 18%, #ff9695 49%, #292452 78%);
+			color: #fff5da;
+			font: 800 clamp(14px, 2.45vh, 21px)/1.3 system-ui, sans-serif;
+			text-align: center;
+			transition: opacity .27s ease-in;
+			user-select: none;
+		}
+		#status.done { opacity: 0; pointer-events: none; }
+		#scene {
+			position: absolute;
+			width: 100%;
+			height: var(--bay-height);
+			top: 50%;
+			transform: translateY(-50%);
+			background: url("$GODOT_SPLASH") center / cover no-repeat;
+		}
+		@media (max-aspect-ratio: 16/19) {
+			#status { background: linear-gradient(#33266b, #4c398b 18% 45%, #292452 55% 83%, #1d1943); }
+			#scene { mask-image: linear-gradient(transparent, black 5% 95%, transparent); }
+		}
+		.star {
+			position: absolute;
+			width: .85em;
+			height: 1.15em;
+			background: #fff3bd;
+			clip-path: polygon(50% 0, 62% 39%, 100% 50%, 62% 61%, 50% 100%, 38% 61%, 0 50%, 38% 39%);
+			animation: shine 2.8s ease-in-out infinite;
+		}
+		.star:nth-child(1) { top: 10%; left: 18%; }
+		.star:nth-child(2) { top: 6%; right: 29%; animation-delay: -1s; font-size: .73em; }
+		.star:nth-child(3) { top: 15%; right: 11%; animation-delay: -2s; }
+		.star:nth-child(4) { bottom: 9%; right: 22%; animation-delay: -1.7s; font-size: .69em; }
+		.star:nth-child(5) { bottom: 13%; left: 14%; animation-delay: -.6s; }
+		@keyframes shine {
+			0%, 100% { opacity: .14; transform: scale(.36); }
+			52% { opacity: 1; transform: scale(1); }
+		}
+		#loader {
+			position: absolute;
+			top: clamp(69%, calc(50% + var(--bay-height) * .264), 81%);
+			width: min(72vw, max(320px, 49vh), 460px);
+			left: 50%;
+			transform: translateX(-50%);
+			text-shadow: 0 .11em #271e4d, 0 .16em .4em #201943;
+		}
+		#track {
+			height: .83em;
+			padding: .17em;
+			border: .15em solid #fff3ce;
+			background: #39274f;
+			border-radius: 2em;
+			box-shadow: 0 0 0 .12em #522244, 0 .22em 0 .1em #40183e, 0 .49em .52em #20164069;
+			margin-bottom: .95em;
+		}
+		#fill {
+			position: relative;
+			height: 100%;
+			width: 0;
+			border-radius: inherit;
+			background: repeating-linear-gradient(120deg, #fff2 0 .64em, transparent .64em 1.28em),
+			            linear-gradient(#ffb752, #ff6552 55%, #ee3659);
+			box-shadow: inset 0 .14em #fff7, inset 0 -.13em #bb214a66;
+			transition: width .18s ease-out;
+		}
+		#fill svg {
+			position: absolute;
+			width: 2.1em;
+			top: 50%;
+			right: -1.05em;
+			transform: translateY(-50%) rotate(9deg);
+			filter: drop-shadow(0 .13em #531b3e);
+		}
+		#track:not([aria-valuenow]) #fill {
+			width: 25%;
+			animation: searching 1.6s ease-in-out infinite alternate;
+		}
+		@keyframes searching { to { transform: translateX(300%); } }
+		#track[aria-valuenow="100"] svg { animation: wave .7s ease-in-out infinite alternate; }
+		@keyframes wave { to { transform: translateY(-50%) rotate(-17deg); } }
+		#percent { color: #ffe189; margin-left: .35em; font-variant-numeric: tabular-nums; }
+		#notice, noscript {
+			position: absolute;
+			left: 50%;
+			bottom: 5%;
+			transform: translateX(-50%);
+			padding: .85em 1.4em;
+			max-height: 73%;
+			width: min(80%, 26em);
+			overflow: auto;
+			background: #30204ff5;
+			border: 2px solid #fff0bc;
+			border-radius: 1em;
+			box-shadow: 0 .3em #341638;
+			touch-action: pan-y;
+		}
+		button {
+			cursor: pointer;
+			margin: .75em auto 0;
+			font: inherit;
+			color: #511938;
+			background: #ffcf69;
+			border-radius: 2em;
+			padding: .4em 1.4em;
+			border: .14em solid #fff3d4;
+			box-shadow: 0 .15em #b2364f;
+		}
+		@media (max-height: 480px) {
+			#status { font-size: clamp(11px, 3.5vh, 15px); }
+			#loader { width: min(60vw, 70vh); top: 79%; }
+			#track { margin-bottom: .72em; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			#status, #status * { animation: none !important; transition: none; }
+		}
+	</style>
+</head>
+<body>
+	<canvas id="canvas"></canvas>
+	<main id="status">
+		<div id="scene" aria-hidden="true"></div>
+		<div aria-hidden="true">
+			<i class="star"></i><i class="star"></i><i class="star"></i><i class="star"></i><i class="star"></i>
+		</div>
+		<div id="loader">
+			<div id="track" role="progressbar" aria-labelledby="label">
+				<div id="fill">
+					<svg viewBox="0 0 48 48" aria-hidden="true">
+						<linearGradient id="gold" x2="0" y2="1">
+							<stop stop-color="#fff5a2"/><stop offset="1" stop-color="#ffac31"/>
+						</linearGradient>
+						<circle cx="24" cy="24" r="22.5" fill="#ffffdd" stroke="#632344" stroke-width="2.6"/>
+						<circle cx="24" cy="24" r="19" fill="url(#gold)" stroke="#ffb63d" stroke-width="1.5"/>
+						<g fill="#b63645">
+							<ellipse cx="14" cy="20" rx="3.3" ry="4.5" transform="rotate(-25 14 20)"/>
+							<ellipse cx="24" cy="15.3" rx="3.6" ry="4.7"/>
+							<ellipse cx="34" cy="20" rx="3.3" ry="4.5" transform="rotate(25 34 20)"/>
+							<path d="M24 33C19 35 14 34 15 29Q24 14 33 29C34 34 29 35 24 33"/>
+						</g>
+					</svg>
+				</div>
+			</div>
+			<span id="label" role="status">Загружаем город</span><span id="percent" aria-hidden="true"></span>
+		</div>
+		<div id="notice" role="alert" hidden>
+			<div id="message"></div>
+			<button id="retry" type="button">Попробовать снова</button>
+		</div>
+		<noscript>Для запуска игры включите JavaScript.</noscript>
+	</main>
+	<script src="$GODOT_URL"></script>
+	<script>
+		const GODOT_CONFIG = $GODOT_CONFIG;
+		const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+		const byId = id => document.getElementById(id);
+		const overlay = byId('status');
+		const track = byId('track');
+		const english = /^en\b/i.test(navigator.language);
+		if (english) {
+			document.documentElement.lang = 'en';
+			byId('label').textContent = 'Loading town';
+			byId('retry').textContent = 'Try again';
+		}
+
+		function progress(current, total) {
+			if (!total || !overlay.isConnected) return;
+			const value = Math.min(100, Math.floor(100 * current / total));
+			track.setAttribute('aria-valuenow', value);
+			byId('fill').style.width = value + '%';
+			byId('percent').textContent = value + '%';
+			if (value === 100) {
+				byId('label').textContent = english ? 'Opening the waterfront…' : 'Открываем набережную…';
+				byId('percent').textContent = '';
+			}
+		}
+
+		let fallback;
+		function reveal() {
+			clearTimeout(fallback);
+			overlay.classList.add('done');
+			setTimeout(() => overlay.remove(), 300);
+		}
+
+		function failure(error) {
+			console.error(error);
+			byId('loader').hidden = true;
+			byId('message').textContent = english
+				? 'Could not open the town. Check your connection and try again.'
+				: 'Не удалось открыть город. Проверьте подключение и повторите попытку.';
+			byId('notice').hidden = false;
+		}
+
+		byId('retry').addEventListener('click', () => location.reload());
+		// startGame can resolve before the first frame. Keep the bay visible until
+		// the city has drawn, with a fallback for older cached game packs.
+		window.addEventListener('kotograd-ready', reveal, { once: true });
+		async function start() {
+			const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+			if (missing.length) {
+				failure(missing);
+				byId('message').textContent = (english
+					? 'This browser needs to support ' : 'В этом браузере нет поддержки ') + missing.join(', ');
+				return;
+			}
+			await new Engine(GODOT_CONFIG).startGame({ onProgress: progress });
+			progress(1, 1);
+			if (!overlay.classList.contains('done')) fallback = setTimeout(reveal, 8000);
+		}
+		start().catch(failure);
+	</script>
+</body>
+</html>

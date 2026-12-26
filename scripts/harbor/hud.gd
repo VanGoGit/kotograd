@@ -14,18 +14,9 @@ const ROSE := Color("ff8cb8")
 const NIGHT := Color("251538")
 const PLUM := Color("4c275d")
 const PEACH := Color("ffce93")
-const SHADE := Color("200e3861")
-const RULE := Color("86547e")
-const ATLAS = preload("res://assets/hud_icons.svg")
-const QUICK_ART = preload("res://assets/quick_tools.svg")
+const RULE := Color("927295")
 const TOOLS := ["house","road","path","palm","bench","flowers","bulldoze"]
 const PRIMARY := ["build","room_menu","confirm","off","room/done"]
-const SYMBOLS := [
-	"mayor","coin","fish","cat","job","heart",
-	"build","map","rides","guide","maps","music",
-	"goal","clock","catalog","rotate","undo","confirm",
-	"back","outfit","room_menu","leave","furnish","paw",
-]
 var ui
 var g
 var w
@@ -48,17 +39,8 @@ var hint_area := Rect2()
 var indoor := preload("res://scripts/harbor/room_hud.gd").new()
 
 
-static func region(id: String) -> Rect2:
-	var i := SYMBOLS.find(id)
-	var side := ATLAS.get_width()/6
-	return Rect2((i%6)*side,(i/6)*side,side,side)
-
-
 static func icon(id: String) -> AtlasTexture:
-	var texture := AtlasTexture.new()
-	texture.atlas = ATLAS
-	texture.region = region(id)
-	return texture
+	return Icons.badge(id)
 
 
 func setup(host) -> void:
@@ -139,16 +121,19 @@ func _slide(y: float) -> void:
 	g.controls.scale_camera(distance/g.view.target_span())
 
 
-func panel(r: Rect2, col := NIGHT, lean := 7.0) -> void:
+func panel(r: Rect2, skin := "night") -> void:
 	panels.append(r)
-	var box := r
-	box.size.y -= 2
-	box.position.y += 4
-	Sunset.ribbon(self,box,SHADE,SHADE,lean)
-	box.position.y -= 2
-	Sunset.ribbon(self,box,AUBERGINE,BERRY,lean)
-	box.position.y -= 2
-	Sunset.ribbon(self,box,col.lightened(0.1),col,lean)
+	if r.size.y < 40:
+		_small_plate(r,skin)
+	else:
+		draw_style_box(Icons.plate(skin),r)
+
+
+func _small_plate(r: Rect2, skin: String) -> void:
+	# У низких плашек уменьшаем и уголки, иначе середина рамки сжимается до полоски.
+	draw_set_transform(r.position,0,Vector2(0.5,0.5))
+	draw_style_box(Icons.plate(skin),Rect2(Vector2.ZERO,r.size*2))
+	draw_set_transform(Vector2.ZERO)
 
 
 func label(txt: String, p: Vector2, height: int, color: Color, width := -1.0, center := false, face: Font = font) -> void:
@@ -169,8 +154,7 @@ func art(texture: Texture2D, center: Vector2, extent: float) -> void:
 
 
 func badge(id: String, center: Vector2, extent: float) -> void:
-	var side := Vector2.ONE*extent
-	draw_texture_rect_region(ATLAS,Rect2((center-side/2).round(),side),region(id))
+	art(icon(id),center,extent)
 
 
 func _width(txt: String, height: int, face: Font = font) -> float:
@@ -196,16 +180,14 @@ func _content(r: Rect2, caption: String, symbol, height: int, color := AUBERGINE
 		label(caption,Vector2(x+space,center.y+height*0.35),height,color,width,false,face)
 
 
-func _tint(col: Color, r: Rect2) -> Color:
-	return col.lightened(0.13) if r.has_point(cursor) else col
-
-
-func key(r: Rect2, action: String, caption: String, color := NIGHT, symbol = null, height := 16) -> void:
+func key(r: Rect2, action: String, caption: String, skin := "night", symbol = null, height := 16) -> void:
 	hits.append([r,action])
+	var hot := r.has_point(cursor)
 	if armed == action:
 		r.position.y += 2
-	panel(r,_tint(color,r))
-	_content(r,caption,symbol,height,FOAM if color == NIGHT else AUBERGINE,26,sign if action in ["speed","help","music"] else font)
+	var hover := "plum" if skin == "night" else "peach"
+	panel(r,hover if hot else skin)
+	_content(r,caption,symbol,height,FOAM if skin == "night" else AUBERGINE,30,sign if action in ["speed","music"] else font)
 
 
 func _brand(r: Rect2) -> void:
@@ -214,11 +196,9 @@ func _brand(r: Rect2) -> void:
 	var cy := r.get_center().y
 	var start := 40 if small else 52
 	var avatar := Vector2(p.x+start*0.5,cy)
-	panel(r.grow_individual(-10,0,0,0),_tint(NIGHT,r),9)
-	draw_circle(avatar,start*0.55,NIGHT,true,-1,true)
-	draw_circle(avatar,start*0.49,ROSE,true,-1,true)
-	Sunset.sun(self,avatar,start*0.42,ROSE)
-	badge("mayor",avatar,start*0.89)
+	panel(r.grow_individual(-10,0,0,0),"plum" if r.has_point(cursor) else "night")
+	badge("bezel",avatar,start*1.24)
+	badge("mayor",avatar,start)
 	var clock: float = w.hour()
 	var day: String = ui.l("День ","Day ")+str(w.day)
 	var time := "%02d:%02d" % [int(clock),floori(clock*6)%6*10]
@@ -232,9 +212,7 @@ func _brand(r: Rect2) -> void:
 	label(title,baseline,height,ROSE,width,false,sign)
 	var date := day+"  ·  "+time
 	label(date,baseline+Vector2(0,14),12 if small else 13,FOAM,width)
-	for i in 3:
-		var a := Vector2(r.end.x-24-i,cy-7+i*5)
-		draw_line(a,a+Vector2(11 if i == 1 else 14,0),ROSE,2.4,true)
+	badge("menu",Vector2(r.end.x-18,cy-2),21)
 	Sunset.sparkle(self,avatar+Vector2(start*0.4,-start*0.36),6,FOAM)
 	if not small and _width(date,13) < width-24:
 		for i in 3:
@@ -243,12 +221,12 @@ func _brand(r: Rect2) -> void:
 
 
 func _divide(x: float, y: float, h: float) -> void:
-	draw_line(Vector2(x+2,y),Vector2(x-2,y+h),RULE,1.3,true)
+	draw_line(Vector2(x,y),Vector2(x,y+h),RULE,1.2,true)
 
 
 func _stats(r: Rect2) -> void:
 	hits.append([r,"stats"])
-	panel(r,_tint(NIGHT,r))
+	panel(r,"plum" if r.has_point(cursor) else "night")
 	var icons := ["coin","fish","cat","job","heart"]
 	var amounts := ["∞" if w.unlimited else ui._fmt(w.coins),ui._fmt(w.food),
 		str(w.cats.size()),str(w.economy.employed_count()),str(int(w.happy))+"%"]
@@ -259,7 +237,7 @@ func _stats(r: Rect2) -> void:
 		var rect := Rect2(x,r.position.y,cell+(22 if i == 0 else 0),r.size.y)
 		if i:
 			_divide(x,r.position.y+12,r.size.y-26)
-		_content(rect,amounts[i],icons[i],17,FOAM,23 if cell < 85 else 28,sign)
+		_content(rect,amounts[i],icons[i],17,FOAM,24 if cell < 85 else 32,sign)
 		x = rect.end.x
 
 
@@ -274,11 +252,11 @@ func _goal(p: Vector2) -> void:
 	var r := Rect2(p,Vector2(width,36))
 	hint_area = hint_area.grow_individual(-r.size.x-10,0,0,0)
 	hits.append([r,"event" if ev != null else "goals"])
-	panel(r,_tint(PLUM,r))
-	badge("goal",p+Vector2(19,17),22)
+	panel(r,"night" if r.has_point(cursor) else "plum")
+	badge("goal",p+Vector2(19,17),26)
 	label(title,p+Vector2(35,22),14,FOAM,width-98)
-	var counter := Rect2(r.end.x-55,p.y+5,48,23)
-	Sunset.ribbon(self,counter,PEACH,ROSE,4,3)
+	var counter := Rect2(r.end.x-56,p.y+3,50,29)
+	_small_plate(counter,"peach")
 	_content(counter,count,null,13)
 
 
@@ -288,8 +266,8 @@ func _header() -> float:
 	if g.rooms.active and size.x < 850:
 		var inset := h+6 if size.x > 510 else 0
 		if inset:
-			key(Rect2(margin,y,h,h),"menu","",NIGHT,"mayor")
-			key(Rect2(size.x-margin-h,y,h,h),"speed",["II","1×","2×","3×"][w.speed],ROSE)
+			key(Rect2(margin,y,h,h),"menu","","night","mayor")
+			key(Rect2(size.x-margin-h,y,h,h),"speed",["II","1×","2×","3×"][w.speed],"rose")
 		indoor.tabs(Rect2(margin+inset,y,size.x-2*(margin+inset),h))
 		return y+h+10
 	var brand := 168 if small else 232
@@ -306,8 +284,8 @@ func _header() -> float:
 	else:
 		_stats(Rect2(pos,y,group,h))
 	if audio:
-		key(Rect2(right-speed-122,y,114,h),"music",ui.l("Радио","Radio") if g.music.audible() else ui.l("Тихо","Muted"),NIGHT,"music")
-	key(Rect2(right-speed,y,speed,h),"speed",[ui.l("Стоп","II"),"1×","2×","3×"][w.speed],ROSE,null,16 if small else 18)
+		key(Rect2(right-speed-122,y,114,h),"music",ui.l("Радио","Radio") if g.music.audible() else ui.l("Тихо","Muted"),"night","music")
+	key(Rect2(right-speed,y,speed,h),"speed",[ui.l("Стоп","II"),"1×","2×","3×"][w.speed],"rose",null,16 if small else 18)
 	var edge := y+h+10
 	hint_area = Rect2(margin,edge+2,size.x-2*margin-184,32)
 	if not ui.zen and not short and not g.rooms.active and (not small or w.info_target == null):
@@ -321,17 +299,14 @@ func _zoom(top: float, yy: float) -> void:
 	var height := minf(146,maxf(side*2,available))
 	var y := clampf((size.y-height)/2,top,yy-58-height)
 	var r := Rect2(size.x-margin-side,y,side,height)
-	panel(r,NIGHT,0)
+	panel(r)
 	for i in 2:
 		var action := "zoom_in" if i == 0 else "zoom_out"
 		var pos := Rect2(r.position.x,y if i == 0 else r.end.y-side,side,side)
 		hits.append([pos,action])
 		var center := pos.get_center()+Vector2(0,1 if i == 0 else -3)
 		var hot := pos.has_point(cursor)
-		draw_circle(center,side/2-5,ROSE if hot else PLUM,true,-1,true)
-		draw_line(center-Vector2(7,0),center+Vector2(7,0),AUBERGINE if hot else FOAM,2.6,true)
-		if i == 0:
-			draw_line(center-Vector2(0,7),center+Vector2(0,7),AUBERGINE if hot else FOAM,2.6,true)
+		badge(("plus" if i == 0 else "minus")+("_hot" if hot else ""),center,side-4)
 	if height >= side*2+16:
 		var a := Vector2(r.get_center().x,y+side)
 		var b := Vector2(r.get_center().x,r.end.y-side-2)
@@ -339,9 +314,7 @@ func _zoom(top: float, yy: float) -> void:
 		hits.append([zoom_track,"scale"])
 		draw_line(a,b,RULE,3,true)
 		var mark := a.lerp(b,g.view_level())
-		var radius := 8 if armed == "scale" or zoom_track.has_point(cursor) else 6
-		draw_circle(mark,radius,AUBERGINE,true,-1,true)
-		draw_circle(mark,radius-1,ROSE,true,-1,true)
+		badge("knob",mark,19 if armed == "scale" or zoom_track.has_point(cursor) else 15)
 
 
 func _rotate_hint(r: Rect2, caption: String) -> void:
@@ -355,7 +328,7 @@ func _rotate_hint(r: Rect2, caption: String) -> void:
 	else:
 		var symbol = "rotate" if r.size.x >= _width(caption,13)+58 else null
 		_content(r.grow_individual(0,0,-26,0),caption,symbol,16,FOAM,19)
-	Sunset.ribbon(self,cap,PEACH,ROSE,2,3)
+	_small_plate(cap,"peach")
 	_content(cap,"R",null,14,AUBERGINE,0,sign)
 
 
@@ -363,8 +336,7 @@ func _dock(row: Array, yy: float, height: float) -> void:
 	var width := minf(size.x-margin*2,row.size()*144+12)
 	var dock := Rect2((size.x-width)/2,yy,width,height)
 	var cell := (width-12)/row.size()
-	panel(dock,NIGHT,10)
-	draw_line(Vector2(dock.position.x+7,dock.end.y-1),dock.end-Vector2(16,1),CORAL,1.7,true)
+	panel(dock)
 	for i in row.size():
 		var action: String = row[i][0]
 		var caption: String = row[i][1]
@@ -379,30 +351,31 @@ func _dock(row: Array, yy: float, height: float) -> void:
 		if armed == action:
 			r.position.y += 2
 		if accent or active:
-			var top := Color("ffb58f") if accent else LILAC
-			var base := Color("ff579d") if accent else ROSE
-			Sunset.ribbon(self,r,_tint(top,r),_tint(base,r),8 if cell >= 107 else 4)
+			var skin := "rose" if accent else "mint"
+			draw_style_box(Icons.plate("peach" if hot else skin),r)
 		elif hot or armed == action:
-			Sunset.ribbon(self,r,PLUM,BERRY,8)
+			draw_style_box(Icons.plate("plum"),r)
 		if action == "rotate" and not w.mobile:
 			_rotate_hint(r,caption)
 			continue
-		var use_icon := cell >= 107 or (cell >= 84 and _width(caption,14) < cell-41)
 		var color := AUBERGINE if accent or active else FOAM
 		if cell >= 107 and (not g.rooms.active or cell >= 133):
-			_content(r.grow_individual(-4,0,-4,0),caption.to_upper(),symbol if use_icon else null,16,color,29 if cell >= 121 else 24,sign)
+			var title := caption.to_upper()
+			var extent := minf(35,cell-_width(title,13,sign)-21)
+			_content(r.grow_individual(-4,0,-4,0),title,symbol if extent >= 22 else null,16,color,extent,sign)
 		else:
+			var use_icon := cell >= 84 and _width(caption,14) < cell-41
 			_content(r,caption,symbol if use_icon else null,14,color,23)
 	if not small and not short and not ui.zen and not g.rooms.active and size.x > width + 210:
-		key(Rect2(margin,yy+4,50,50),"help","?",NIGHT,null,23)
-		key(Rect2(size.x-margin-50,yy+4,50,50),"goals","",NIGHT,"heart")
+		key(Rect2(margin,yy+4,50,50),"help","","night","help")
+		key(Rect2(size.x-margin-50,yy+4,50,50),"goals","","night","goal")
 
 
 func _hint(text: String, bottom: float, width: float, centered_x: float) -> void:
 	var span := minf(width,_width(text,14)+28)
 	var x := clampf(centered_x-span/2,margin,size.x-margin-span)
 	var r := Rect2(x,bottom-32,span,32)
-	panel(r,PLUM)
+	panel(r,"plum")
 	_content(r,text,null,14,FOAM)
 
 
@@ -430,7 +403,7 @@ func _indoor(yy: float) -> Array:
 		if not w.mobile:
 			caption = "E   ·   "+caption
 		var length := minf(282,available)
-		key(Rect2((size.x-length)*0.5,yy-50,length,42),"room_use",caption,LILAC,null,15)
+		key(Rect2((size.x-length)*0.5,yy-50,length,42),"room_use",caption,"lilac",null,15)
 	elif not short and not ui.zen:
 		var tip: String = ui.l("Выберите комнату вверху или нажмите на мебель","Pick a room above or tap furniture")
 		if not w.mobile and not small:
@@ -449,10 +422,10 @@ func _rest(yy: float) -> void:
 	if g.mayor.resting == "bench" and not w.cats.is_empty() and w.cats_ai.can_invite(i):
 		var pair := minf(360,size.x-2*margin)
 		var x := (size.x-pair)/2
-		key(Rect2(x,yy-50,pair*0.4-3,42),"activity",caption,LILAC,null,15)
-		key(Rect2(x+pair*0.4+3,yy-50,pair*0.6-3,42),"invite",ui.l("Позвать котика","Invite a cat"),ROSE,"cat",15)
+		key(Rect2(x,yy-50,pair*0.4-3,42),"activity",caption,"lilac",null,15)
+		key(Rect2(x+pair*0.4+3,yy-50,pair*0.6-3,42),"invite",ui.l("Позвать котика","Invite a cat"),"rose","cat",15)
 	else:
-		key(Rect2((size.x-232)/2,yy-50,232,42),"activity",caption,LILAC,"paw",15)
+		key(Rect2((size.x-232)/2,yy-50,232,42),"activity",caption,"lilac","paw",15)
 
 
 func _construction(yy: float, map_button: Array) -> Array:
@@ -471,12 +444,12 @@ func _construction(yy: float, map_button: Array) -> Array:
 	var r := Rect2((size.x-width)/2,yy-(116 if quick else 45),width,39)
 	if not p.brush():
 		r.size.x -= 92
-		key(Rect2(r.end.x+6,r.position.y,86,39),"fit",ui.l("Найти","Find"),ROSE,null,15)
+		key(Rect2(r.end.x+6,r.position.y,86,39),"fit",ui.l("Найти","Find"),"rose",null,15)
 	hits.append([r,"build"])
-	panel(r,_tint(NIGHT,r))
+	panel(r,"plum" if r.has_point(cursor) else "night")
 	var cy := r.get_center().y-1
 	if w.tool in TOOLS:
-		_tool_icon(TOOLS.find(w.tool),Vector2(r.position.x+23,cy),26)
+		badge(w.tool,Vector2(r.position.x+23,cy),28)
 	else:
 		art(Icons.tool(w.tool),Vector2(r.position.x+23,cy),25)
 	var x := r.position.x+42
@@ -504,19 +477,13 @@ func _construction(yy: float, map_button: Array) -> Array:
 	]
 
 
-func _tool_icon(index: int, center: Vector2, width: float) -> void:
-	var side := QUICK_ART.get_height()
-	var box := Rect2((center-Vector2.ONE*width/2).round(),Vector2.ONE*width)
-	draw_texture_rect_region(QUICK_ART,box,Rect2(index*side,0,side,side))
-
-
 func draw_shortcuts(yy: float) -> void:
 	var captions: Array = ["Домик","Улица","Тропа","Пальма","Лавка","Цветы","Снос","Каталог"]
 	if ui.I18n.lang() == "en":
 		captions = ["House","Road","Path","Palm","Bench","Flowers","Remove","All tools"]
 	var width := 68.0
 	var x := (size.x-width*captions.size())/2
-	panel(Rect2(x-5,yy-114,width*captions.size()+10,62),NIGHT)
+	panel(Rect2(x-5,yy-114,width*captions.size()+10,62))
 	for i in captions.size():
 		var more := i == TOOLS.size()
 		var tool: String = "" if more else TOOLS[i]
@@ -525,26 +492,24 @@ func draw_shortcuts(yy: float) -> void:
 		hits.append([slot,action])
 		var hot := slot.has_point(cursor)
 		var selected: bool = w.tool == tool
-		var fill := ROSE if selected else (LILAC if hot or more else FOAM)
 		if armed == action and hot:
 			slot.position.y += 1
-			fill = fill.darkened(0.1)
 		if selected or hot or more:
-			Sunset.ribbon(self,slot.grow(-1),fill.lightened(0.2),fill,4)
-		var center := slot.get_center()-Vector2(0,8)
+			draw_style_box(Icons.plate("rose" if selected else "lilac"),slot.grow(-1))
+		var center := slot.get_center()-Vector2(0,9)
 		var caption: String = captions[i]
 		if more:
 			badge("catalog",center,30)
 		else:
-			_tool_icon(i,center,34 if hot else 30)
+			badge(tool,center,34 if hot else 30)
 			if hot and not w.unlimited and tool != "bulldoze":
 				var def := D.def(tool)
 				var required := int(def.get("unlock",0))
 				var locked: bool = w.max_cats < required
 				var value := str(required if locked else int(def.cost))
-				_content(Rect2(slot.position+Vector2(0,33),Vector2(width,20)),value,"cat" if locked else "coin",14,AUBERGINE,17)
+				_content(Rect2(slot.position+Vector2(0,30),Vector2(width,20)),value,"cat" if locked else "coin",14,AUBERGINE,17)
 				continue
-		label(caption,slot.position+Vector2(0,47),13,AUBERGINE if selected or more else FOAM,width,true)
+		label(caption,slot.position+Vector2(0,44),13,AUBERGINE if selected or hot or more else FOAM,width,true)
 
 
 func _outdoor(yy: float) -> Array:
@@ -580,7 +545,7 @@ func _draw() -> void:
 		return
 	cursor = get_local_mouse_position() if not ui.busy() else Vector2(-1,-1)
 	if ui.build_hidden:
-		key(Rect2(10,size.y-52,42,42),"show","",NIGHT,"paw")
+		key(Rect2(10,size.y-52,42,42),"show","","night","paw")
 		return
 	small = size.x < 740
 	short = size.y < 480
@@ -604,14 +569,14 @@ func _draw() -> void:
 		if not ui.zen and not w.mobile and not g.overview and hit(cursor) in ["map","zoom_in","zoom_out"]:
 			_hint(ui.l("Колесо — к стратегии","Zoom out to plan your city"),cursor.y-8,size.x-margin*2,cursor.x)
 	if w.follow_cat != null:
-		key(Rect2(margin,top+44,184,39),"stop",ui.l("К мэру","Back to mayor"),ROSE,"mayor")
+		key(Rect2(margin,top+44,184,39),"stop",ui.l("К мэру","Back to mayor"),"rose","mayor")
 
 
 func draw_map(p: Vector2) -> void:
 	if stamp != w.objs_version:
 		chart = make_map(w.terrain,w.objs)
 		stamp = w.objs_version
-	panel(Rect2(p,Vector2(174,130)),NIGHT,0)
+	panel(Rect2(p,Vector2(174,130)))
 	chart_pos = Rect2(p+Vector2(6,6),Vector2(162,116))
 	hits.append([chart_pos,"chart"])
 	draw_texture_rect(chart,chart_pos,false)

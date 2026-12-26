@@ -116,6 +116,13 @@ func _ready() -> void:
 		"broken": ui.toast("Повреждённое сохранение отложено")
 	if not loaded and world.saves.enabled:
 		world.saves.save_game()
+	if OS.has_feature("web"):
+		RenderingServer.frame_post_draw.connect(_web_ready, CONNECT_ONE_SHOT)
+
+
+func _web_ready() -> void:
+	# Оболочка держит заставку, пока на холсте не появится сам город.
+	JavaScriptBridge.eval("window.dispatchEvent(new Event('kotograd-ready'))")
 
 
 func capture() -> void:

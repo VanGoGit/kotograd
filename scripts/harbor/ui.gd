@@ -79,11 +79,11 @@ func _make_theme() -> Theme:
 
 
 func _cross_tex() -> Texture2D:
-	return Coast.glyph(0)
+	return Coast.glyph("close")
 
 
 func accent(button: Button) -> Button:
-	return Coast.tint(button,Hud.ROSE,Color("ffb29f"))
+	return Coast.tint(button)
 
 
 func _label(text: String, size := 16, wrap := true) -> Label:
@@ -261,7 +261,7 @@ func _modal(content: Control) -> Control:
 	var m := super(content)
 	m.color = Color("210f3c88")
 	var sc: ScrollContainer = m.get_meta("scroll")
-	sc.get_parent().add_theme_stylebox_override("panel",Coast.frame(Hud.FOAM,Hud.AUBERGINE,2,19,18,5))
+	sc.get_parent().add_theme_stylebox_override("panel",Icons.frame("sheet",18))
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	# Высота многострочных подписей известна после разметки контейнера.
 	content.minimum_size_changed.connect(_fit_modal.bind(m),CONNECT_DEFERRED)
@@ -335,7 +335,7 @@ func _heading(title_text: Label, emblem: String) -> HBoxContainer:
 	title_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_row.caption = title_text
 	title_row.add_child(title_text)
-	var close := Coast.tint(_btn("",close_modals,tr("Закрыть")),Coast.PUNCH,Color("ffad96"))
+	var close := Coast.tint(_btn("",close_modals,tr("Закрыть")))
 	close.icon = _cross_tex()
 	close.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -368,7 +368,7 @@ func _build_info() -> void:
 	info_panel.reparent(window,false)
 	info_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_panel.add_theme_stylebox_override("panel",Coast.frame(Hud.FOAM,Hud.AUBERGINE,2,16,14))
+	info_panel.add_theme_stylebox_override("panel",Icons.frame("sheet",14))
 	info_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_name.add_theme_font_override("font",root.theme.get_font("font","Headline"))
 	info_name.add_theme_color_override("font_color",Hud.BERRY)
@@ -382,17 +382,17 @@ func _build_info() -> void:
 		record[1].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	accent(info_pet)
 	var box := info_panel.get_child(0)
-	Coast.tint(box.get_child(0).get_child(-1),Coast.PUNCH,Color("ffad96"))
+	Coast.tint(box.get_child(0).get_child(-1))
 	request_text = _label("",14)
 	request_text.add_theme_stylebox_override("normal",Coast.frame(Coast.INSET,Hud.BERRY,0,9,8))
 	box.add_child(request_text)
-	ask = Coast.tint(_btn("",accept_request),Hud.LILAC,Color("ffe4ed"))
+	ask = Coast.tint(_btn("",accept_request),"lilac","rose")
 	box.add_child(ask)
 	visit = _btn(l("Подойти","Walk there"),go_to_selected.bind(false))
 	use_spot = accent(_btn("",use_selected))
 	invite = _btn(l("Позвать котика","Invite a cat"),invite_selected)
 	enter = accent(_btn(l("Войти","Enter"),go_to_selected.bind(true)))
-	raze = Coast.tint(_btn(l("Снести…","Demolish…"),remove_selected),Color("ffd8e4"),Coast.PUNCH,false)
+	raze = Coast.tint(_btn(l("Снести…","Demolish…"),remove_selected),"paper","rose")
 	rail = accent(_btn(l("Сесть в поезд","Take a train"),train_routes))
 	for b in [use_spot,invite,visit,enter,rail,raze]:
 		box.add_child(b)
@@ -888,7 +888,7 @@ func _menu_row(box: VBoxContainer, title: String, cb: Callable, symbol: String, 
 	var row := _btn(title,cb)
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.expand_icon = true
-	row.icon = Coast.symbol(symbol)
+	row.icon = Icons.badge(symbol)
 	row.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	row.add_theme_constant_override("icon_max_width",24)
 	row.add_theme_constant_override("h_separation",12)
