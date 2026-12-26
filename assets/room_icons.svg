@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="576" height="96" viewBox="0 0 192 32">
+  <g stroke="#281940" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="#fff6f5">
+    <!-- A steaming casserole -->
+    <path d="M7 14Q8 10 16 10T25 14L29 16V20H26Q25 27 21 27H11Q7 27 6 20H3V16Z" stroke="#fff6f5" stroke-width="4"/>
+    <path d="M9 10C5 7 11 7 8 4M23 10C20 7 26 7 23 4" stroke="#fff6f5" fill="none" stroke-width="2.4"/>
+    <path d="M3 16H29V20H3Z" fill="#ffc360"/>
+    <path d="M6 15H26L25 23Q24 27 20 27H12Q8 27 7 23Z" fill="#39ccb0"/>
+    <path d="M11 19L12 23H17" fill="none" stroke="#fff6f5"/>
+    <rect x="13" y="6" width="6" height="5" rx="2" fill="#ffc360"/>
+    <path d="M5 15Q6 10 16 10T27 15Z" fill="#ff75ac"/>
+    <!-- Foamy bath -->
+    <g transform="translate(32 0)">
+      <path d="M4 16L8 25Q16 28 24 25L28 16L25 15Q25 10 20 12Q18 4 11 10L7 6V16Z" stroke="#fff6f5" stroke-width="4"/>
+      <path d="M6 16V7Q10 1 13 8M9 24L8 27M23 24L24 27" stroke="#fff6f5" stroke-width="4.3" fill="none"/>
+      <path d="M6 16V7Q10 1 13 8M9 24L8 27M23 24L24 27" stroke-width="2.3" fill="none"/>
+      <path d="M5 17Q4 10 12 13Q14 5 20 12Q27 9 27 17Z"/>
+      <path d="M5 16L7 23Q8 26 13 26H20Q25 26 26 22L28 16Z" fill="#50bce2"/>
+      <rect x="3" y="15" width="26" height="4" rx="2" fill="#a5f2ee"/>
+      <circle cx="23" cy="5.5" r="2.4" fill="#a5f2ee" stroke="#fff6f5"/>
+      <path d="M10 22L14 23" stroke="#fff6f5"/>
+    </g>
+    <!-- A kitten's tray -->
+    <g transform="translate(64 0)">
+      <path d="M4 14L6 5L12 10H20L26 5L28 14L25 26H7Z" stroke="#fff6f5" stroke-width="4.5"/>
+      <path d="M4 14L6 5L12 10H20L26 5L28 14L25 26H7Z" fill="#ff81af"/>
+      <path d="M4 15L9 10H23L28 15Z" fill="#ffd087"/>
+      <path d="M4 15H28" stroke-width="2.1"/>
+      <path d="M10 21L12 19L14 21M18 21L20 19L22 21" fill="none"/>
+      <path d="M15 22H17L16 23Z" stroke-width="1.2" fill="#281940"/>
+    </g>
+    <!-- Roller -->
+    <g transform="translate(96 0)">
+      <path d="M23 10H28V17L16 19V27" fill="none" stroke="#fff6f5" stroke-width="5.2"/>
+      <path d="M23 10H28V17L16 19V27" fill="none"/>
+      <rect x="4" y="5" width="20" height="10" rx="3" stroke="#fff6f5" stroke-width="4.3"/>
+      <rect x="4" y="5" width="20" height="10" rx="3" fill="#ff79a7"/>
+      <rect x="13" y="20" width="6" height="8" rx="2" stroke="#fff6f5" stroke-width="4.3"/>
+      <rect x="13" y="20" width="6" height="8" rx="2" fill="#ffbb5a"/>
+      <path d="M8 8H16" stroke="#fff6f5"/>
+      <path d="M8 17V20" stroke="#ff79a7" stroke-width="3.1"/>
+    </g>
+    <!-- Wallpaper sample -->
+    <g transform="translate(128 0)">
+      <path d="M5 5H23V21Q31 20 28 27H6Z" stroke="#fff6f5" stroke-width="4.3"/>
+      <path d="M5 5H23V21Q31 20 28 27H6Z" fill="#fa8fbb"/>
+      <path d="M6 27Q2 20 9 20H24Q20 21 22 27Z" fill="#ffd08c"/>
+      <path d="M14 8L16 12L19 13L16 14L14 18L12 14L9 13L12 12Z" stroke="none"/>
+    </g>
+    <!-- Parquet -->
+    <g transform="translate(160 0)">
+      <path d="M3 15L16 5L29 15V19L16 28L3 19Z" stroke="#fff6f5" stroke-width="4.3"/>
+      <path d="M3 15L16 5L29 15V19L16 28L3 19Z" fill="#c46955"/>
+      <path d="M3 15L16 5L29 15L16 24Z" fill="#ffcf83"/>
+      <path d="M7 18L20 8M12 21L25 12M14 13L18 17M16 24V28"/>
+    </g>
+  </g>
+</svg>

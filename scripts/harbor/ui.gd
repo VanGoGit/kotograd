@@ -417,20 +417,21 @@ func _render_info() -> void:
 	ask.visible = cat
 	visit.visible = not cat
 	raze.visible = not cat
-	enter.visible = false
-	rail.visible = false
-	use_spot.visible = false
-	invite.visible = false
+	# Hiding a pressed button cancels its release on a periodic card refresh.
 	if cat:
+		enter.visible = false
+		rail.visible = false
+		use_spot.visible = false
+		invite.visible = false
 		request_text.text = stage.requests.details(item.cat)
 		ask.text = stage.requests.caption(item.cat)
 		ask.disabled = stage.requests._record(item.cat).quest == stage.requests.DONE
 	else:
 		var obj = world.objs[item.tile]
 		var kind: String = world.cats_ai.spot_kind(item.tile)
+		use_spot.visible = kind != ""
+		invite.visible = use_spot.visible
 		if kind != "":
-			use_spot.visible = true
-			invite.visible = true
 			use_spot.text = spot_caption(item.tile)
 			var free_spot: bool = world.cats_ai.available(item.tile)
 			use_spot.disabled = stage.mobility.mode != "" or not free_spot
@@ -685,7 +686,12 @@ func back() -> void:
 		world.info_target = null
 		_render_info()
 	elif stage.rooms.active:
-		if stage.rooms.selected >= 0:
+		if stage.rooms.editor.dragging:
+			stage.rooms.editor.abort_drag()
+			stage.controls.release()
+		elif stage.rooms.editor.active:
+			stage.rooms.editor.finish(false)
+		elif stage.rooms.selected >= 0:
 			stage.rooms.cancel()
 		else:
 			stage.rooms.leave()
@@ -704,6 +710,9 @@ func back() -> void:
 
 
 func action(id: String) -> void:
+	if id.begins_with("room/") and stage.rooms.active:
+		_room_action(id.trim_prefix("room/"))
+		return
 	match id:
 		"show": set_build_hidden(false)
 		"menu": menu()
@@ -741,11 +750,93 @@ func action(id: String) -> void:
 				choose(id.trim_prefix("tool/"))
 
 
+func _room_action(id: String) -> void:
+	var edit = stage.rooms.editor
+	if not edit.active:
+		if id == "edit":
+			edit.start()
+		elif id.is_valid_int():
+			stage.rooms.change_room(int(id))
+		return
+	match id:
+		"done": edit.finish(true)
+		"cancel": edit.finish(false)
+		"items": room_items()
+		"add": _room_catalog()
+		"wall","floor": edit.focus(id)
+		"turn": edit.adjust(Vector2.ZERO,true)
+		"undo": edit.undo()
+		"reset": edit.reset()
+		_:
+			if id.begins_with("paint/"):
+				edit.paint(id.trim_prefix("paint/").to_int())
+			elif id.begins_with("step/"):
+				edit.adjust(hud.indoor.DIRECTIONS[id.trim_prefix("step/").to_int()])
+
+
+func room_items() -> void:
+	var edit = stage.rooms.editor
+	if not edit.active:
+		return
+	var box := sheet(l("Мебель","Furniture")+"  ·  "+stage.rooms.room_title(stage.rooms.room_index),390,"furnish")
+	box.add_child(_label(l("Выберите предмет, затем нажмите на пол. Мебель также можно перетаскивать.",
+		"Choose an item and tap the floor, or drag furniture directly."),15))
+	var more := accent(_btn(l("Добавить мебель","Add furniture"),_room_catalog))
+	_button_icon(more,Hud.icon("catalog"),30)
+	box.add_child(more)
+	for piece in edit.plan().pieces.values():
+		var b := _btn(edit.title(piece.id),_select_piece.bind(piece.id))
+		_button_icon(b,hud.indoor.furniture_icon(piece.kind),32)
+		if piece.id == edit.selected:
+			accent(b)
+		if piece.extra():
+			var row := HBoxContainer.new()
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(b)
+			row.add_child(_btn(l("Убрать","Remove"),_remove_piece.bind(piece.id)))
+			box.add_child(row)
+		else:
+			box.add_child(b)
+
+
+func _room_catalog() -> void:
+	var edit = stage.rooms.editor
+	var box := sheet(l("Добавить мебель","Add furniture"),365,"furnish")
+	box.add_child(_label(l("Новый предмет появится на свободном месте. Убрать его можно через «Предметы».",
+		"New furniture goes in a free spot. Remove it from the furniture list."),15))
+	for kind in edit.Plan.EXTRAS:
+		if not edit.available(kind):
+			continue
+		var title: Array = edit.Plan.NAMES[kind]
+		var b := _btn(l(title[0],title[1]),_add_piece.bind(kind))
+		_button_icon(b,hud.indoor.furniture_icon(kind),32)
+		box.add_child(b)
+	box.add_child(_btn(l("К предметам в комнате","Back to room furniture"),room_items))
+
+
+func _add_piece(kind: String) -> void:
+	close_modals()
+	stage.rooms.editor.add(kind)
+
+
+func _remove_piece(id: String) -> void:
+	close_modals()
+	stage.rooms.editor.remove(id)
+
+
+func _select_piece(id: String) -> void:
+	close_modals()
+	stage.rooms.editor.select(id)
+
+
 func room_menu() -> void:
 	var rooms = stage.rooms
-	if not rooms.active:
+	if not rooms.active or rooms.editor.active:
 		return
-	var box := sheet(tr(D.def(Catalog.source(rooms.kind)).name),390,"room_menu")
+	var heading := tr(D.def(Catalog.source(rooms.kind)).name)
+	if rooms.room_index:
+		heading += "  ·  "+rooms.room_title(rooms.room_index)
+	var box := sheet(heading,390,"room_menu")
 	box.add_child(_label(l("Выберите занятие или нажмите на предмет в комнате.","Pick an activity or tap an object in the room."),15))
 	var near: Array = []
 	for i in rooms.decor.spots.size():
@@ -1092,8 +1183,14 @@ func vehicle(car: Dictionary) -> void:
 	box.add_child(_btn(l("Транспорт мэра","Mayor's transport"),rides))
 
 
-func outfits(decor: bool) -> void:
+func outfits(decor: bool, message := "") -> void:
 	var box := sheet(l("Обстановка мэрии","City hall furniture") if decor else l("Гардероб мэра","Mayor's outfits"),380,"furnish" if decor else "outfit")
+	if stage.rooms.active and not world.unlimited:
+		box.add_child(_label(tr("Монетки")+"   ·   "+_fmt(world.coins),16))
+	if message != "":
+		var warning := _label(message,15)
+		warning.add_theme_color_override("font_color",Hud.BERRY)
+		box.add_child(warning)
 	var looks: Array[Button] = []
 	if not decor:
 		box.tree_exited.connect(portraits.refresh)
@@ -1166,6 +1263,8 @@ func help() -> void:
 		["Нажмите на землю, чтобы пройти туда. WASD или стрелки ведут мэра, Shift ускоряет шаг, пробел — прыжок. На телефоне тяните слева внизу.","Tap a tile to walk. Use WASD or arrows, Shift to run and Space to jump. On touch, drag at bottom left."],
 		["Нажмите на скамейку, когтеточку или лежанку. Выберите действие для мэра или «Позвать котика». Рядом с предметом нажмите E. Чтобы закончить, нажмите E ещё раз или идите дальше.","Tap a bench, scratching post or cushion. Choose a mayor action or Invite a cat. Press E nearby to use, then press E again or walk away to finish."],
 		["Внутри здания нажмите на мебель или выберите «Занятия» (G). E выполняет действие рядом с предметом. Встать можно движением или повторным E. Для выхода нажмите «На улицу».","Inside a building, tap furniture or open Activities (G). Press E near an object to use it. Move or press E again to stop. Tap Outside to leave."],
+		["Выбирайте комнату вверху или клавишами 1–4. В «Интерьере» (I) перетащите предмет или выберите его в списке и нажмите на пол. Стрелки двигают мебель, R поворачивает, Z отменяет последний шаг.","Pick a room at the top or press 1–4. In Decorate (I), drag furniture or pick from the list and tap the floor. Arrow keys move, R rotates and Z undoes the last step."],
+		["Палитра меняет цвет предмета, стен или пола. «Готово» сохраняет обстановку этой комнаты, Esc отменяет изменения.","Use the swatches to change furniture, walls or flooring. Done saves this room, Esc discards your changes."],
 		["Отдаляйте камеру колесом, щипком или кнопкой «−». С высоты можно управлять всем островом. M быстро поднимает камеру или возвращает к мэру.","Zoom out with the wheel, a pinch or the minus button to manage the island from above. M lifts the camera or returns to the mayor."],
 		["С высоты двигайте карту клавишами WASD, правой или средней кнопкой мыши, на телефоне — двумя пальцами. Чтобы найти другой квартал, нажмите на мини-карту.","From above, pan with WASD, right or middle drag, or two fingers. Pick a district on the minimap."],
 		["B открывает каталог. В стратегии достаточно щёлкнуть по свободной клетке. На телефоне и рядом с мэром выберите место, затем нажмите «Поставить», E или ту же клетку ещё раз.","B opens the catalogue. In strategy view click a free tile to build. On touch or near the mayor select a site, then press Place, E or tap the same tile again."],

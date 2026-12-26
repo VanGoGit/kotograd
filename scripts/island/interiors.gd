@@ -91,15 +91,23 @@ func _build() -> void:
 	var room := _create_room()
 	room.build(_scene,layout(kind),furniture)
 	_path.clear()
-	_grid.fill_solid_region(_grid.region,false)
-	for obstacle in room.obstacles:
-		var padded := obstacle.grow(0.26)
-		var lower := Vector2i((padded.position/STEP).ceil())
-		var upper := Vector2i((padded.end/STEP).floor())
-		_grid.fill_solid_region(Rect2i(lower,upper-lower+Vector2i.ONE).intersection(_grid.region),true)
+	_navigate(room)
 	# Не оставляем мэра внутри только что купленной мебели.
 	if not _walkable(_mayor.position):
 		_mayor.position = ORIGIN+ENTRY
+
+
+func _navigate(room: Room) -> void:
+	set_blocks(_grid,room.obstacles)
+
+
+static func set_blocks(grid: AStarGrid2D, obstacles: Array[Rect2]) -> void:
+	grid.fill_solid_region(grid.region,false)
+	for obstacle in obstacles:
+		var padded := obstacle.grow(0.26)
+		var lower := Vector2i((padded.position/STEP).ceil())
+		var upper := Vector2i((padded.end/STEP).floor())
+		grid.fill_solid_region(Rect2i(lower,upper-lower+Vector2i.ONE).intersection(grid.region),true)
 
 
 func position_camera() -> void:

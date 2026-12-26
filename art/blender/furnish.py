@@ -73,14 +73,20 @@ def seal(m):
 
 
 def rug(m):
-    # Circular inlays share an axis. The low profile clears the mayor's paws.
-    for y, r, c, style in [(.020, 1, DYE, 0), (.027, .924, HONEY, 0),
-                           (.031, .886, DYE, QUILT), (.035, .624, DYE, 0)]:
-        disk(m, 0, y, 0, r, .007 if y == .020 else .004, c, n=32, finish=style)
-    disk(m, 0, .039, .116, .248, .003, CREAM, n=18)
+    # Only the outside hem has depth. Embroidery lies flat on the fabric.
+    def patch(x, y, z, r, c, n, style=0):
+        first = len(m.colors)
+        m.face([(x+r*cos(tau*j/n), y, z-r*sin(tau*j/n)) for j in range(n)], c)
+        if style:
+            m.tag(first, style)
+    disk(m, 0, .020, 0, 1, .007, DYE, n=32)
+    patch(0, .031, 0, .924, HONEY, 32)
+    patch(0, .035, 0, .886, DYE, 32, QUILT)
+    patch(0, .039, 0, .624, DYE, 32)
+    patch(0, .042, .116, .248, CREAM, 18)
     for i in range(4):
         a = (i-1.5)*.756
-        disk(m, .451*sin(a), .039, .066-.451*cos(a), .108, .003, CREAM, n=12)
+        patch(.451*sin(a), .042, .066-.451*cos(a), .108, CREAM, 12)
 
 
 def plant(m):

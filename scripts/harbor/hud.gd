@@ -19,7 +19,7 @@ const RULE := Color("86547e")
 const ATLAS = preload("res://assets/hud_icons.svg")
 const QUICK_ART = preload("res://assets/quick_tools.svg")
 const TOOLS := ["house","road","path","palm","bench","flowers","bulldoze"]
-const PRIMARY := ["build","room_menu","confirm","off"]
+const PRIMARY := ["build","room_menu","confirm","off","room/done"]
 const SYMBOLS := [
 	"mayor","coin","fish","cat","job","heart",
 	"build","map","rides","guide","maps","music",
@@ -45,6 +45,7 @@ var short := false
 var margin := 0.0
 var cursor := Vector2.ZERO
 var hint_area := Rect2()
+var indoor := preload("res://scripts/harbor/room_hud.gd").new()
 
 
 static func region(id: String) -> Rect2:
@@ -65,6 +66,7 @@ func setup(host) -> void:
 	g = ui.stage
 	w = ui.world
 	font = host.root.theme.default_font
+	indoor.setup(self)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
@@ -283,16 +285,26 @@ func _goal(p: Vector2) -> void:
 func _header() -> float:
 	var y := 10 if small or short else 14
 	var h := 44 if small or short else 50
+	if g.rooms.active and size.x < 850:
+		var inset := h+6 if size.x > 510 else 0
+		if inset:
+			key(Rect2(margin,y,h,h),"menu","",NIGHT,"mayor")
+			key(Rect2(size.x-margin-h,y,h,h),"speed",["II","1×","2×","3×"][w.speed],ROSE)
+		indoor.tabs(Rect2(margin+inset,y,size.x-2*(margin+inset),h))
+		return y+h+10
 	var brand := 168 if small else 232
 	var right := size.x-margin
 	var speed := 56 if small else 73
-	var audio := size.x >= 930
+	var audio := size.x >= (1050 if g.rooms.active else 930)
 	_brand(Rect2(margin,y,brand,h))
 	var x := margin+brand+9
 	var end := right-speed-(131 if audio else 9)
-	var group := minf(514,end-x)
+	var group := minf(631 if g.rooms.active else 514,end-x)
 	var pos := clampf((size.x-group)/2,x,end-group)
-	_stats(Rect2(pos,y,group,h))
+	if g.rooms.active:
+		indoor.tabs(Rect2(pos,y,group,h))
+	else:
+		_stats(Rect2(pos,y,group,h))
 	if audio:
 		key(Rect2(right-speed-122,y,114,h),"music",ui.l("Радио","Radio") if g.music.audible() else ui.l("Тихо","Muted"),NIGHT,"music")
 	key(Rect2(right-speed,y,speed,h),"speed",[ui.l("Стоп","II"),"1×","2×","3×"][w.speed],ROSE,null,16 if small else 18)
@@ -356,7 +368,7 @@ func _dock(row: Array, yy: float, height: float) -> void:
 	for i in row.size():
 		var action: String = row[i][0]
 		var caption: String = row[i][1]
-		var symbol: String = row[i][2]
+		var symbol = row[i][2]
 		var r := Rect2(dock.position.x+6+i*cell,yy+5,cell,height-13)
 		hits.append([r.grow_individual(0,4,0,6),action])
 		var hot := r.has_point(cursor)
@@ -377,7 +389,7 @@ func _dock(row: Array, yy: float, height: float) -> void:
 			continue
 		var use_icon := cell >= 107 or (cell >= 84 and _width(caption,14) < cell-41)
 		var color := AUBERGINE if accent or active else FOAM
-		if cell >= 107:
+		if cell >= 107 and (not g.rooms.active or cell >= 133):
 			_content(r.grow_individual(-4,0,-4,0),caption.to_upper(),symbol if use_icon else null,16,color,29 if cell >= 121 else 24,sign)
 		else:
 			_content(r,caption,symbol if use_icon else null,14,color,23)
@@ -402,8 +414,11 @@ func _strategy_hint(text: String) -> void:
 
 
 func _indoor(yy: float) -> Array:
-	var row := [["leave",ui.l("На улицу","Outside"),"leave"],["room_menu",ui.l("Занятия","Activities"),"room_menu"],["outfit",ui.l("Наряды","Outfits"),"outfit"]]
-	if g.rooms.kind == "hall":
+	if g.rooms.editor.active:
+		return indoor.editor(yy)
+	var row := [["leave",ui.l("На улицу","Outside"),"leave"],["room_menu",ui.l("Занятия","Activities"),"room_menu"],
+		["room/edit",ui.l("Интерьер","Decorate"),indoor.icon("edit")],["outfit",ui.l("Наряды","Outfits"),"outfit"]]
+	if g.rooms.kind == "hall" and g.rooms.room_index == 0:
 		row.append(["furnish",ui.l("Мебель","Furniture"),"furnish"])
 	var available := size.x-2*margin
 	if not w.mobile and g.rooms.selected < 0 and not ui.busy() and cursor.y > 105 and cursor.y < yy-45:
@@ -416,8 +431,11 @@ func _indoor(yy: float) -> Array:
 			caption = "E   ·   "+caption
 		var length := minf(282,available)
 		key(Rect2((size.x-length)*0.5,yy-50,length,42),"room_use",caption,LILAC,null,15)
-	elif not short:
-		_hint(ui.l("Нажмите на мебель или выберите занятие","Tap furniture or choose an activity"),yy-8,available,size.x/2)
+	elif not short and not ui.zen:
+		var tip: String = ui.l("Выберите комнату вверху или нажмите на мебель","Pick a room above or tap furniture")
+		if not w.mobile and not small:
+			tip = ui.l("1–4   Комнаты      G   Занятия      I   Интерьер","1–4   Rooms      G   Activities      I   Decorate")
+		_hint(tip,yy-8,available,size.x/2)
 	return row
 
 
@@ -567,7 +585,7 @@ func _draw() -> void:
 	small = size.x < 740
 	short = size.y < 480
 	margin = 10.0 if small or short else 18.0
-	var top := _header()
+	var top := 0.0 if g.rooms.editor.active else _header()
 	if g.controls.stick >= 0:
 		var p: Vector2 = g.controls.base/ui.scale.x
 		draw_circle(p,41,Color(AUBERGINE,0.42),true,-1,true)

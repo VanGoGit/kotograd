@@ -10,7 +10,7 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 from kit import Part
 import jetty, houses, cats, park, scratcher, landmarks, vehicles, gouache
-import outdoors, wardrobe, furnish, districts, coast, wildlife, rooms
+import outdoors, wardrobe, furnish, districts, coast, wildlife, rooms, comfort
 
 
 PACKS = {
@@ -18,7 +18,7 @@ PACKS = {
     'outdoors': (outdoors, coast, wildlife),
     'districts': (districts,),
     'wardrobe': (wardrobe,),
-    'furnish': (furnish, rooms),
+    'furnish': (furnish, rooms, comfort),
 }
 
 # A separate side shelf for animated parts. Large light volumes stay

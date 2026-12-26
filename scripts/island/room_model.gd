@@ -35,6 +35,11 @@ func _place(key: String, pos: Vector3, tint := Color.TRANSPARENT, stretch := Vec
 	_furniture.append([_model(key,tint,light),Transform3D(Basis.from_scale(stretch),pos)])
 
 
+# В набережной эта метка объединяет предмет, реквизит и места для занятий.
+func _piece(_key := "", _x := 0.0, _z := 0.0) -> void:
+	pass
+
+
 func _moving(key: String, pos: Vector3, tint := Color.TRANSPARENT) -> MeshInstance3D:
 	var piece := MeshInstance3D.new()
 	piece.mesh = _model(key,tint,Color.TRANSPARENT)
@@ -153,25 +158,30 @@ func _seal(tint: Color) -> void:
 
 
 func _rug(x: float, z: float, size: float, tint: Color) -> void:
+	_piece("rug",x,z)
 	_place("rug",Vector3(x,0,z),tint,Vector3(size,1,size))
 
 
 func _plant(x: float, z: float) -> void:
+	_piece("plant",x,z)
 	_block(x,z,0.75,0.75)
 	_place("plant",Vector3(x,0,z))
 
 
 func _sofa(x: float, z: float, tint: Color) -> void:
+	_piece("sofa",x,z)
 	_block(x,z,2.29,1.018)
 	_place("sofa",Vector3(x,0,z),tint)
 
 
-func _shelves(x: float,z: float) -> void:
+func _shelves(x: float,z: float, height := 1.0) -> void:
+	_piece("shelves",x,z)
 	_block(x,z,1.926,0.547)
-	_place("shelves",Vector3(x,0,z))
+	_place("shelves",Vector3(x,0,z),Color.TRANSPARENT,Vector3(1,height,1))
 
 
 func _globe(x: float,z: float) -> void:
+	_piece("globe",x,z)
 	_block(x,z,0.888,0.888)
 	globe = _moving("globe",Vector3(x,0,z))
 
@@ -183,6 +193,7 @@ func _mug(x: float, y: float, z: float, tint: Color) -> void:
 func _hall(furniture: Array[int]) -> void:
 	_seal(NAVY)
 	_diptych()
+	_piece("desk",0,-1.34)
 	_block(0,-1.64,2.934,2.371)
 	_place("desk",Vector3(0,0,-1))
 	_mug(0.89,0.921,-1.025,CREAM)
@@ -203,14 +214,17 @@ func _shop() -> void:
 	_seal(ACCENTS.shop)
 	_rug(0,0.732,1.416,ACCENTS.shop)
 	_plant(3.783,-2.116)
+	_piece("checkout",-2.872,-1.426)
 	_block(-2.872,-1.426,2.391,1.084)
 	_place("counter",Vector3(-2.872,0,-1.426),ACCENTS.shop,Vector3(2.362/3.0,1.125,1.155))
 	_place("register",Vector3(-3.23,1.013,-1.422))
 	_bag(-2.282,-1.416,1.013,ROSE)
+	_piece("rack",1.716,-1.717)
 	_block(1.716,-1.717,2.563,0.733)
 	_place("rack",Vector3(1.718,0,-1.72))
 	for i in 4:
 		_place("garment",Vector3(0.794+i*0.616,0,-1.72),[NAVY,ROSE,TEAL,HONEY][i])
+	_piece("display",3.1,0.667)
 	_block(3.1,0.667,1.193,1.193)
 	_place("display",Vector3(3.1,0,0.667),ACCENTS.shop)
 	_bag(2.83,0.698,0.506,TEAL)
@@ -227,6 +241,7 @@ func _cafe() -> void:
 	_picture(Vector3(0,2.039,-2.881),Vector2(2.472,1.177),Finish.MENU)
 	for i in 11:
 		_place("awning",Vector3((i-5)*0.312,2.936,-2.775),ROSE if i%2==0 else CREAM)
+	_piece("bar",0,-1.802)
 	_block(0,-1.802,4.817,1.091)
 	_place("cafe_bar",Vector3(0,0,-1.802))
 	_place("register",Vector3(1.661,0.94,-1.778))
@@ -234,8 +249,10 @@ func _cafe() -> void:
 	_place("espresso",Vector3(-1.536,0.94,-1.962))
 	for s in [-1,1]:
 		_mug(-1.536+s*0.202,0.94,-1.662,CREAM)
+	for s in [-1,1]:
 		_plant(3.839*s,-2.19)
 		var x: float = s*2.686
+		_piece("cafe_table",x,0.643)
 		_block(x,0.641,1.44,2.693)
 		_place("cafe_table",Vector3(x,0,0.646))
 		for j in [-1,1]:
@@ -246,14 +263,17 @@ func _cafe() -> void:
 func _house() -> void:
 	_diptych()
 	_place("clock",Vector3(0,2.224,-3.117))
+	_piece("bed",-2.911,-1.149)
 	_block(-2.911,-1.149,2.149,2.921)
 	_place("bed",Vector3(-2.911,0,-1.149))
+	_piece("nightstand",-1.259,-2.016)
 	_block(-1.259,-2.016,0.714,0.689)
 	_place("nightstand",Vector3(-1.259,0,-2.016))
 	_rug(0.502,0.846,1.495,ROSE)
 	_sofa(1.918,-1.651,TEAL)
 	_plant(3.731,-2.189)
 	_plant(-3.605,1.702)
+	_piece("coffee_table",2.387,0.146)
 	_block(2.387,0.146,1.434,0.862)
 	_place("coffee_table",Vector3(2.387,0,0.146))
 	_mug(2.028,0.563,0.111,CREAM)

@@ -1,5 +1,6 @@
 extends "res://scripts/harbor/room_decor.gd"
 ## Общественные интерьеры. Каждый предмет и точку подхода к нему задаём вместе.
+const Catalog = preload("res://scripts/island/catalog.gd")
 const CORAL := Color("fb775d")
 const MINT := Color("73dbbf")
 const PLUM := Color("6b5199")
@@ -14,6 +15,9 @@ var _cursor: MeshInstance3D
 
 
 static func layout(id: String) -> String:
+	var classic := Catalog.room(id)
+	if classic != "":
+		return classic
 	match id:
 		"hotel","motel": return "house"
 		"station","metro","airport","busstation","taxidepot","garage","cargoport": return "terminal"
@@ -98,12 +102,14 @@ func _counter(x: float, z: float, width: float, color: Color) -> void:
 
 
 func _cooler(x: float, z: float) -> void:
+	_piece("cooler",x,z)
 	_block(x,z,0.65,0.65)
 	_place("cooler",Vector3(x,0,z))
 	_activity("water","Попить воды","Drink water",Vector3(x,0.87,z),Vector3(0.72,1.72,0.72),Vector2(x,z+0.88),0.32)
 
 
 func _speaker(x: float, z: float) -> void:
+	_piece("speaker",x,z)
 	_block(x,z,0.82,0.7)
 	_place("speaker",Vector3(x,0,z))
 	_activity("radio","Включить радио","Tune the radio",Vector3(x,0.76,z),Vector3(0.84,1.5,0.84),Vector2(x,z+0.96))
@@ -121,6 +127,7 @@ func _terminal() -> void:
 	for j in 2:
 		var x := 1.53+j*0.92
 		var y := 0.75+j*0.21
+		_piece("suitcase",x,-1.4)
 		_block(x,-1.4,0.75,0.51)
 		_place("suitcase",Vector3(x,0,-1.4),CORAL if j else HONEY,Vector3(1,y/0.75,1))
 	_plant(3.74,0.64)
@@ -130,6 +137,7 @@ func _office() -> void:
 	_panel(TEAL)
 	_place("report",Vector3(0,1.57,-2.85))
 	_activity("city","Посмотреть отчёт","View city report",Vector3(0,2.1,-2.93),Vector3(3.05,1.6,0.26),Vector2(0,-1.85))
+	_piece("workstation",-2.61,-1.42)
 	_counter(-2.61,-1.42,2.92,TEAL)
 	_place("computer",Vector3(-2.61,0.9,-1.61))
 	_cursor = _moving("cursor",Vector3(-3.08,1.25,-1.5))
@@ -149,6 +157,7 @@ func _workshop() -> void:
 		_place("hammer",Vector3(x,1.76,-2.8),PALE if i%2 else HONEY)
 		_place("crate",Vector3(x,1.01,-1.97),Color.TRANSPARENT,Vector3(0.52,0.28,0.6))
 	_activity("hammer","Постучать молотком","Use the hammer",Vector3(0,1.29,-2.15),Vector3(3.6,2.56,1.38),Vector2(0,-1.0))
+	_piece("crates",-2.96,-1.98)
 	for row in 2:
 		for i in (2-row):
 			var center := Vector3(-3.4+i*0.87+row*0.26,0.412+row*0.78,-1.98)
@@ -190,6 +199,7 @@ func _salon() -> void:
 func _clinic() -> void:
 	_panel(MINT)
 	_place("cross",Vector3(0,2.1,-2.86))
+	_piece("counter",-2.62,-1.87)
 	_counter(-2.62,-1.87,2.73,CREAM)
 	for i in 4:
 		_place("medicine",Vector3(-3.58+i*0.31,0.9,-1.87))
@@ -210,6 +220,7 @@ func _fitness() -> void:
 	for i in 3:
 		var x := 1.55*(i-1)
 		var color: Color = [MINT,CORAL,PLUM][i]
+		_piece("mat",x,-0.79)
 		_place("mat",Vector3(x,0,-0.79),color)
 		_activity("stretch","Потянуться на коврике","Stretch on the mat",Vector3(x,0.06,-0.79),Vector3(1.06,0.09,2.33),Vector2(x,-0.79),0.0)
 
@@ -229,9 +240,10 @@ func _laundry() -> void:
 	_seal(TEAL)
 	for i in 3:
 		var x := 1.36*(i-1)
+		_piece("washer",x,-1.95)
 		_block(x,-1.95,1.31,1.09)
 		_place("washer",Vector3(x,0,-1.95))
-	_activity("outfits","Сменить наряд","Change outfit",Vector3(0,0.71,-1.95),Vector3(4,1.42,1.14),Vector2(0,-0.94),0.0)
+		_activity("outfits","Сменить наряд","Change outfit",Vector3(x,0.71,-1.95),Vector3(1.31,1.42,1.14),Vector2(x,-0.94),0.0)
 	_speaker(3.66,-2.04)
 	_sofa(-2.76,0.36,TEAL)
 	_chair(2.87,0.32,CORAL,"book","Почитать, пока идёт стирка","Read while waiting")
@@ -240,6 +252,7 @@ func _laundry() -> void:
 func _studio() -> void:
 	_panel(INK,PLUM)
 	_place("equalizer",Vector3(0,2.1,-2.86))
+	_piece("workstation",0,-1.92)
 	_counter(0,-1.92,3.54,PLUM)
 	_place("mixer",Vector3(-0.162,0.9,-1.92))
 	for i in 8:
@@ -247,6 +260,7 @@ func _studio() -> void:
 		_faders.append(_moving("fader",cap,ROSE if i%3==0 else CREAM))
 	_place("microphone",Vector3(1.31,0.9,-1.92))
 	_activity("radio","Выбрать музыку","Choose music",Vector3(0,0.62,-1.92),Vector3(3.54,1.27,0.96),Vector2(0,-0.98))
+	_piece("camera",-3.01,-1.66)
 	_block(-3.01,-1.66,1.1,1.1)
 	var lens := Vector3(-3.01,1.41,-1.66)
 	_place("camera",Vector3(-3.01,0,-1.66))
@@ -272,6 +286,7 @@ func _screen() -> void:
 	for i in 3:
 		_cinema_seat((i-1)*1.31)
 	_speaker(3.56,-2.09)
+	_piece("counter",-3.27,-1.74)
 	_counter(-3.27,-1.74,1.36,ROSE)
 	_place("popcorn",Vector3(-3.27,0.9,-1.74))
 	_activity("popcorn","Взять попкорн","Have popcorn",Vector3(-3.27,0.83,-1.74),Vector3(1.38,1.69,1),Vector2(-3.25,-0.84),0.43)
@@ -279,6 +294,7 @@ func _screen() -> void:
 
 func _cinema_seat(x: float) -> void:
 	# Низкая мягкая спинка со стороны прохода, посадка лицом к экрану.
+	_piece("cinema_seat",x,0.21)
 	_block(x,0.21,1.12,0.94)
 	_place("cinema_seat",Vector3(x,0,0.21))
 	var play := building == "theater"
@@ -290,6 +306,7 @@ func _cinema_seat(x: float) -> void:
 func _club() -> void:
 	_speaker(-2.51,-1.91)
 	_speaker(2.51,-1.91)
+	_piece()
 	_counter(0,-1.92,3.14,PLUM)
 	for side in [-1,1]:
 		var x: float = side*0.74
@@ -298,6 +315,7 @@ func _club() -> void:
 	_place("disco",Vector3(0,2.04,-2.35))
 	_activity("music","Поймать ритм","Feel the beat",Vector3(0,0.56,-1.92),Vector3(3.17,1.12,1),Vector2(0,-0.99),0.0)
 	_place("dancefloor",Vector3.ZERO)
+	plan.clear_floor.append(Rect2(-2.03,-0.67,4.06,2.32))
 	_activity("dance","Потанцевать","Dance",Vector3(0,0.055,0.49),Vector3(4.06,0.078,2.32),Vector2(0,0.4),0.0)
 	_chair(-3.42,0.66,PLUM)
 	_chair(3.42,0.66,PLUM)
@@ -311,6 +329,7 @@ func _games() -> void:
 			_bowling_lane(x)
 			continue
 		var color := PLUM if s==-1 else TEAL
+		_piece("game",x,-1.88)
 		_block(x,-1.88,1.32,1.23)
 		_place("game",Vector3(x,0,-1.86),color)
 		_fish(Vector3(x+0.08,1.55,-1.63),HONEY,0.63)
@@ -323,7 +342,9 @@ func _games() -> void:
 
 
 func _bowling_lane(x: float) -> void:
+	_piece()
 	_place("lane",Vector3(x,0,-1.17))
+	plan.clear_floor.append(Rect2(x-0.96,-2.775,1.92,2.77))
 	_block(x,-2.16,1.57,1.14)
 	for row in 3:
 		for i in (3-row):
@@ -339,6 +360,7 @@ func _gallery() -> void:
 	_activity("camera","Сфотографировать картину","Photograph the painting",Vector3(0,2.08,-2.81),Vector3(3.14,1.6,0.46),Vector2(0,-1.46))
 	for side in [-1,1]:
 		var x: float = side*2.88
+		_piece("sculpture",x,-1.47)
 		_block(x,-1.47,1.14,1.14)
 		var center := Vector3(x,1.59,-1.47)
 		_place("sculpture",Vector3(x,0,-1.47),PLUM if side<0 else CORAL)
@@ -353,6 +375,7 @@ func _observatory() -> void:
 	_globe(2.88,-1.66)
 	_chair(2.93,0.64,NAVY)
 	_plant(-3.66,0.73)
+	_piece("telescope",-2.44,-1.53)
 	_block(-2.44,-1.53,1.37,1.16)
 	var top := Vector3(-2.44,1.48,-1.53)
 	_place("telescope",Vector3(-2.44,0,-1.53))

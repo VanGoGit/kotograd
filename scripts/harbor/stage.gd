@@ -339,7 +339,7 @@ func enter_at(i: int) -> void:
 		return
 	world.info_target = null
 	planner.select("hand")
-	rooms.enter(kind)
+	rooms.visit(world.objs[i])
 
 
 func shop(which: int, decor: bool) -> void:
@@ -347,14 +347,21 @@ func shop(which: int, decor: bool) -> void:
 	if which not in owned:
 		var price: int = Civic.FURNITURE_PRICES[which] if decor else Civic.CLOTH_PRICES[which]
 		if not world.unlimited and world.coins < price:
-			ui.toast(tr("Не хватает монеток"))
+			if rooms.active:
+				ui.outfits(decor,tr("Не хватает монеток"))
+			else:
+				ui.toast(tr("Не хватает монеток"))
 			return
-		if not world.unlimited:
-			world.coins -= price
 		if decor:
 			rooms.furnish(which)
+			if which not in rooms.furniture:
+				ui.outfits(true,ui.l("В кабинете тесно. Освободите место в разделе «Интерьер».",
+					"No room in the office. Use Decorate to free some space."))
+				return
 		else:
 			wardrobe.append(which)
+		if not world.unlimited:
+			world.coins -= price
 	if not decor:
 		rooms.set_outfit(which)
 	ui.close_modals()

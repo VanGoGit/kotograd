@@ -3,6 +3,7 @@ render_mode specular_disabled;
 
 uniform sampler2D prints : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 accent : source_color;
+uniform vec2 room_scale = vec2(1.0);
 
 // The room is opaque. COLOR.a holds the Finish index from room_model.gd.
 const int PAPER = 1;
@@ -68,7 +69,7 @@ void fragment() {
 		vec2 size = vec2(finish < CAPTAIN ? 512.0 : 256.0, 256.0);
 		paint = texture(prints, (origin + 4.0 + COLOR.rg * (size - 8.0)) / vec2(1024.0, 768.0)).rgb;
 	} else if (finish == MAT) {
-		vec2 mat = (plane - vec2(0.0, 2.733)) / vec2(1.34, 1.48) + vec2(0.5, 0.25);
+		vec2 mat = (plane / room_scale - vec2(0.0, 2.733)) / vec2(1.34, 1.48) + vec2(0.5, 0.25);
 		paint = mix(paint, vec3(1.0, 0.93, 0.79), mask_at(mat, 0.0, 256.0) * 1.35);
 	} else if (finish == SEA) {
 		float ripple = mask_at(plane / vec2(1.4, 0.62), 512.0, 512.0);

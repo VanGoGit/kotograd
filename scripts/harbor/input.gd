@@ -29,6 +29,8 @@ func setup(stage) -> void:
 
 
 func release() -> void:
+	if g.rooms.editor.active:
+		g.rooms.editor.abort_drag()
 	pressed = false
 	cursor = Vector2(-1,-1)
 	plan.finish()
@@ -48,11 +50,13 @@ func end_capture(id: int) -> void:
 		fingers.erase(id)
 	if pressed:
 		pressed = false
+		if g.rooms.editor.active:
+			g.rooms.editor.abort_drag()
 		plan.finish()
 
 
 func direction() -> Vector3:
-	if plan.active() and not g.overview:
+	if g.rooms.editor.active or (plan.active() and not g.overview):
 		return Vector3.ZERO
 	var v := keys(false,plan.active())+pad
 	return Vector3(v.x,0,v.y).limit_length()
@@ -200,8 +204,14 @@ func press(p: Vector2, down: bool, which := MOUSE_BUTTON_LEFT, finger := false) 
 		touch = finger
 		pressed = true
 		dragged = false
+		if primary and g.rooms.editor.active:
+			g.rooms.editor.press(p)
 	elif pressed and button == which and touch == finger:
 		pressed = false
+		if g.rooms.editor.active:
+			if primary:
+				g.rooms.editor.release(p,dragged or p.distance_to(start)>=6)
+			return
 		if not dragged and primary:
 			tap(p,touch)
 		elif not dragged and which == MOUSE_BUTTON_RIGHT and g.overview and plan.active():
@@ -216,7 +226,12 @@ func motion(p: Vector2, delta: Vector2) -> void:
 			plan.confirmed = false
 			_hover(p)
 		return
-	if g.rooms.active or (not dragged and p.distance_to(start)<6):
+	if not dragged and p.distance_to(start)<6:
+		return
+	if g.rooms.active:
+		if g.rooms.editor.active and primary:
+			dragged = true
+			g.rooms.editor.drag(p)
 		return
 	if primary and plan.active() and plan.brush():
 		if not dragged:
@@ -239,6 +254,19 @@ func key(code: Key) -> void:
 		return
 	if ui.busy():
 		return
+	var edit = g.rooms.editor
+	if edit.active:
+		match code:
+			KEY_LEFT,KEY_A: edit.adjust(Vector2.LEFT)
+			KEY_RIGHT,KEY_D: edit.adjust(Vector2.RIGHT)
+			KEY_UP,KEY_W: edit.adjust(Vector2.UP)
+			KEY_DOWN,KEY_S: edit.adjust(Vector2.DOWN)
+			KEY_R: edit.adjust(Vector2.ZERO,true)
+			KEY_Z: edit.undo()
+			KEY_E,KEY_ENTER,KEY_KP_ENTER: edit.finish(true)
+			KEY_I,KEY_G: ui.room_items()
+			KEY_H: ui.help()
+		return
 	if code == KEY_H:
 		ui.help()
 		return
@@ -250,6 +278,12 @@ func key(code: Key) -> void:
 			g.rooms.interact()
 		elif code == KEY_G:
 			ui.room_menu()
+		elif code == KEY_I:
+			edit.start()
+		elif code == KEY_TAB:
+			g.rooms.change_room((g.rooms.room_index+1)%g.rooms.room_ids.size())
+		elif code >= KEY_1 and code <= KEY_4:
+			g.rooms.change_room(code-KEY_1)
 		return
 	match code:
 		KEY_W,KEY_UP,KEY_A,KEY_LEFT,KEY_S,KEY_DOWN,KEY_D,KEY_RIGHT:
@@ -300,14 +334,18 @@ func key(code: Key) -> void:
 
 
 func handle(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and not e.alt_pressed and not e.ctrl_pressed and not e.meta_pressed:
-		key(e.physical_keycode if e.physical_keycode else e.keycode)
+	if e is InputEventKey and e.pressed and not e.alt_pressed and not e.ctrl_pressed and not e.meta_pressed:
+		var code: Key = e.physical_keycode if e.physical_keycode else e.keycode
+		if not e.echo or (g.rooms.editor.active and code in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_W,KEY_A,KEY_S,KEY_D]):
+			key(code)
 		return
 	if ui.busy() or e.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if e is InputEventMagnifyGesture and e.factor > 0:
 		scale_camera(1.0/e.factor,e.position)
 	elif e is InputEventPanGesture:
+		if g.rooms.active:
+			return
 		if g.overview:
 			g.view.drag(e.position,-e.delta*9.0)
 		else:
@@ -335,7 +373,7 @@ func handle(e: InputEvent) -> void:
 			if stick >= 0 and not moved_stick:
 				fingers[stick] = base
 				stick = -1
-			if not g.overview and fingers.is_empty() and stick < 0 and not plan.active() and e.position.x < size.x*0.32 and e.position.y > size.y*0.52:
+			if not g.overview and not g.rooms.editor.active and fingers.is_empty() and stick < 0 and not plan.active() and e.position.x < size.x*0.32 and e.position.y > size.y*0.52:
 				stick = e.index
 				moved_stick = false
 				base = e.position
@@ -345,6 +383,8 @@ func handle(e: InputEvent) -> void:
 					press(e.position,true,MOUSE_BUTTON_LEFT,true)
 				else:
 					pressed = false
+					if g.rooms.editor.active:
+						g.rooms.editor.abort_drag()
 					plan.finish()
 		else:
 			fingers.erase(e.index)

@@ -2,6 +2,7 @@ extends "res://scripts/saves.gd"
 ## Store the optional third-person data next to the v5 city. The 2D game
 ## can open these JSON files without ever writing into a 3D slot.
 const CLASSIC := "user://kotograd_save.json"
+const Suites = preload("res://scripts/harbor/room_suites.gd")
 var slot := 0
 var enabled := true
 var capture := Callable()
@@ -60,14 +61,19 @@ func serialize() -> String:
 	var doc: Dictionary = JSON.parse_string(super())
 	var turns := {}
 	var street_decor := {}
+	var interiors := {}
 	for m in doc.objs:
 		var obj = world.objs[int(m[0])]
+		if obj.has("interior") and not obj.interior.is_empty():
+			interiors[str(obj.i)] = obj.interior
 		if obj.has("turn"):
 			turns[str(int(m[0]))] = obj.turn
 		if obj.has("decor") and (obj.has("decor_turn") or obj.has("decor_v")):
 			street_decor[str(int(m[0]))] = [obj.get("decor_turn",0), obj.get("decor_v",obj.v)]
 	doc["turns"] = turns
 	doc["street_decor"] = street_decor
+	if not interiors.is_empty():
+		doc["interiors"] = interiors
 	doc["mayor"] = world.get("profile")
 	doc["sandbox"] = world.unlimited
 	return JSON.stringify(doc)
@@ -115,6 +121,20 @@ func _apply_save(d: Dictionary) -> void:
 	super(d)
 	world.set("profile", d.get("mayor", {}))
 	world.unlimited = bool(d.get("sandbox", false))
+	if d.get("interiors") is Dictionary:
+		for m in d.objs:
+			var obj = world.objs[int(m[0])]
+			var saved = d.interiors.get(str(int(m[0])))
+			if obj == null or not saved is Dictionary:
+				continue
+			var custom := {}
+			for key in Suites.suite(Suites.layout(Suites.Catalog.kind(obj.t))):
+				if saved.has(key):
+					var room := Suites.Plan.clean(saved[key])
+					if not room.is_empty():
+						custom[key] = room
+			if not custom.is_empty():
+				obj.interior = custom
 	var turns: Dictionary = d.get("turns",{})
 	for s in turns:
 		var i := str(s).to_int()
