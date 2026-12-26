@@ -2,7 +2,50 @@ extends RefCounted
 ## Модули для трёхклеточных зданий. У стандартного фасада вход по оси +Z.
 const Shapes = preload("res://scripts/island/shapes.gd")
 const Defs = preload("res://scripts/defs.gd")
-const Sprites = preload("res://scripts/sprites.gd")
+const GLYPHS := {
+	"train": [".xxx.", "x.x.x", "xxxxx", "xxxxx", ".x.x."],
+	"plane": ["..x..", ".xxx.", "xxxxx", "..x..", ".xxx."],
+	"tv": ["xxxxx", "x...x", "x...x", "xxxxx", ".x.x."],
+	"chip": [".x.x.", "xxxxx", "x.x.x", "xxxxx", ".x.x."],
+	"shirt": ["xx.xx", "xxxxx", ".xxx.", ".xxx.", ".xxx."],
+	"car": [".....", ".xxx.", "xxxxx", "xxxxx", ".x.x."],
+	"book": ["xx.xx", "x.x.x", "x.x.x", "x.x.x", "xx.xx"],
+	"flower": [".x.x.", "xxxxx", ".xxx.", "..x..", ".xx.."],
+	"tooth": ["xxxxx", "xxxxx", "xxxxx", "xx.xx", "x...x"],
+	"paw": ["x.x.x", ".....", ".xxx.", "xxxxx", ".xxx."],
+	"star": ["..x..", "xxxxx", ".xxx.", ".x.x.", "x...x"],
+	"note": ["..xxx", "..x.x", "..x..", "xxx..", "xx..."],
+	"fish": ["....x", ".xx.x", "xxxxx", ".xx.x", "....x"],
+	"cup": ["xxxx.", "x..xx", "x..x.", "xxxx.", ".xx.."],
+	"dollar": [".xxx.", "x.x..", ".xxx.", "..x.x", ".xxx."],
+	"wrench": ["x...x", "xx.xx", ".xxx.", "..x..", "..x.."],
+	"fuel": ["xxx..", "x.xx.", "xxx.x", "xxx.x", "xxx.."],
+	"cross": ["..x..", "..x..", "xxxxx", "..x..", "..x.."],
+	"bolt": ["..xx.", ".xx..", "xxxx.", "..xx.", ".xx.."],
+	"drop": ["..x..", ".xxx.", "xxxxx", "xxxxx", ".xxx."],
+	"leaf": ["...xx", ".xxxx", "xxxx.", "xxx..", "x...."],
+	"burger": [".xxx.", "xxxxx", ".....", "xxxxx", ".xxx."],
+	"game": [".....", "xxxxx", "x.x.x", "xxxxx", "....."],
+	"camera": [".xx..", "xxxxx", "x.x.x", "xxxxx", "....."],
+	"mic": [".xxx.", ".xxx.", ".xxx.", "..x..", ".xxx."],
+	"scissors": ["x...x", ".x.x.", "..x..", ".x.x.", "xx.xx"],
+	"heart": [".x.x.", "xxxxx", "xxxxx", ".xxx.", "..x.."],
+	"bed": ["x....", "x.xx.", "xxxxx", "xxxxx", "x...x"],
+	"cart": ["x....", "xxxxx", ".xxxx", ".xxx.", ".x.x."],
+	"bus": ["xxxxx", "x.x.x", "xxxxx", "xxxxx", ".x.x."],
+	"recycle": [".xxx.", "x...x", "x.x.x", "x...x", ".xxx."],
+	"sun": ["x.x.x", ".xxx.", "xxxxx", ".xxx.", "x.x.x"],
+	"ball": [".xxx.", "xx.xx", "x.x.x", "xx.xx", ".xxx."],
+	"mask": ["xxxxx", "x.x.x", "xxxxx", "x...x", ".xxx."],
+	"paint": [".xxx.", "x.x.x", "xxxxx", "xxx..", "x...."],
+	"scale": ["..x..", "xxxxx", "x.x.x", "xx.xx", "..x.."],
+	"grad": ["..x..", ".xxx.", "xxxxx", ".xxx.", ".x..."],
+	"flask": [".xxx.", "..x..", ".xxx.", "xxxxx", "xxxxx"],
+	"box": ["xxxxx", "x.x.x", "xxxxx", "x...x", "xxxxx"],
+	"house": ["..x..", ".xxx.", "xxxxx", ".x.x.", ".xxx."],
+	"bowling": ["..x..", ".xxx.", "..x..", ".xxx.", ".xxx."],
+	"anchor": ["..x..", ".xxx.", "..x..", "x.x.x", ".xxx."],
+}
 const CREAM := Color("fff3d4")
 const INK := Color("34324a")
 const WOOD := Color("a65337")
@@ -30,8 +73,8 @@ func _init(s, key: String, variant: int) -> void:
 	lights = s.lamps
 	kind = key
 	style = posmod(variant,4)
-	# Берём и палитры маленьких зданий, которые в 2D рисовались попарно.
-	look = Defs.DEFS[key].get("look",Sprites.PAIR_LOOKS.get(key,{}))
+	# У совмещённых фасадов своя палитра.
+	look = Defs.DEFS[key].get("look",Defs.PAIR_LOOKS.get(key,{}))
 	wall = Color(look.get("wall","ffe5bb"))
 	trim = Color(look.get("rc","3186a1"))
 	glass = Color(look.get("wc","9fd3e6")).darkened(0.35)
@@ -145,7 +188,7 @@ func neon(h: float) -> void:
 		lights.box(Vector3(1.182*s,h/2,0.989),Vector3(0.035,h-0.051,0.034),Color.WHITE)
 
 
-# Рельефная вывеска с пиктограммой классического Котограда.
+# Рельефная вывеска с пиктограммой заведения.
 func badge(y: float, symbol := "", x := 0.0, z := 1.06, bg := INK, ink := CREAM) -> void:
 	if symbol.is_empty():
 		symbol = look.get("sign","")
@@ -159,7 +202,7 @@ func badge(y: float, symbol := "", x := 0.0, z := 1.06, bg := INK, ink := CREAM)
 	box(x,y,z-0.044,0.82,0.82,0.164,INK)
 	box(x,y,z+0.026,0.777,0.777,0.079,CREAM)
 	box(x,y,z+0.072,0.702,0.702,0.045,bg)
-	var rows: Array = Sprites.BG.GLYPHS[symbol]
+	var rows: Array = GLYPHS[symbol]
 	for row in 5:
 		var col := 0
 		while col<5:

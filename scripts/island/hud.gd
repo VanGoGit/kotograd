@@ -191,18 +191,13 @@ func draw_header(margin: float, small: bool) -> void:
 			continue
 		button(key,Vector2(width-margin-22-i*50,margin+26),key=="map" and game.overview)
 	if not small:
-		chip("maps","Карты",width-margin-(261 if game.has_classic else 199),margin+26,94)
+		chip("maps","Карты",width-margin-199,margin+26,94)
 		if game.music:
-			button("music",Vector2(width-margin-(338 if game.has_classic else 276),margin+26))
+			button("music",Vector2(width-margin-276,margin+26))
 	elif message.is_empty():
 		chip("maps","Карты",margin+45,margin+80,90)
 		if game.music:
 			button("music",Vector2(margin+120,margin+80))
-	if game.has_classic and game.item<0 and not game.rooms.active and not game.transport.mode:
-		if width>=440:
-			chip("classic","2D",width-margin-178,margin+26,56)
-		elif message.is_empty():
-			chip("classic","2D",width-margin-28,margin+80,56)
 	if not small and game.item<0 and not game.rooms.active and not game.transport.mode:
 		var p := Vector2(margin,margin+67)
 		var text := "+%d за день   ·   %d/%d рабочих мест" % [city.income(),city.workers,city.jobs]
@@ -335,9 +330,6 @@ func draw_panel() -> void:
 		"maps":
 			title = "Мои карты"
 			lines = ["На новом острове будут только мэр и причал.","Каждая карта сохраняется отдельно."]
-		"classic":
-			title = "Котоград в 2D"
-			lines = ["У каждой версии свой город и свои сохранения."]
 		"help":
 			lines = ["WASD, стрелки или клик по земле — идти","Shift — ускорение, пробел — прыжок",
 				"Тяните для поворота, колесо — масштаб","На телефоне ведите пальцем внизу слева",

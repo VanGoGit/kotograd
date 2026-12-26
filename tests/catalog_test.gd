@@ -70,7 +70,7 @@ func check_catalog() -> void:
 				check(Catalog.next_cost(k,level)==price,"Цена улучшения "+k)
 	check(seen.size()==152 and seen.size()==Town.ITEMS.size(),"Не все 152 позиции в каталоге")
 	game.book.filter("  КОТОКАФЕ ")
-	check(game.book.options==["cafe"],"Поиск по названию из 2D")
+	check(game.book.options==["cafe"],"Поиск по названию из каталога")
 	game.book.filter("мэрия")
 	check(game.book.options==["hall"],"Поиск по всем разделам")
 	game.action("cancel")

@@ -125,7 +125,7 @@ func _shadow_pass() -> void:
 
 
 func mark(c: Dictionary, p: Vector3, selected: bool, wish: bool) -> void:
-	if is_same(c,world.drawer.tut_cat) and not world.ui.zen:
+	if is_same(c,world.tut_cat) and not world.ui.zen:
 		_stamp(icons.tutorial,p+Vector3.UP*(1.964+sin(world.anim_time*5.0)*0.13),0.689,Color("ff8fb1"))
 		wish = false
 	if selected:
@@ -184,7 +184,7 @@ func _particle(p: Dictionary, next: Array) -> void:
 	var rgb := Color(p.get("col","ffffff"))
 	var age: float = p.mx-p.life
 	var alpha := minf(1,p.life/p.mx*2.0)
-	# В 2D высота и глубина проецировались на одну ось. Восстанавливаем
+	# Симуляция хранит высоту и глубину на одной оси. Восстанавливаем
 	# точку старта из скорости и возраста, не меняя словарь частицы.
 	var fall: float = age*(p.vy-0.5*p.get("g",0)*age)
 	var z: float = p.y-fall
@@ -247,13 +247,13 @@ func _particle(p: Dictionary, next: Array) -> void:
 			alpha *= .79
 			rgb = Color("ffe1af")
 		"confetti":
-			# Цели в 2D бросают конфетти от верхней кромки экрана. У стадиона
+			# За достижение цели конфетти падают с верхнего края экрана. У стадиона
 			# та же частица живёт ровно 2.5 с и привязана к полю.
 			angle = phase*1.65
 			stretch.x = .27+.73*absf(sin(phase*1.21))
 			if p.mx > 2.5:
 				var area: Vector2 = world.view_size()
-				var uv: Vector2 = (Vector2(p.x,p.y)-world.cam.position)/area+Vector2.ONE*0.5
+				var uv: Vector2 = (Vector2(p.x,p.y)-world.map_focus)/area+Vector2.ONE*0.5
 				var screen: Vector2 = stage.camera.get_viewport().get_visible_rect().size*uv
 				point = stage.camera.project_position(screen,1.485)
 				_stamp(icons.confetti,point,.027,Color(rgb,alpha),angle,stretch)

@@ -1,8 +1,8 @@
 extends SceneTree
-## Browser main scene, including the actual UI and round trips through classic JSON.
+## Browser main scene, including the actual UI and round trips through city JSON v5.
 const Game = preload("res://scenes/harbor.tscn")
 const D = preload("res://scripts/defs.gd")
-const Classic = preload("res://scripts/saves.gd")
+const CitySave = preload("res://scripts/saves.gd")
 const Monitor = preload("res://tests/harbor_life_test.gd").Monitor
 var errors := Monitor.new()
 var checks := 0
@@ -157,7 +157,7 @@ func _run() -> void:
 	var record: String = w.saves.serialize()
 	var mayor_before: Vector3 = g.mayor.position
 	g.show_at(Vector2(15,100))
-	var classic_text: String = Classic.new(w).serialize()
+	var city_text: String = CitySave.new(w).serialize()
 	expect(w.saves.save_game(),"Save with wardrobe")
 	expect(not w.saves.add_copy("{}") and not w.saves.add_copy("invalid"),"Reject broken data")
 	expect(w.saves.slot==0,"Broken import preserved current slot")
@@ -173,16 +173,16 @@ func _run() -> void:
 	expect(w.saves.slots()==[0,1],"Both saves")
 	painting()
 	expect(w.saves.save_game(),"Save new town")
-	expect(w.saves.add_copy(classic_text),"Import 2D copy")
+	expect(w.saves.add_copy(city_text),"Import v5 copy")
 	g.free()
 	await start()
 	expect(w.saves.slot==2 and w.saves.slots()==[0,1,2],"Copy in new slot")
-	expect(w.cats.size()==8 and w.cats[0].acc=="bow","Classic JSON round trip")
+	expect(w.cats.size()==8 and w.cats[0].acc=="bow","City JSON round trip")
 	expect(w.saves.select(1),"Select prior map")
 	g.free()
 	await start()
 	expect(w.unlimited and w.mapgen.island=="isles" and w.objs.any(func(o): return o!=null and o.t=="house" and o.turn==1),"Preserve rotation and sandbox")
-	expect(Classic.new(w).deserialize(record),"3D export readable in 2D")
+	expect(CitySave.new(w).deserialize(record),"Export retains the v5 city data")
 	g.free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):

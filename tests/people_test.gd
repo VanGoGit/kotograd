@@ -6,8 +6,8 @@ const Cat = People.Cat
 const D = People.D
 const World = preload("res://scripts/harbor/simulation.gd")
 const Sound = preload("res://scripts/sound.gd")
-const UI = preload("res://scripts/ui.gd")
-const Sprites = preload("res://scripts/sprites.gd")
+const UI = preload("res://tests/simulation_fixture.gd").SimulationUI
+const Outfits = preload("res://scripts/harbor/outfits.gd")
 
 class Stage extends Node3D:
 	var camera := Camera3D.new()
@@ -155,12 +155,7 @@ func _run() -> void:
 	sound._sfx.clear()
 	var ui := UI.new()
 	root.add_child(ui)
-	var cam := Camera2D.new()
-	world.add_child(cam)
-	var sprites := Sprites.new()
-	world.setup(sprites,sound,ui,cam)
-	ui.build(world,sprites,sound)
-	ui.zen = false
+	ui.bind(world,sound)
 	world.inhabited = true
 	world.new_game()
 	var people := People.new()
@@ -218,7 +213,7 @@ func _run() -> void:
 		people.sync(0.1)
 		_check(people.actor(c) == null and not model.visible,"Double visible cat during "+state)
 	c.state = "idle"
-	for item in sprites.hand_props:
+	for item in D.VISIT_PROPS.values()+["camera"]:
 		c.prop = item
 		c.prop_left = 1.1
 		people.sync(0.1)
@@ -246,7 +241,7 @@ func _run() -> void:
 		mayor.set_outfit(i)
 		mayor.animate(0.1,1.0)
 		_check(mayor.arms.size() == 2 and mayor.feet.size() == 2 and mayor.shirt.mesh != null,"Mayor suit")
-	var outfits := Sprites.OUTFITS.keys()+D.JOB_OUTFITS.keys()
+	var outfits := Outfits.OUTFITS.keys()+D.JOB_OUTFITS.keys()
 	for style in D.CLOTHES:
 		outfits.append("wear:"+style+":70ba93")
 	for acc in D.ACCESSORIES:
@@ -299,7 +294,7 @@ func _run() -> void:
 	_check(people.effects.icons.has("build/10") and people.scenes.nearby.has(c.home),"Half-built house, builder and progress")
 	building.build = 0
 	world.recalc()
-	for kind in People.Scenes.Drawer.SCENES+["builder"]:
+	for kind in People.Scenes.SCENES+["builder"]:
 		var scene := people.scenes._make({"i":13,"v":17,"w":1},kind)
 		people.scenes._animate(scene,1.39)
 		_check(not scene.cast.is_empty() and scene.cast[0].position.is_finite(),"Scene "+kind)

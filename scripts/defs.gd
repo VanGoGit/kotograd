@@ -17,6 +17,8 @@ const DRY := 5
 const MEADOW := 6
 const DAY_LEN := 360.0           # длина игровых суток, секунд
 
+const CITY_NAMES := ["Котоград", "Санта-Мурика", "Мурбелла-Бич", "Лос-Котос", "Мяу-Бэй", "Мурлибу", "Кошачья Бухта", "Санта-Кэтлина", "Пальм-Котингс", "Котосвилл", "Мурсайд", "Лапа-Верде"]
+
 const DEFS := {
 	"t_grass": {"name": "Земля", "cost": 0, "unlock": 0, "terra": 0, "paint": true, "desc": "Насыпать землю на воду или песок. Бесплатно — расширяйте остров!"},
 	"t_sand": {"name": "Песок", "cost": 0, "unlock": 0, "terra": 2, "paint": true, "desc": "Насыпать песок — получится пляж. Бесплатно."},
@@ -297,7 +299,7 @@ const PROFESSIONS := {
 	"sushi": "Суши-повар", "pizza": "Пиццайоло", "groomer": "Грумер", "farmer": "Фермер", "trader": "Трейдер",
 }
 
-## Одежда новых профессий (старые описаны в sprites.gd).
+## Одежда профессий в дополнение к базовым нарядам в harbor/outfits.gd.
 const JOB_OUTFITS := {
 	"captain": {"s": "ffffff", "t": "3d5a98", "w": "ffffff", "l": "ffffff", "hat": "cap", "hc": "ffffff", "badge": true},
 	"conductor": {"s": "2f3a5a", "t": "ffffff", "w": "2f3a5a", "l": "2f3a5a", "hat": "cap", "hc": "2f3a5a", "badge": true},
@@ -425,7 +427,7 @@ const TRAITS := {
 		"likes": ["florist", "zoo", "petshop"], "strolls": ["fountain", "cattree", "cushion", "bench", "pawtile"]},
 }
 ## Гардероб: аксессуар поверх любого наряда (кроме формы со своим головным убором — на работе он главнее).
-## hat — форма из HATS в sprites.gd, glasses / shades / scarf — флаги рисования.
+## hat — фасон головного убора, glasses / shades / scarf — дополнительные детали.
 const ACCESSORIES := {
 	"visor": {"name": "Солнечный козырёк", "hat": "visor"},
 	"fedora": {"name": "Шляпа с лентой", "hat": "fedora"},
@@ -555,3 +557,34 @@ static func ups(t: String) -> Array:
 
 static func size_of(t: String) -> int:
 	return int(DEFS.get(t, {}).get("size", 1))
+
+
+## Палитры фасадов для совмещённых зданий.
+const PAIR_LOOKS := {
+	"house": {"wall": "ffe9d6", "roof": "gable", "rc": "f28fa6", "win": "grid", "wc": "9fd3e6", "door": "8a5a3b", "h": 26, "extra": ["ears"]},
+	"pier": {"wall": "c8a070", "roof": "shed", "rc": "5b8de4", "win": "none", "door": "8a5a3b", "sign": "fish", "sc": "5b8de4", "fg": "ffffff", "h": 20},
+	"shop": {"wall": "fff4e0", "roof": "awning", "rc": "ff8fab", "win": "shop", "wc": "9fd3e6", "door": "8a5a3b", "sign": "cart", "sc": "ff8fab", "fg": "ffffff", "h": 22},
+	"icecream": {"wall": "fff0f5", "roof": "awning", "rc": "ff9fc0", "win": "shop", "wc": "ffe0ec", "door": "c8706a", "sign": "cup", "sc": "ff9fc0", "fg": "ffffff", "h": 20},
+	"bakery": {"wall": "f7e3c4", "roof": "awning", "rc": "c8955a", "win": "shop", "wc": "ffe9a8", "door": "8a5a3b", "sign": "cup", "sc": "c8955a", "fg": "ffffff", "h": 22},
+	"sushi": {"wall": "f4efe6", "roof": "flat", "rc": "2b2b3a", "win": "shop", "wc": "9fd3e6", "door": "8a3a3a", "sign": "fish", "sc": "e45b6b", "fg": "ffffff", "h": 22},
+	"pizzeria": {"wall": "fff1d6", "roof": "awning", "rc": "5fae73", "win": "shop", "wc": "ffe9a8", "door": "8a5a3b", "sign": "cup", "sc": "e45b6b", "fg": "ffffff", "h": 22},
+	"groomer": {"wall": "ffe1ec", "roof": "awning", "rc": "ff9fc0", "win": "shop", "wc": "9fd3e6", "door": "c8706a", "sign": "scissors", "sc": "ff9fc0", "fg": "ffffff", "h": 22},
+	"cafe": {"wall": "9ed8c8", "roof": "flat", "rc": "fff4e0", "win": "shop", "wc": "fff4e0", "door": "8a5a3b", "sign": "paw", "sc": "fff4e0", "fg": "3b2a3a", "h": 24, "extra": ["ears"]},
+	"gym": {"wall": "d8e4f0", "roof": "flat", "rc": "5fd38f", "win": "glass", "wc": "9fd3e6", "door": "3b3b4a", "sign": "bolt", "sc": "5fd38f", "fg": "ffffff", "h": 24},
+	"cinema": {"wall": "b02e3a", "roof": "flat", "rc": "ffd75e", "win": "none", "door": "2b2b3a", "sign": "camera", "sc": "ffd75e", "fg": "3b2a3a", "h": 26, "extra": ["neon"]},
+	"blogstudio": {"wall": "f0e0ff", "roof": "flat", "rc": "c8a8ff", "win": "glass", "wc": "9fd3e6", "door": "5a4a6a", "sign": "camera", "sc": "ff6fae", "fg": "ffffff", "h": 24, "extra": ["antenna"]},
+	"lifeguard": {"wall": "ffffff", "roof": "shed", "rc": "e0483a", "win": "grid", "wc": "9fd3e6", "door": "e0483a", "sign": "cross", "sc": "e0483a", "fg": "ffffff", "h": 22},
+	"post": {"wall": "5b8de4", "roof": "flat", "rc": "ffd75e", "win": "grid", "wc": "cfe0ff", "door": "3d5a98", "sign": "box", "sc": "ffd75e", "fg": "3b2a3a", "h": 24},
+	"police": {"wall": "d8e0f0", "roof": "flat", "rc": "3d5a98", "win": "grid", "wc": "9fd3e6", "door": "3d5a98", "sign": "star", "sc": "3d5a98", "fg": "ffffff", "h": 26},
+	"fire": {"wall": "e0483a", "roof": "flat", "rc": "8a2a2a", "win": "grid", "wc": "ffe9a8", "door": "3b3b4a", "sign": "fuel", "sc": "ffffff", "fg": "e0483a", "h": 26, "extra": ["garage_door"]},
+	"library": {"wall": "e8d8b8", "roof": "gable", "rc": "8a5a3b", "win": "grid", "wc": "9fd3e6", "door": "6a4a3a", "sign": "book", "sc": "8a5a3b", "fg": "ffffff", "h": 28, "extra": ["columns"]},
+	"surf": {"wall": "5fd3c8", "roof": "shed", "rc": "ffd75e", "win": "shop", "wc": "e8fbf8", "door": "8a5a3b", "sign": "sun", "sc": "ffd75e", "fg": "e45b6b", "h": 20},
+}
+
+
+static func pair_look(key: String) -> Dictionary:
+	var d: Dictionary = DEFS.get(key,{})
+	if int(d.get("size",1)) != 1 or not (d.has("cap") or d.has("jobs")):
+		return {}
+	var look: Dictionary = PAIR_LOOKS.get(key,d.get("look",{}))
+	return {} if look.get("extra",[]).has("trailer") else look

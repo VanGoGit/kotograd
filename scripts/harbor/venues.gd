@@ -15,9 +15,9 @@ var _cursor: MeshInstance3D
 
 
 static func layout(id: String) -> String:
-	var classic := Catalog.room(id)
-	if classic != "":
-		return classic
+	var room_kind := Catalog.room(id)
+	if room_kind != "":
+		return room_kind
 	match id:
 		"hotel","motel": return "house"
 		"station","metro","airport","busstation","taxidepot","garage","cargoport": return "terminal"

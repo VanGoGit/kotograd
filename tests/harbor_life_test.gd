@@ -87,7 +87,7 @@ func _district() -> void:
 	# На складе ещё лежит прошлый урожай хлопка. Для следующего сбора
 	# нужен порт, а зерно и овощи должны поехать к городским покупателям.
 	world.objs[_index(13,5)].stock = {"cotton":world.economy.DEPOT_CAP}
-	world.ground.compute_shore()
+	world.compute_shore()
 	world.recalc()
 	world.rebuild_maps()
 	for n in 44:

@@ -1,6 +1,6 @@
 extends "res://scripts/island/cat.gd"
 ## Один скелет для мэра, жителей и гостей. +Z — мордочка, начало координат у лап.
-const Sprites = preload("res://scripts/sprites.gd")
+const Outfits = preload("res://scripts/harbor/outfits.gd")
 const Clothes = preload("res://scripts/harbor/people_clothes.gd")
 const Studio = preload("res://scripts/harbor/studio.gd")
 const Face = preload("res://scripts/harbor/people_face.gd")
@@ -117,7 +117,7 @@ func wear(shared: Dictionary, coat: String, key: String, is_female := false) -> 
 	if outfit == key:
 		return
 	outfit = key
-	var o := Sprites.outfit(key)
+	var o := Outfits.outfit(key)
 	Clothes.headwear(accessory,o)
 	var cut := Clothes.uniform(shirt,o,key)
 	var short_sleeve := cut in ["aloha","surfshirt","tee","sundress","guayabera"]

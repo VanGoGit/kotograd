@@ -1,6 +1,6 @@
 extends Node3D
 ## Трёхмерная проекция KotoWorld. Индекс тайла и якорь здания совпадают
-## с индексами симуляции, все входные точки мира 2D измеряются в пикселях.
+## с индексами симуляции, координаты симуляции измеряются в пикселях карты.
 const D = preload("res://scripts/defs.gd")
 const Land = preload("res://scripts/harbor/terrain_land.gd")
 const Models = preload("res://scripts/harbor/terrain_models.gd")

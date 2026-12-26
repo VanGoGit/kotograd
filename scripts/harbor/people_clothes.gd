@@ -1,6 +1,5 @@
 extends RefCounted
-## Мерки и крой хранятся в wardrobe.py. От классической игры берём выбор
-## жителя и палитру. К одному пиджаку можно надеть и кепку, и очки.
+## Мерки и крой хранятся в wardrobe.py, палитры — в outfits.gd. К одному пиджаку можно надеть и кепку, и очки.
 const Studio = preload("res://scripts/harbor/studio.gd")
 const COAT := "187f94"
 const TRIM := "244a69"
@@ -83,7 +82,7 @@ static func uniform(part: MeshInstance3D, o: Dictionary, key: String) -> String:
 	var cut := _cut(o,key)
 	var collar := Color(o.w)
 	var trim := Color(o.t)
-	# В классической игре контрастная полоса на спортивной форме имеет цвет вставки.
+	# Контрастная полоса на спортивной форме имеет цвет вставки.
 	if cut == "surfshirt" and not key.begins_with("wear:"):
 		collar = trim if o.s != o.t else Color("fff3d4")
 		trim = Color(o.s).lightened(.36)

@@ -33,9 +33,8 @@ func l(ru: String, en: String) -> String:
 	return en if I18n.lang() == "en" else ru
 
 
-func build(w, sprites, snd) -> void:
+func build(w, snd) -> void:
 	world = w
-	spr = sprites
 	sound = snd
 	layer = 3
 	root = Control.new()
@@ -69,7 +68,7 @@ func build(w, sprites, snd) -> void:
 
 
 func _sb(bg: Color, border := INK, bw := 3, radius := 8, pad := 8.0) -> StyleBoxFlat:
-	# Окна из общей 2D-версии запрашивают цвета по старой палитре.
+	# Сопоставляем цвета общих диалогов с палитрой набережной.
 	var fill: Color = {PAPER:Hud.FOAM, PAPER2:Coast.INSET, PINK:Coast.PUNCH, GOLD:Hud.ROSE}.get(bg,bg)
 	return Coast.frame(fill,Color(Hud.AUBERGINE,border.a),mini(bw,2),radius+4,pad,2 if bw else 0)
 
@@ -603,13 +602,13 @@ func _update_tutorial(delta: float) -> void:
 			if world.objs.filter(func(o): return o != null and o.t=="road").size() >= 3:
 				_tut_next()
 		2:
-			tut_label.text = tr(TUT_TEXT[2])
+			tut_label.text = tr("Готово! Скоро в домик переедет первый котик…")
 			if not world.cats.is_empty():
-				world.drawer.tut_cat = world.cats[0]
+				world.tut_cat = world.cats[0]
 				_tut_pets = world.pets_total
 				_tut_next()
 		3:
-			tut_label.text = tr(TUT_TEXT[3])
+			tut_label.text = tr("Котик приехал! Нажмите на него, чтобы погладить.")
 			if world.pets_total > _tut_pets or _tut_t > 35:
 				finish_tutorial()
 	tut_panel.offset_bottom = -156 if stage.planner.active() else -84
@@ -618,7 +617,7 @@ func _update_tutorial(delta: float) -> void:
 
 
 func finish_tutorial() -> void:
-	world.drawer.tut_cat = null
+	world.tut_cat = null
 	tut_step = -1
 	tutorial_done = true
 	tut_panel.hide()
@@ -926,9 +925,7 @@ func menu() -> void:
 	_menu_row(box,l("Радио Котограда","Kotograd radio"),music_panel,"music","P")
 	_menu_row(box,tr("Настройки"),open_modal.bind(settings_modal),"settings")
 	_menu_row(box,l("Как играть","How to play"),help,"help","H")
-	if _web and "--pages" in OS.get_cmdline_user_args():
-		_menu_row(box,l("Играть в 2D","Play in 2D"),classic,"map")
-	elif not _web:
+	if not _web:
 		_menu_row(box,l("Сохранить и выйти","Save and quit"),_quit_game,"leave")
 
 
@@ -944,11 +941,6 @@ func before_exit() -> bool:
 func _quit_game() -> void:
 	if before_exit():
 		get_tree().quit()
-
-
-func classic() -> void:
-	if _web and before_exit():
-		JavaScriptBridge.eval("window.location.href = new URL('2d.html', location.href).href")
 
 
 func _import_text(text: String, _fname: String) -> void:
@@ -988,9 +980,9 @@ func maps() -> void:
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			box.add_child(b)
 	box.add_child(_label(l("Перенос города","Transfer a city"),18))
-	box.add_child(_label(l("Импорт открывает отдельную копию. Подойдут и файлы из 2D.","Each import opens a new copy. Classic 2D saves work here too."),14))
-	if FileAccess.file_exists(Archive.CLASSIC):
-		box.add_child(_btn(l("Создать копию города из 2D","Copy my 2D city"),func(): _import_text(FileAccess.get_file_as_string(Archive.CLASSIC),"")))
+	box.add_child(_label(l("Импорт создаёт отдельную карту. Исходный город сохраняется.","Import creates a separate island and keeps the original city."),14))
+	if FileAccess.file_exists(Archive.LEGACY_CITY):
+		box.add_child(_btn(l("Скопировать прежний город","Copy my previous city"),func(): _import_text(FileAccess.get_file_as_string(Archive.LEGACY_CITY),"")))
 	var old := Legacy.new().slots()
 	for id in old:
 		box.add_child(_btn(l("Копия из старой 3D","Copy from old 3D")+"   ·   "+old[id],copy_legacy.bind(id)))
@@ -1006,7 +998,7 @@ func found(town: bool) -> void:
 	var box := sheet(l("Новая набережная","New waterfront") if town else l("Чистая карта","Empty island"),468,"map")
 	var field := LineEdit.new()
 	field.max_length = 26
-	field.text = tr(Title.NAMES.pick_random())
+	field.text = tr(D.CITY_NAMES.pick_random())
 	field.select_all_on_focus = true
 	box.add_child(field)
 	var row := HBoxContainer.new()
@@ -1283,8 +1275,6 @@ func handbook() -> void:
 	if not is_instance_valid(help_modal):
 		_build_help()
 		var content: Control = help_modal.get_meta("content")
-		# Keyboard instructions in the classic handbook belong to the 2D camera.
-		content.get_child(-2).hide()
 		content.get_child(1).visible = root.size.x > 660
 		content.custom_minimum_size.x = minf(610,root.size.x-76)
 	open_modal(help_modal)

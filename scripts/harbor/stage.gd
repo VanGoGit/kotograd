@@ -50,15 +50,10 @@ func _ready() -> void:
 	I18n.set_lang(OS.get_environment("KOTO_LANG") if OS.has_environment("KOTO_LANG") else str(config.get_value("game","lang","ru")))
 	for node in [music,world,camera,terrain,people,mobility,mayor,rooms,planner,ui]:
 		add_child(node)
-	var cam := Camera2D.new()
-	cam.enabled = false
-	world.add_child(cam)
 	world.saves = Archive.new(world)
 	world.saves.configure(storage)
-	var spr = preload("res://scripts/harbor/icons.gd").new()
-	var loaded: bool = world.setup(spr,music,ui,cam)
+	var loaded: bool = world.setup(music,ui)
 	world.set_process(false)
-	world.set_process_unhandled_input(false)
 	if not loaded:
 		world.unlimited = world.saves.request.get("sandbox",false)
 	lighting_setup()
@@ -81,7 +76,7 @@ func _ready() -> void:
 						wardrobe.append(int(n))
 	if Archive._is_num(profile.get("outfit")) and wardrobe.has(int(profile.outfit)):
 		rooms.set_outfit(int(profile.outfit))
-	var wp: Vector2 = world.cam.position
+	var wp: Vector2 = world.map_focus
 	var loc = profile.get("loc")
 	if loc is Array and loc.size() >= 3 and loc.slice(0,3).all(Archive._is_num):
 		wp = Vector2(loc[0],loc[1])
@@ -100,7 +95,7 @@ func _ready() -> void:
 	add_child(requests)
 	requests.setup(self)
 	ui.stage = self
-	ui.build(world,spr,music)
+	ui.build(world,music)
 	world.navigate.connect(show_at)
 	world.saves.capture = capture
 	started = true
@@ -108,7 +103,7 @@ func _ready() -> void:
 	if not loaded and not world.inhabited:
 		ui.start_tutorial()
 	if not loaded and world.saves.slot == 0 and world.saves.enabled:
-		if FileAccess.file_exists("user://kotograd_3d_v1.json") or FileAccess.file_exists(Archive.CLASSIC):
+		if FileAccess.file_exists("user://kotograd_3d_v1.json") or FileAccess.file_exists(Archive.LEGACY_CITY):
 			ui.toast(ui.l("Ваши прежние города можно перенести через «Карты».","Use Islands to bring in your previous towns."),true)
 	match world.saves.save_notice:
 		"newer": ui.toast("Этот город из более новой версии. Сохранение защищено.")
@@ -447,7 +442,7 @@ func _process(delta: float) -> void:
 	if not started:
 		return
 	var dt := minf(0.1,delta)
-	world.cam.position = pixel(focus)
+	world.map_focus = pixel(focus)
 	world._process(dt)
 	if light_preview >= 0:
 		world.dark = world.darkness(light_preview)

@@ -2,7 +2,7 @@ extends RefCounted
 ## Каталог открывает один отдельный 3D-вид только на время выбора постройки.
 const Town = preload("res://scripts/island/town.gd")
 const C = Town.Catalog
-const Sprites = preload("res://scripts/sprites.gd")
+const Icons = preload("res://scripts/harbor/icons.gd")
 const INK := Color("23364a")
 const SEA := Color("177d75")
 const MUTED := Color("556375")
@@ -13,7 +13,6 @@ const SAND := Color("f5e8ce")
 const TABS := [2,3,4,5,6,7,8,9,10,11,12,1,0]
 var game
 var hud
-var sprites: Sprites
 var search: LineEdit
 var stage: SubViewport
 var scene: Node3D
@@ -75,8 +74,6 @@ func setup(owner_game) -> void:
 
 
 func open() -> void:
-	if not sprites:
-		sprites = Sprites.new()
 	game.actions.show("catalog")
 	game.stop_walking()
 	game.pressed = false
@@ -206,7 +203,7 @@ func fit(s: String, p: Vector2, width: float, pixels: int, tint: Color, bold := 
 
 
 func picture(id: String, p: Vector2, pixels: float) -> void:
-	var tex := sprites.tool_texture(id)
+	var tex := Icons.tool(id)
 	if not tex:
 		return
 	var size := tex.get_size()

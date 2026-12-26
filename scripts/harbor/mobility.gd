@@ -1,5 +1,5 @@
 extends "res://scripts/harbor/mobility_ride.gd"
-## Транспорт следует маршрутам классического города. Паром проигрывает
+## Транспорт следует городским маршрутам. Паром проигрывает
 ## встречу новосёла по событию заселения, не меняя распорядок жителя.
 const Batch = preload("res://scripts/harbor/mobility_batch.gd")
 const Signals = preload("res://scripts/harbor/mobility_signals.gd")

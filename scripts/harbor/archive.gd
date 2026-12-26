@@ -1,7 +1,6 @@
 extends "res://scripts/saves.gd"
-## Store the optional third-person data next to the v5 city. The 2D game
-## can open these JSON files without ever writing into a 3D slot.
-const CLASSIC := "user://kotograd_save.json"
+## Данные мэра дополняют городской формат v5. Прежние города импортируем в отдельный слот.
+const LEGACY_CITY := "user://kotograd_save.json"
 const Suites = preload("res://scripts/harbor/room_suites.gd")
 var slot := 0
 var enabled := true

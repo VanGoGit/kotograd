@@ -37,10 +37,6 @@ func _world() -> Current:
 	var w := Current.new()
 	root.add_child(w)
 	w.set_process(false)
-	w.spr = preload("res://scripts/sprites.gd").new()
-	w.cam = Camera2D.new()
-	w.cam.enabled = false
-	w.add_child(w.cam)
 	w.events = Current.Events.new(w)
 	w.transit = Current.Transit.new(w)
 	w.boats = Current.Boats.new(w)

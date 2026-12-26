@@ -55,10 +55,6 @@ static func plate(key: String) -> StyleBoxTexture:
 	return plates[key]
 
 
-func has_pair(key: String) -> bool:
-	return not preload("res://scripts/sprites.gd").pair_look(key).is_empty()
-
-
 static func tool(key: String) -> AtlasTexture:
 	if key == "bulldoze":
 		return badge(key)

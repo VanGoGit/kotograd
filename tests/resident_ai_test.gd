@@ -58,15 +58,12 @@ func _run() -> void:
 	var world := Test.World.new()
 	var sound := Test.Sound.new()
 	var ui := Test.UI.new()
-	var cam := Camera2D.new()
 	for n in [sound,world,ui]:
 		root.add_child(n)
 	sound._sfx.clear()
-	world.add_child(cam)
 	world.saves = Archive.new(world)
 	world.saves.enabled = false
-	world.setup(Test.Sprites.new(),sound,ui,cam)
-	ui.build(world,world.spr,sound)
+	ui.bind(world,sound)
 	world.inhabited = true
 	world.new_game()
 	var ai = world.cats_ai

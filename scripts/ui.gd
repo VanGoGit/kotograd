@@ -1,10 +1,9 @@
+@abstract
 extends CanvasLayer
-## Интерфейс: верхняя панель, вкладки построек, карточки, подсказки, справка.
+## Диалоги, карточки и настройки города. Оформление и навигацию задаёт интерфейс набережной.
 
 const D = preload("res://scripts/defs.gd")
-const Spr = preload("res://scripts/sprites.gd")
 const Goals = preload("res://scripts/goals.gd")
-const Title = preload("res://scripts/title.gd")
 const I18n = preload("res://scripts/i18n.gd")
 
 const INK := Color("3b2a3a")
@@ -14,32 +13,11 @@ const PINK := Color("ffd1dc")
 const GOLD := Color("fff1b0")
 
 var world
-var spr
 var sound
 var root: Control
 var tab := 0
-var tool_buttons := {}
-var tab_buttons: Array = []
-var tools_box: HBoxContainer
-var tools_scroll: ScrollContainer
 var chk_unlim: CheckButton
 var unlimited := false
-var toolbar_panel: PanelContainer
-var tabs_box: HFlowContainer
-var fixed_box: HBoxContainer
-
-var lbl_coins: Label
-var lbl_coin_rate: Label
-var lbl_food: Label
-var lbl_food_rate: Label
-var lbl_cats: Label
-var lbl_jobs: Label
-var happy_bar: ProgressBar
-var lbl_happy: Label
-var lbl_clock: Label
-var btn_speed: Button
-var btn_music: Button
-var hint: Label
 
 var info_panel: PanelContainer
 var info_img: TextureRect
@@ -56,56 +34,34 @@ var fitting_preview: Control
 var fitting_walk := true
 var _ward_cat = null             # для какого котика собран гардероб
 var _swatches := {}
-var _portraits := {}
 var info_follow: Button
 var info_pet: Button
 var info_up: Button
 var toasts_box: VBoxContainer
 var help_modal: Control
-var menu_modal: Control
 var settings_modal: Control
 var opt_res: OptionButton
 var opt_scale: OptionButton
 var chk_full: CheckButton
-var title
 var ui_font: SystemFont
-var top_bar: HFlowContainer
-var bottom_box: VBoxContainer
-var lbl_brand: Label
-var left_col: VBoxContainer
-var goal_panel: PanelContainer
-var goal_name: Label
-var goal_desc: Label
-var goal_bar: ProgressBar
-var goal_count: Label
-var event_panel: PanelContainer
-var event_lbl: Label
 var goals_modal: Control
 var goals_list: VBoxContainer
 var celebrate_modal: Control
 var _ev_pos := Vector2.ZERO
-var _tdrag_on := false        # листаем панель построек пальцем или мышью
-var _tdrag_moved := false
-var _tdrag_x := 0.0
-var _tdrag_scroll := 0
 var ui_scale := 1.0
 var res_idx := 1
 var fullscreen := false
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1440, 900), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 const UI_SCALES := [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
-var new_game_btn: Button
-var _confirm_new := false
 var build_hidden := false     # панель построек спрятана — любуемся городом
-var show_build_btn: Button
 var zen := false             # режим «Дзен»: без целей, подсказок и новостей
-var btn_zen: Button
 var show_locked := false
 var tutorial_done := false     # обучение уже показывали (или его пропустили)
 var tut_step := -1             # текущий шаг обучения, -1 — не идёт
 var tut_panel: PanelContainer
 var tut_label: Label
 var _tut_t := 0.0
-var _tut_pets := 0       # показывать в меню постройки, которые ещё не открылись
+var _tut_pets := 0
 var info_more: Button
 var _info_full := false
 var _info_tile := -1
@@ -114,59 +70,31 @@ var _web := OS.has_feature("web")
 var _js_import_cb  # колбэк JavaScript должен жить, пока открыт выбор файла
 var _hud_t := 0.0
 var _info_t := 0.0
-var _styles := {}
 
 
-func build(w, sprites, snd) -> void:
-	world = w
-	spr = sprites
-	sound = snd
-	layer = 3
-	root = Control.new()
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = _make_theme()
-	add_child(root)
-	_load_settings()
-	get_viewport().size_changed.connect(_fit_root)
-	_build_top()
-	_build_bottom()
-	_build_info()
-	_build_toasts()
-	_build_tutorial()
-	_build_left()
-	title = Title.new()
-	title.setup(self, world, spr)
-	title.visible = false
-	root.add_child(title)
-	_build_help()
-	_build_goals()
-	_build_celebrate()
-	_build_menu()
-	_build_settings()
-	set_tab(2)
-	refresh_speed()
-	_apply_display()
-	_apply_ui_scale()
-	world.unlimited = unlimited
-	set_zen(zen, false)
-
-
-# ---------- тема ----------
-
-func _sb(bg: Color, border := INK, bw := 3, radius := 8, pad := 8.0) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(radius)
-	sb.content_margin_left = pad
-	sb.content_margin_right = pad
-	sb.content_margin_top = pad * 0.6
-	sb.content_margin_bottom = pad * 0.6
-	sb.shadow_color = Color(INK, 0.25)
-	sb.shadow_size = 1
-	sb.shadow_offset = Vector2(0, 3)
-	return sb
+@abstract func _sb(bg: Color, border := INK, bw := 3, radius := 8, pad := 8.0) -> StyleBoxFlat
+@abstract func _cross_tex() -> Texture2D
+@abstract func _apply_ui_scale() -> void
+@abstract func _setting_row(grid: GridContainer, title: String, ctrl: Control) -> void
+@abstract func _portrait(coat: String, key: String, scale_factor: int, female := false) -> Texture2D
+@abstract func _guest(coat: String, key: String) -> TextureRect
+@abstract func _preview_look(c: Dictionary, key: String) -> void
+@abstract func _property_icon(o: Dictionary) -> Texture2D
+@abstract func _symbol(key: String) -> Texture2D
+@abstract func _row_icons() -> Dictionary
+@abstract func _icon(tex: Texture2D, target := 24) -> TextureRect
+@abstract func _fit_modal(m: Control) -> void
+@abstract func close_modals() -> void
+@abstract func open_modal(m: Control) -> void
+@abstract func _pet_selected() -> void
+@abstract func _update_tutorial(delta: float) -> void
+@abstract func finish_tutorial() -> void
+@abstract func set_zen(on: bool, announce := true) -> void
+@abstract func set_tab(k: int) -> void
+@abstract func _update_hud() -> void
+@abstract func _on_lang(i: int) -> void
+@abstract func _on_track(i: int) -> void
+@abstract func _import_text(text: String, _fname: String) -> void
 
 
 func _make_theme() -> Theme:
@@ -219,35 +147,7 @@ func _make_theme() -> Theme:
 		t.set_stylebox("grabber_highlight", sb_name, grab_h)
 		t.set_stylebox("grabber_pressed", sb_name, grab_h)
 	t.set_stylebox("fill", "ProgressBar", fill)
-	_styles["tool"] = _sb(PAPER2, Color(INK, 0.12), 2, 10, 4.0)
-	_styles["tool"].shadow_size = 0
-	_styles["tool_hover"] = _sb(Color.WHITE, Color(INK, 0.25), 2, 10, 4.0)
-	_styles["tool_hover"].shadow_size = 0
-	_styles["tool_sel"] = _sb(PINK, INK, 3, 10, 4.0)
-	_styles["tool_sel"].shadow_size = 0
 	return t
-
-
-## Крестик «закрыть», нарисованный пикселями (символ ✕ есть не во всех шрифтах).
-func _cross_tex() -> Texture2D:
-	var img := Image.create_empty(9, 9, false, Image.FORMAT_RGBA8)
-	for k in 9:
-		img.set_pixel(k, k, INK)
-		img.set_pixel(8 - k, k, INK)
-		if k < 8:
-			img.set_pixel(k + 1, k, INK)
-			img.set_pixel(7 - k, k, INK)
-	return ImageTexture.create_from_image(img)
-
-
-func _icon(tex: Texture2D, target := 24) -> TextureRect:
-	var r := TextureRect.new()
-	var k := maxi(1, target / maxi(tex.get_width(), tex.get_height()))
-	r.texture = Spr.scaled(tex, k)
-	r.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
 
 
 func _btn(text: String, cb: Callable, tip := "", silent := false) -> Button:
@@ -264,265 +164,6 @@ func _btn(text: String, cb: Callable, tip := "", silent := false) -> Button:
 ## Мягкий щелчок интерфейса.
 func _click() -> void:
 	sound.play("click", randf_range(0.95, 1.05), -12.0)
-
-
-# ---------- верхняя панель ----------
-
-func _res(tex: Texture2D, tip: String) -> Array:
-	var p := PanelContainer.new()
-	p.tooltip_text = tip
-	p.mouse_filter = Control.MOUSE_FILTER_PASS
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 6)
-	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(hb)
-	hb.add_child(_icon(tex, 22))
-	var v := Label.new()
-	v.add_theme_font_size_override("font_size", 18)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(v)
-	var r := Label.new()
-	r.add_theme_font_size_override("font_size", 12)
-	r.add_theme_color_override("font_color", Color("4f8a4f"))
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(r)
-	return [p, v, r, hb]
-
-
-func _build_top() -> void:
-	var top := HFlowContainer.new()
-	top_bar = top
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 10
-	top.offset_top = 10
-	top.offset_right = -10
-	top.add_theme_constant_override("h_separation", 8)
-	top.add_theme_constant_override("v_separation", 8)
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(top)
-
-	var brand := PanelContainer.new()
-	brand.add_theme_stylebox_override("panel", _sb(PINK))
-	var bh := HBoxContainer.new()
-	brand.add_child(bh)
-	bh.add_child(_icon(spr.icons.cat, 20))
-	var bl := Label.new()
-	bl.text = "Котоград"
-	lbl_brand = bl
-	bl.add_theme_font_size_override("font_size", 20)
-	bh.add_child(bl)
-	top.add_child(brand)
-
-	var r := _res(spr.icons.coin, "Монетки")
-	top.add_child(r[0]); lbl_coins = r[1]; lbl_coin_rate = r[2]
-	r = _res(spr.icons.fish, "Еда для котиков")
-	top.add_child(r[0]); lbl_food = r[1]; lbl_food_rate = r[2]
-	r = _res(spr.icons.cat, "Котики / мест в домах")
-	top.add_child(r[0]); lbl_cats = r[1]
-	r = _res(spr.icons.briefcase, "Работают / рабочих мест")
-	top.add_child(r[0]); lbl_jobs = r[1]
-	r = _res(spr.icons.heart, "Счастье города")
-	top.add_child(r[0])
-	happy_bar = ProgressBar.new()
-	happy_bar.custom_minimum_size = Vector2(80, 14)
-	happy_bar.show_percentage = false
-	happy_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	happy_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r[3].add_child(happy_bar)
-	r[3].move_child(happy_bar, 1)
-	lbl_happy = r[1]
-	r = _res(spr.icons.heart, "")
-	r[3].get_child(0).queue_free()
-	top.add_child(r[0]); lbl_clock = r[1]
-	lbl_clock.add_theme_font_size_override("font_size", 16)
-
-
-	btn_speed = _btn("", func(): world.cycle_speed(), "Скорость времени (пробел)")
-	top.add_child(btn_speed)
-	btn_music = _btn("", _toggle_music, "Включить / выключить музыку")
-	top.add_child(btn_music)
-	_update_music_btn()
-	top.add_child(_btn("Цели", _open_goals, "Задания и достижения"))
-	btn_zen = _btn("Дзен", func(): set_zen(not zen), "Режим «Дзен»: спрятать цели, подсказки, новости и надписи над городом (Z)")
-	btn_zen.toggle_mode = true
-	top.add_child(btn_zen)
-	top.add_child(_btn(" ? ", func(): open_modal(help_modal), "Как играть"))
-	top.add_child(_btn("Меню", func(): open_modal(menu_modal)))
-
-
-func _toggle_music() -> void:
-	sound.set_music(not sound.music_on)
-	_update_music_btn()
-
-
-func _update_music_btn() -> void:
-	btn_music.text = tr("Звук") if sound.music_on else tr("Тихо")
-
-
-func refresh_speed() -> void:
-	btn_speed.text = [tr("Пауза"), "x1", "x2", "x3"][world.speed]
-
-
-# ---------- нижняя панель: вкладки и постройки ----------
-
-func _build_bottom() -> void:
-	var bottom := VBoxContainer.new()
-	bottom_box = bottom
-	bottom.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bottom.offset_bottom = -10
-	bottom.alignment = BoxContainer.ALIGNMENT_END
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(bottom)
-
-	hint = Label.new()
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_color_override("font_color", Color.WHITE)
-	hint.add_theme_color_override("font_outline_color", INK)
-	hint.add_theme_constant_override("outline_size", 7)
-	hint.add_theme_font_size_override("font_size", 16)
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bottom.add_child(hint)
-
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	toolbar_panel = panel
-	bottom.add_child(panel)
-	show_build_btn = _btn("Постройки", func(): set_build_hidden(false), "Показать панель построек (V)")
-	show_build_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	show_build_btn.visible = false
-	bottom.add_child(show_build_btn)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 6)
-	panel.add_child(vb)
-
-	var tabs := HFlowContainer.new()
-	tabs.add_theme_constant_override("h_separation", 4)
-	tabs.add_theme_constant_override("v_separation", 4)
-	tabs_box = tabs
-	vb.add_child(tabs)
-	for k in D.TABS.size():
-		var tb: Dictionary = D.TABS[k]
-		var b := _btn(tb.name, func(): _tab_clicked(k), "", true)
-		b.icon = Spr.scaled(spr.tool_texture(tb.icon), 1)
-		b.expand_icon = false
-		b.add_theme_constant_override("icon_max_width", 18)
-		tabs.add_child(b)
-		tab_buttons.append(b)
-	tabs.add_child(_btn("Скрыть", func(): set_build_hidden(true), "Спрятать панель построек и любоваться городом (V)"))
-
-	# постройки — в одну строку с прокруткой вправо (колесо мыши тоже листает)
-	tools_scroll = ScrollContainer.new()
-	tools_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	tools_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	vb.add_child(tools_scroll)
-	tools_box = HBoxContainer.new()
-	tools_box.add_theme_constant_override("separation", 4)
-	tools_scroll.add_child(tools_box)
-	fixed_box = HBoxContainer.new()
-	fixed_box.add_theme_constant_override("separation", 4)
-	tools_box.add_child(fixed_box)
-	fixed_box.add_child(_tool_button("hand", "Esc"))
-	fixed_box.add_child(_tool_button("bulldoze", "B"))
-	fixed_box.add_child(VSeparator.new())
-
-
-func _tool_button(t: String, key: String) -> Button:
-	var d: Dictionary = D.DEFS.get(t, D.TOOL_INFO.get(t, {}))
-	# карточка: картинка в одинаковой рамке, название в две строки, цена внизу
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(100, 118)
-	var col := VBoxContainer.new()
-	col.set_anchors_preset(Control.PRESET_FULL_RECT)
-	col.offset_left = 4
-	col.offset_right = -4
-	col.offset_top = 5
-	col.offset_bottom = -5
-	col.add_theme_constant_override("separation", 2)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(col)
-	var pic := TextureRect.new()
-	pic.custom_minimum_size = Vector2(0, 54)
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tex: Texture2D = spr.tool_texture(t)
-	var mx := maxi(tex.get_width(), tex.get_height())
-	if mx <= 54:
-		# маленькие картинки — целым увеличением, большие — вписываем в рамку
-		pic.texture = Spr.scaled(tex, clampi(54 / mx, 1, 3))
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	else:
-		pic.texture = tex
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	col.add_child(pic)
-	var nm := Label.new()
-	nm.add_theme_font_size_override("font_size", 12)
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	nm.autowrap_mode = TextServer.AUTOWRAP_WORD
-	nm.max_lines_visible = 2
-	nm.custom_minimum_size = Vector2(0, 34)
-	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(nm)
-	var pr := HBoxContainer.new()
-	pr.alignment = BoxContainer.ALIGNMENT_CENTER
-	pr.add_theme_constant_override("separation", 3)
-	pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(pr)
-	var coin := _icon(spr.icons.coin, 10)
-	pr.add_child(coin)
-	var price := Label.new()
-	price.add_theme_font_size_override("font_size", 11)
-	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pr.add_child(price)
-	b.set_meta("parts", [nm, price, coin])
-	b.add_theme_stylebox_override("normal", _styles.tool)
-	b.add_theme_stylebox_override("hover", _styles.tool_hover)
-	b.add_theme_stylebox_override("pressed", _styles.tool_sel)
-	b.set_meta("key", key)
-	b.tooltip_text = _tooltip(t)
-	b.pressed.connect(func(): _pick_tool(t))
-	# пальцем по кнопкам можно листать панель — кнопка сама забирает касание у прокрутки
-	b.gui_input.connect(_on_tools_drag)
-	tool_buttons[t] = b
-	_update_tool_button(t)
-	return b
-
-
-func _tab_clicked(k: int) -> void:
-	sound.play("tab", 1.0, -9.0)
-	set_tab(k)
-
-
-func _pick_tool(t: String) -> void:
-	# кнопку отпустили после перелистывания — это не выбор постройки
-	if _tdrag_moved:
-		_tdrag_moved = false
-		return
-	_click()
-	world.select_tool(t)
-
-
-func _on_tools_drag(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-		if e.pressed:
-			_tdrag_on = true
-			_tdrag_moved = false
-			_tdrag_x = e.global_position.x
-			_tdrag_scroll = tools_scroll.scroll_horizontal
-		else:
-			_tdrag_on = false
-	elif e is InputEventMouseMotion and _tdrag_on:
-		var dx: float = (e.global_position.x - _tdrag_x) / ui_scale
-		if absf(dx) > 8.0:
-			_tdrag_moved = true
-		if _tdrag_moved:
-			tools_scroll.scroll_horizontal = int(_tdrag_scroll - dx)
-			hide_tooltip()
 
 
 func _tooltip(t: String) -> String:
@@ -582,113 +223,6 @@ func _tooltip(t: String) -> String:
 	return s
 
 
-func _update_tool_button(t: String) -> void:
-	var b: Button = tool_buttons.get(t)
-	if b == null or not is_instance_valid(b):
-		return
-	var d: Dictionary = D.DEFS.get(t, D.TOOL_INFO.get(t, {}))
-	var locked: bool = d.has("unlock") and world.max_cats < d.unlock and not world.unlimited
-	var line2 := ""
-	var show_coin := false
-	if locked:
-		line2 = tr("нужно %d кот.") % d.unlock
-	elif d.get("wonder", false) and world.wonder_built(t):
-		line2 = tr("построено")
-	elif world.unlimited:
-		line2 = ""
-	elif d.has("terra") or d.get("free", false):
-		line2 = tr("бесплатно")
-	elif d.has("cost"):
-		line2 = str(d.cost)
-		show_coin = true
-	var parts: Array = b.get_meta("parts", [])
-	if parts.is_empty():
-		return
-	var nm: Label = parts[0]
-	var price: Label = parts[1]
-	if nm.text != tr(d.name):
-		nm.text = tr(d.name)
-		# слова не рвём: длинное слово — чуть мельче шрифт
-		var longest := 0
-		for wd in nm.text.split(" "):
-			longest = maxi(longest, wd.length())
-		nm.add_theme_font_size_override("font_size", 12 if longest <= 11 else (11 if longest <= 13 else 10))
-	price.text = line2
-	(parts[2] as Control).visible = show_coin
-	var poor: bool = d.has("cost") and world.coins < d.cost and not locked and not world.unlimited
-	var pc := Color("c24a5a") if poor else (Color("4f8a4f") if line2 == tr("бесплатно") else Color(INK, 0.75))
-	if price.get_meta("c", Color.BLACK) != pc:
-		price.set_meta("c", pc)
-		price.add_theme_color_override("font_color", pc)
-	b.modulate = Color(1, 1, 1, 0.45) if locked else Color.WHITE
-	var sel: bool = world.tool == t
-	if not b.has_meta("sel") or b.get_meta("sel") != sel:
-		b.set_meta("sel", sel)
-		b.add_theme_stylebox_override("normal", _styles.tool_sel if sel else _styles.tool)
-
-
-func refresh_tools() -> void:
-	for t in tool_buttons:
-		_update_tool_button(t)
-
-
-func set_tab(k: int) -> void:
-	tab = k
-	tools_scroll.scroll_horizontal = 0
-	for c in tools_box.get_children():
-		if c == fixed_box:
-			continue
-		tool_buttons.erase(_tool_of(c))
-		tools_box.remove_child(c)
-		c.queue_free()
-	var tools := _visible_tools(k)
-	for n in tools.size():
-		tools_box.add_child(_tool_button(tools[n], str(n + 1)))
-	if tools.is_empty():
-		var empty := _label("Здесь пока пусто — новые постройки откроются, когда в городе станет больше котиков.", 13, false)
-		empty.add_theme_color_override("font_color", Color(INK, 0.7))
-		empty.custom_minimum_size = Vector2(260, 0)
-		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		empty.size_flags_vertical = Control.SIZE_FILL
-		tools_box.add_child(empty)
-	for i in tab_buttons.size():
-		tab_buttons[i].add_theme_stylebox_override("normal", _sb(PINK) if i == k else _sb(PAPER))
-	_layout_bottom.call_deferred()
-
-
-## Ширина нижней панели: по содержимому, но не шире окна — иначе кнопки переносятся.
-func _layout_bottom() -> void:
-	if toolbar_panel == null:
-		return
-	var avail := root.size.x - 24.0
-	var tabs_w := 0.0
-	for b in tab_buttons:
-		tabs_w += b.get_combined_minimum_size().x + 4.0
-	var tools_w := 0.0
-	var tools_h := 0.0
-	for c in tools_box.get_children():
-		if c.is_queued_for_deletion():
-			continue
-		tools_w += c.get_combined_minimum_size().x + 4.0
-		tools_h = maxf(tools_h, c.get_combined_minimum_size().y)
-	var pw := minf(maxf(tabs_w, tools_w) + 24.0, avail)
-	toolbar_panel.custom_minimum_size.x = pw
-	var need_bar := tools_w + 24.0 > avail
-	tools_scroll.custom_minimum_size = Vector2(pw - 24.0, tools_h + (14.0 if need_bar else 0.0))
-
-
-func _tool_of(b: Control) -> String:
-	for t in tool_buttons:
-		if tool_buttons[t] == b:
-			return t
-	return ""
-
-
-func next_tab(dir: int) -> void:
-	set_tab(posmod(tab + dir, D.TABS.size()))
-
-
 ## Постройки вкладки, которые видны в меню (закрытые — только если включена настройка).
 func _visible_tools(k: int) -> Array:
 	var all: Array = D.TABS[k].tools
@@ -707,64 +241,6 @@ func _on_show_locked(on: bool) -> void:
 func on_unlocked() -> void:
 	if not show_locked:
 		set_tab(tab)
-
-
-func select_tab_tool(n: int) -> void:
-	var tools := _visible_tools(tab)
-	if n < tools.size():
-		if build_hidden:
-			set_build_hidden(false)
-		world.select_tool(tools[n])
-
-
-func hide_tooltip() -> void:
-	pass
-
-
-# ---------- карточка котика / постройки ----------
-
-## Представления переопределяются отдельно для классического и трёхмерного города.
-func _portrait(coat: String, key: String, scale_factor: int, _female := false) -> Texture2D:
-	# В плитках показывается только первый кадр. Не сохраняем в кэше
-	# анимации всех примеренных сочетаний цвета, одежды и аксессуаров.
-	var id := [coat,key,scale_factor]
-	if not _portraits.has(id):
-		var fur: Dictionary = D.CAT_COLORS.get(coat,D.CAT_COLORS.ginger)
-		var image := Spr.make_cat_frame(fur,Spr.outfit(key),"stand",false)
-		image.resize(image.get_width()*scale_factor,image.get_height()*scale_factor,Image.INTERPOLATE_NEAREST)
-		if _portraits.size() >= 192:
-			_portraits.erase(_portraits.keys()[0])
-		_portraits[id] = ImageTexture.create_from_image(image)
-	return _portraits[id]
-
-
-func _guest(coat: String, key: String) -> TextureRect:
-	var r := TextureRect.new()
-	r.texture = _portrait(coat,key,4)
-	return r
-
-
-func _preview_look(c: Dictionary, key: String) -> void:
-	fitting_preview.draw.connect(_draw_fitting.bind(fitting_preview,spr.cat_set(c.color,key)))
-
-
-func _property_icon(o: Dictionary) -> Texture2D:
-	var tex: Texture2D = spr.scaffold[o.w] if o.build > 0.0 else spr.obj_texture(o)
-	if o.t == "road":
-		tex = spr.tool_texture("road")
-	return Spr.scaled(tex,clampi(56 / maxi(tex.get_width(),tex.get_height()),1,3))
-
-
-func _symbol(key: String) -> Texture2D:
-	return spr.small.star if key == "star" else spr.icons[key]
-
-
-func _row_icons() -> Dictionary:
-	return {
-		"now": spr.icons.paw, "wish": _bubble_icon(), "traits": spr.small.star, "job": spr.icons.briefcase,
-		"home": _house_icon(), "car": spr.vehicle("car", "7fc4e8").side[0], "best": spr.icons.heart,
-		"friends": spr.icons.cat, "mood": spr.small.heart, "food": spr.icons.fish,
-	}
 
 
 func _build_info() -> void:
@@ -905,42 +381,6 @@ func _toggle_follow() -> void:
 		_render_info()
 
 
-func _pet_selected() -> void:
-	if world.info_target != null and world.info_target.has("cat"):
-		world.cats_ai.pet_cat(world.info_target.cat)
-
-
-## Значок домика для строки «Дом» — в стиле остальных значков (9 пикселей, на экране вдвое крупнее).
-func _house_icon() -> Texture2D:
-	var img := Spr.grid([
-		"...kkk...",
-		"..kpppk..",
-		".kpppppk.",
-		"kkkkkkkkk",
-		".kwwwwwk.",
-		".kbwwdwk.",
-		".kwwwdwk.",
-		".kkkkkkk.",
-	], {"k": INK.to_html(false), "p": "ff8fab", "w": "fff6ea", "b": "7fc4e8", "d": "8a5a3b"})
-	return ImageTexture.create_from_image(img)
-
-
-## Облачко желания — как над головой у котика.
-func _bubble_icon() -> Texture2D:
-	var img := Spr.grid([
-		".kkkkkkk.",
-		"kwwwwwwwk",
-		"kwwrwrwwk",
-		"kwwrrrwwk",
-		"kwwwrwwwk",
-		".kkkkkkk.",
-		".kk......",
-		"k........",
-	], {"k": INK.to_html(false), "w": "ffffff", "r": "ff6b8b"})
-	return ImageTexture.create_from_image(img)
-
-
-## Строка карточки котика: пустой текст — строку прячем.
 func _set_row(key: String, text: String) -> void:
 	_cat_row[key][0].visible = text != ""
 	_cat_row[key][1].text = text
@@ -1030,7 +470,7 @@ func _fill_wardrobe(c: Dictionary) -> void:
 		palette.columns = maxi(4, int(width / 48))
 		wardrobe.add_child(palette)
 		for color in (D.CLOTH_COLORS if wardrobe_tab == "cloth" else D.ACC_COLORS):
-			var swatch := _look_btn(Spr.scaled(_swatch(color), 2), color == (ccol if wardrobe_tab == "cloth" else acol), c, "cloth_col" if wardrobe_tab == "cloth" else "color", color, "")
+			var swatch := _look_btn(_swatch(color), color == (ccol if wardrobe_tab == "cloth" else acol), c, "cloth_col" if wardrobe_tab == "cloth" else "color", color, "")
 			swatch.custom_minimum_size = Vector2(42, 40)
 			palette.add_child(swatch)
 	_fit_modal(wardrobe_modal)
@@ -1044,22 +484,6 @@ func _show_wardrobe_tab(c: Dictionary, id: String) -> void:
 func _toggle_fitting_walk() -> void:
 	fitting_walk = not fitting_walk
 	fitting_preview.queue_redraw()
-
-
-func _draw_fitting(canvas: Control, frames: Dictionary) -> void:
-	var phase := fmod(float(world.anim_time), 4.0)
-	var facing := 1 if fitting_walk and phase >= 2.0 else 0
-	var pose := "stand"
-	if fitting_walk:
-		pose = "walkA" if int(world.anim_time * 6) % 2 else "walkB"
-	var frame: Texture2D = frames[pose][facing]
-	var stride := (1.0 - absf(phase - 2.0)) if fitting_walk else 0.0
-	var street_size: Vector2 = (frame.get_size() * 0.75).round() * world.zoom
-	for sample in [[canvas.size.x * 0.28, frame.get_size() * 9], [canvas.size.x * 0.73, street_size]]:
-		var size: Vector2 = sample[1]
-		var foot := Vector2(sample[0] + stride * 16, canvas.size.y - 4).round()
-		canvas.draw_rect(Rect2(Vector2(sample[0] - 55, foot.y), Vector2(110, 2)), Color("d8c7ac"))
-		canvas.draw_texture_rect(frame, Rect2(foot - Vector2(size.x / 2, size.y), size), false)
 
 
 func _look_btn(tex: Texture2D, chosen: bool, c: Dictionary, what: String, value, tip: String) -> Button:
@@ -1078,12 +502,12 @@ func _pick_look(c: Dictionary, what: String, value) -> void:
 ## Кружок цвета для гардероба.
 func _swatch(hex: String) -> Texture2D:
 	if not _swatches.has(hex):
-		var img := Image.create_empty(14, 14, false, Image.FORMAT_RGBA8)
-		for y in 14:
-			for x in 14:
-				var d := Vector2(x - 6.5, y - 6.5).length()
-				if d <= 6.6:
-					img.set_pixel(x, y, INK if d > 5.2 else Color(hex))
+		var img := Image.create_empty(28, 28, false, Image.FORMAT_RGBA8)
+		for y in 28:
+			for x in 28:
+				var d := Vector2(x - 13.5, y - 13.5).length()
+				if d <= 13.2:
+					img.set_pixel(x, y, INK if d > 10.4 else Color(hex))
 		_swatches[hex] = ImageTexture.create_from_image(img)
 	return _swatches[hex]
 
@@ -1325,19 +749,6 @@ func _mood(v: float) -> String:
 	return tr("грустное")
 
 
-# ---------- уведомления ----------
-
-# ---------- мягкое обучение: три-четыре облачка в первые минуты нового города ----------
-
-const TUT_TEXT := [
-	"Поставьте первый домик: вкладка «Жильё» внизу, затем «Домик» — и нажмите на зелёную клетку.",
-	"Выберите «Улица» во вкладке «Транспорт» и проведите её рядом с домиком. Тротуары уже по краям.",
-	"Готово! Скоро в домик переедет первый котик…",
-	"Котик приехал! Нажмите на него, чтобы погладить.",
-]
-const TUT_TAB := [2, 1, -1, -1]
-
-
 func _build_tutorial() -> void:
 	tut_panel = PanelContainer.new()
 	tut_panel.add_theme_stylebox_override("panel", _sb(PINK, INK, 3, 10, 12.0))
@@ -1368,61 +779,6 @@ func start_tutorial() -> void:
 		return
 	tut_step = 0
 	_tut_t = 0.0
-
-
-func finish_tutorial() -> void:
-	tut_step = -1
-	tutorial_done = true
-	world.drawer.tut_cat = null
-	tut_panel.visible = false
-	hint.visible = not zen
-	for b in tab_buttons:
-		b.modulate = Color.WHITE
-	_save_settings()
-
-
-func _update_tutorial(delta: float) -> void:
-	if tut_step < 0 or tut_panel == null:
-		return
-	var busy := zen or title_open() or help_modal.visible or menu_modal.visible or (settings_modal != null and settings_modal.visible)
-	tut_panel.visible = not busy
-	# пока идёт обучение, нижняя строка подсказок молчит — чтобы не было двух подсказок сразу
-	hint.visible = busy and not zen
-	if busy:
-		return
-	_tut_t += delta
-	# шаг выполнен?
-	var st: Dictionary = world.stats
-	match tut_step:
-		0:
-			if st.houses.size() + st.constructing.size() > 0:
-				_tut_next()
-		1:
-			var roads := 0
-			for o in world.objs:
-				if o != null and o.t == "road":
-					roads += 1
-					if roads >= 3:
-						break
-			if roads >= 3:
-				_tut_next()
-		2:
-			if not world.cats.is_empty():
-				world.drawer.tut_cat = world.cats[0]
-				_tut_pets = world.pets_total
-				_tut_next()
-		3:
-			if world.pets_total > _tut_pets or _tut_t > 20.0:
-				finish_tutorial()
-				return
-	if tut_step < 0:
-		return
-	tut_label.text = tr(TUT_TEXT[tut_step])
-	tut_panel.offset_bottom = -(root.size.y - bottom_box.position.y + 10.0) if bottom_box.visible else -16.0
-	# подсвечиваем нужную вкладку мягким миганием
-	var pulse := 0.75 + 0.25 * sin(_tut_t * 5.0)
-	for k in tab_buttons.size():
-		tab_buttons[k].modulate = Color(1, 1, 1, pulse) if k == TUT_TAB[tut_step] and tab != k else Color.WHITE
 
 
 func _tut_next() -> void:
@@ -1489,13 +845,6 @@ func _modal(content: Control) -> Control:
 	return m
 
 
-func _fit_modal(m: Control) -> void:
-	var sc: ScrollContainer = m.get_meta("scroll")
-	var content: Control = m.get_meta("content")
-	var need := content.get_combined_minimum_size()
-	sc.custom_minimum_size = Vector2(need.x + 12.0, minf(need.y, root.size.y - 90.0))
-
-
 func _label(text: String, size := 16, wrap := true) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -1542,81 +891,12 @@ func _build_help() -> void:
 	]:
 		bl.add_child(_label(line, 15))
 	vb.add_child(bl)
-	var keys := PanelContainer.new()
-	keys.add_theme_stylebox_override("panel", _sb(PAPER2, Color(0, 0, 0, 0), 0, 6, 10.0))
-	var kl := VBoxContainer.new()
-	kl.add_theme_constant_override("separation", 0)
-	keys.add_child(kl)
-	for line in [
-		"ЛКМ — строить (дороги можно вести мышью) · ПКМ / перетаскивание — двигать карту",
-		"Колесо — масштаб · WASD — камера · Tab — вкладки · 1–9 — постройки · B — лопатка",
-		"Рельеф, дороги и клумбы можно «рисовать», ведя мышью с зажатой кнопкой",
-		"Клик по котику или машине — узнать, кто это · Пробел — скорость · Z — режим «Дзен» · V — спрятать постройки · Esc — отмена",
-		"Облачко над котиком — его маленькое желание. Можно исполнить, а можно и нет — котик не обидится",
-		"В карточке котика есть «Гардероб»: одежда, бантики, шляпки и очки",
-		"На телефоне: касание — строить или выбрать · один палец — двигать карту · два пальца — масштаб",
-	]:
-		kl.add_child(_label(line, 13))
-	vb.add_child(keys)
 	var start := _btn("Мяу, начинаем!", func(): close_modals())
 	start.add_theme_font_size_override("font_size", 20)
 	start.add_theme_stylebox_override("normal", _sb(PINK, INK, 3, 8, 14.0))
 	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(start)
 	help_modal = _modal(vb)
-
-
-func _build_menu() -> void:
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
-	var title_l := _label("Меню", 24, false)
-	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(title_l)
-	var sub := _label("Город сохраняется автоматически.", 15, false)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(sub)
-	# кнопки — вертикальным столбиком, как на стартовом экране
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var cont := _menu_btn("Продолжить", func(): close_modals())
-	cont.add_theme_stylebox_override("normal", _sb(PINK, INK, 3, 8, 12.0))
-	col.add_child(cont)
-	col.add_child(_menu_btn("Настройки", func(): open_modal(settings_modal)))
-	col.add_child(_menu_btn("Главное меню", func(): show_title(true)))
-	new_game_btn = _menu_btn("Новый город", _on_new_game)
-	col.add_child(new_game_btn)
-	if not _web:  # из браузера выходят, просто закрыв вкладку
-		var q := _menu_btn("Выйти из игры", _quit_game)
-		q.tooltip_text = "Город сохранится автоматически"
-		col.add_child(q)
-	vb.add_child(col)
-	menu_modal = _modal(vb)
-
-
-func _menu_btn(text: String, cb: Callable) -> Button:
-	var b := _btn(text, cb)
-	b.custom_minimum_size = Vector2(300, 0)
-	b.add_theme_font_size_override("font_size", 20)
-	return b
-
-
-func _quit_game() -> void:
-	world.saves.save_game()
-	get_tree().quit()
-
-
-## «Новый город» из меню — тот же экран, что на старте: название и выбор острова.
-## Там же предупреждение, что нынешний город заменится, и кнопка «Назад».
-func _on_new_game() -> void:
-	show_title(true)
-	title._on_new()
-
-
-func _setting_row(grid: GridContainer, title: String, ctrl: Control) -> void:
-	grid.add_child(_label(title, 16, false))
-	ctrl.custom_minimum_size = Vector2(240, 0)
-	grid.add_child(ctrl)
 
 
 func _build_settings() -> void:
@@ -1756,19 +1036,6 @@ func _import_from(path: String) -> void:
 	_import_text("" if f == null else f.get_as_text(), path.get_file())
 
 
-func _import_text(text: String, fname: String) -> void:
-	if text == "" or not world.saves.import_save(text):
-		if world.saves.save_error == "newer":
-			toast(tr("Этот город сохранён более новой версией игры — сначала обновите игру"))
-		else:
-			toast(tr("Этот файл не похож на сохранение Котограда"))
-		return
-	close_modals()
-	refresh_tools()
-	refresh_speed()
-	toast(tr("Город загружен: ") + fname, true)
-
-
 ## В браузере нет системного окна выбора файла — открываем выбор файла средствами страницы.
 func _web_import() -> void:
 	_js_import_cb = JavaScriptBridge.create_callback(_on_web_file)
@@ -1827,21 +1094,6 @@ func _volume_slider(kind: String, v: float) -> HSlider:
 	sl.custom_minimum_size = Vector2(240, 24)
 	sl.value_changed.connect(func(x: float): sound.set_volume(kind, x / 100.0))
 	return sl
-
-
-func _fit_root() -> void:
-	var vs := get_viewport().get_visible_rect().size
-	root.position = Vector2.ZERO
-	root.size = vs / ui_scale
-	_layout_bottom.call_deferred()
-
-
-func _apply_ui_scale() -> void:
-	scale = Vector2(ui_scale, ui_scale)
-	# буквы растеризуем сразу в нужном размере — иначе при масштабе 175–200% они мутные
-	ui_font.oversampling = ui_scale
-	ThemeDB.fallback_font.oversampling = ui_scale
-	_fit_root()
 
 
 func _apply_display() -> void:
@@ -1903,31 +1155,6 @@ func _save_settings() -> void:
 	cfg.save("user://settings.cfg")
 
 
-func open_modal(m: Control) -> void:
-	close_modals()
-	m.visible = true
-	_fit_modal(m)
-
-
-func close_modals() -> void:
-	if wardrobe_modal:
-		wardrobe_modal.hide()
-		wardrobe.hide()
-		info_look.set_pressed_no_signal(false)
-	help_modal.visible = false
-	menu_modal.visible = false
-	if goals_modal:
-		goals_modal.visible = false
-	if celebrate_modal:
-		celebrate_modal.visible = false
-	if settings_modal:
-		settings_modal.visible = false
-	_confirm_new = false
-	new_game_btn.text = "Новый город"
-
-
-# ---------- обновление ----------
-
 func _process(delta: float) -> void:
 	if is_instance_valid(fitting_preview) and fitting_preview.is_visible_in_tree() and fitting_walk:
 		fitting_preview.queue_redraw()
@@ -1944,40 +1171,6 @@ func _process(delta: float) -> void:
 
 func _fmt(n: float) -> String:
 	return "%.1fk" % (n / 1000.0) if n >= 10000.0 else str(int(n))
-
-
-func _update_hud() -> void:
-	lbl_coins.text = tr("без лимита") if world.unlimited else "%s/%s" % [_fmt(world.coins), _fmt(world.stats.coin_cap)]
-	lbl_coins.add_theme_color_override("font_color", Color("c08a1a") if world.coins >= world.stats.coin_cap - 0.5 else INK)
-	lbl_coin_rate.text = tr("+%.1f/с") % world.economy.income
-	lbl_food.text = "%s/%s" % [_fmt(world.food), _fmt(world.stats.food_cap)]
-	lbl_food.add_theme_color_override("font_color", Color("c08a1a") if world.food >= world.stats.food_cap - 0.5 else INK)
-	var net: float = world.stats.food_prod - world.economy.eat_rate
-	lbl_food_rate.text = tr("%s%.1f/с") % ["+" if net >= 0.0 else "", net]
-	lbl_food_rate.add_theme_color_override("font_color", Color("c24a5a") if net < 0.0 else Color("4f8a4f"))
-	lbl_cats.text = "%d/%d" % [world.cats.size(), world.stats.cap]
-	lbl_jobs.text = "%d/%d" % [world.economy.employed_count(), world.stats.jobs]
-	happy_bar.value = world.happy
-	lbl_happy.text = "%d%%" % int(world.happy)
-	var h: float = world.hour()
-	var hh := int(h)
-	var mm := int((h - hh) * 6.0) * 10
-	lbl_clock.text = tr("День %d · %02d:%02d") % [world.day, hh, mm]
-	hint.text = _hint_text()
-	lbl_brand.text = tr(world.city_name)
-	_update_goal_panel()
-	# верхняя строка может переноситься на два ряда — ставим панель цели под её реальным низом
-	var bottom_y := 0.0
-	for ch in top_bar.get_children():
-		var cc := ch as Control
-		if cc != null and cc.visible:
-			bottom_y = maxf(bottom_y, cc.position.y + cc.size.y)
-	left_col.position.y = top_bar.position.y + bottom_y + 8.0
-	# если между верхней строкой и панелью построек нет места — панель цели прячется сама
-	if not zen and not title_open():
-		var room: float = (bottom_box.position.y if bottom_box.visible else root.size.y) - left_col.position.y
-		left_col.visible = left_col.get_combined_minimum_size().y + 8.0 < room
-	refresh_tools()
 
 
 func _hint_text() -> String:
@@ -2015,127 +1208,6 @@ func _hint_text() -> String:
 	return ""
 
 
-# ---------- стартовый экран ----------
-
-func title_open() -> bool:
-	return title != null and title.visible
-
-
-func show_title(has_city: bool) -> void:
-	close_modals()
-	world.info_target = null
-	world.select_tool("hand")
-	set_hud(false)
-	title.open(has_city)
-
-
-func hide_title() -> void:
-	title.visible = false
-	set_hud(true)
-
-
-func set_hud(v: bool) -> void:
-	top_bar.visible = v
-	bottom_box.visible = v
-	left_col.visible = v and not zen
-	hint.visible = not zen
-	toasts_box.visible = v
-	if not v:
-		info_panel.visible = false
-
-
-# ---------- цели ----------
-
-func _build_left() -> void:
-	left_col = VBoxContainer.new()
-	left_col.add_theme_constant_override("separation", 8)
-	left_col.position = Vector2(10, 64)
-	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(left_col)
-
-	goal_panel = PanelContainer.new()
-	goal_panel.add_theme_stylebox_override("panel", _sb(PAPER, INK, 3, 8, 10.0))
-	goal_panel.custom_minimum_size = Vector2(250, 0)
-	goal_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	goal_panel.tooltip_text = "Нажмите, чтобы увидеть все цели и достижения"
-	goal_panel.gui_input.connect(_on_goal_panel_input)
-	left_col.add_child(goal_panel)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 3)
-	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	goal_panel.add_child(vb)
-	var hb := HBoxContainer.new()
-	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_child(hb)
-	hb.add_child(_icon(_symbol("heart"), 14))
-	goal_name = Label.new()
-	goal_name.add_theme_font_size_override("font_size", 15)
-	hb.add_child(goal_name)
-	goal_desc = Label.new()
-	goal_desc.add_theme_font_size_override("font_size", 13)
-	goal_desc.add_theme_color_override("font_color", Color(INK, 0.8))
-	goal_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	goal_desc.custom_minimum_size = Vector2(230, 0)
-	vb.add_child(goal_desc)
-	var pr := HBoxContainer.new()
-	pr.add_theme_constant_override("separation", 6)
-	vb.add_child(pr)
-	goal_bar = ProgressBar.new()
-	goal_bar.show_percentage = false
-	goal_bar.custom_minimum_size = Vector2(150, 12)
-	goal_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	goal_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	goal_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pr.add_child(goal_bar)
-	goal_count = Label.new()
-	goal_count.add_theme_font_size_override("font_size", 13)
-	pr.add_child(goal_count)
-
-	event_panel = PanelContainer.new()
-	event_panel.add_theme_stylebox_override("panel", _sb(GOLD, INK, 3, 8, 10.0))
-	event_panel.visible = false
-	left_col.add_child(event_panel)
-	var eh := HBoxContainer.new()
-	eh.add_theme_constant_override("separation", 8)
-	event_panel.add_child(eh)
-	event_lbl = Label.new()
-	event_lbl.add_theme_font_size_override("font_size", 14)
-	event_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	event_lbl.custom_minimum_size = Vector2(150, 0)
-	event_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	eh.add_child(event_lbl)
-	eh.add_child(_btn("Показать", func(): world.center_cam(_ev_pos.x, _ev_pos.y), "Перенести камеру к празднику"))
-
-
-func _on_goal_panel_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		_open_goals()
-
-
-func _update_goal_panel() -> void:
-	var q: Dictionary = world.goals.quest()
-	if q.is_empty():
-		goal_name.text = "Все задания выполнены!"
-		goal_desc.text = "Город стал легендой. Стройте дальше в своё удовольствие."
-		goal_bar.value = 100
-		goal_count.text = ""
-	else:
-		var m: Dictionary = world.goals.metrics()
-		var p: int = world.goals.progress(q, m)
-		goal_name.text = tr(q.name)
-		goal_desc.text = tr(q.desc)
-		goal_bar.max_value = float(q.n)
-		goal_bar.value = float(p)
-		goal_count.text = "%d/%d" % [p, q.n]
-	# на маленьком экране — компактно, чтобы не закрывать карту
-	goal_desc.visible = root.size.y >= 620.0
-	var ev = world.events.active
-	event_panel.visible = ev != null
-	if ev != null:
-		event_lbl.text = tr("Праздник: %s\nещё %d ч.") % [tr(ev.name), maxi(1, ceili(ev.left))]
-
-
-## Несколько целей сразу (например, после загрузки) — одним сообщением.
 func goals_done(list: Array) -> void:
 	if list.size() <= 2:
 		for g in list:
@@ -2177,7 +1249,7 @@ func goal_done(g: Dictionary) -> void:
 ## Конфетти над экраном.
 func _confetti(n: int) -> void:
 	var vs: Vector2 = world.view_size()
-	var tl: Vector2 = world.cam.position - vs / 2.0
+	var tl: Vector2 = world.map_focus - vs / 2.0
 	for k in n:
 		world.add_p({"type": "confetti", "x": tl.x + randf() * vs.x, "y": tl.y - randf() * 10.0, "vx": randf_range(-8, 8), "vy": randf_range(10, 30), "g": 25.0, "life": randf_range(2.5, 4.0), "col": ["ff6b8b", "ffd75e", "7fc4e8", "c8a8ff", "9ed8c8"].pick_random(), "ph": randf() * 6.0})
 
@@ -2292,52 +1364,3 @@ func event_started(ev: Dictionary, desc: String) -> void:
 
 func event_finished(ev: Dictionary) -> void:
 	toast(tr("%s закончился — котики довольны!") % tr(ev.name) if ev.kind == "game" or ev.kind == "fireworks" else tr("Праздник «%s» закончился — котики довольны!") % tr(ev.name), false, true)
-
-
-# ---------- режим «Дзен» ----------
-
-func set_zen(on: bool, announce := true) -> void:
-	zen = on
-	btn_zen.set_pressed_no_signal(on)
-	if chk_zen:
-		chk_zen.set_pressed_no_signal(on)
-	if not title_open():
-		left_col.visible = not on
-	hint.visible = not on
-	if announce:
-		_save_settings()
-		toast(tr("Режим «Дзен»: только город, музыка и стройка") if on else tr("Режим «Дзен» выключен: цели и подсказки снова на месте"), true)
-
-
-func _on_track(i: int) -> void:
-	sound.set_track(sound.TRACKS[i].id)
-	toast(tr("Сейчас играет: %s") % tr(sound.TRACKS[i].name), true)
-
-
-# ---------- любоваться городом ----------
-
-func set_build_hidden(on: bool) -> void:
-	build_hidden = on
-	toolbar_panel.visible = not on
-	show_build_btn.visible = on
-	if on:
-		world.select_tool("hand")
-		hide_tooltip()
-
-
-# ---------- язык ----------
-
-func _on_lang(i: int) -> void:
-	I18n.set_lang(I18n.LANGS[i][0])
-	var cfg := ConfigFile.new()
-	cfg.load("user://settings.cfg")
-	cfg.set_value("game", "lang", I18n.LANGS[i][0])
-	cfg.save("user://settings.cfg")
-	# подписи Godot переводит сам, составные тексты пересобираем
-	set_tab(tab)
-	refresh_speed()
-	_update_music_btn()
-	_update_hud()
-	new_game_btn.text = "Новый город"
-	if title_open():
-		title.open(title._btn_continue.visible)

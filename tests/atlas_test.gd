@@ -3,7 +3,6 @@ extends SceneTree
 const Atlas = preload("res://scripts/harbor/catalog.gd")
 const Icons = preload("res://scripts/harbor/icons.gd")
 const Coast = preload("res://scripts/harbor/theme.gd")
-const Sprites = preload("res://scripts/sprites.gd")
 const D = preload("res://scripts/defs.gd")
 const Town = preload("res://scenes/harbor.tscn")
 
@@ -53,11 +52,13 @@ func _art(ui) -> void:
 		check(rect.end.x <= sheet.get_width() and rect.end.y <= sheet.get_height(),"Outside atlas "+key)
 		var bounds := sheet.get_region(rect).get_used_rect()
 		check(bounds.has_area() and Rect2i(Vector2i.ONE,rect.size-Vector2i(2,2)).encloses(bounds),"Empty or clipped thumbnail "+key)
-	var classic := Sprites.new()
 	for kind in D.DEFS:
 		check(seen.has(kind),"Missing thumbnail "+kind)
-		check(classic.has_pair(kind) == ui.world.spr.has_pair(kind),"Pair eligibility "+kind)
-	for prop in classic.hand_props:
+		if not D.pair_look(kind).is_empty():
+			var d: Dictionary = D.DEFS[kind]
+			check(D.size_of(kind)==1 and (d.has("cap") or d.has("jobs")),"Pair eligibility "+kind)
+	check(not D.pair_look("house").is_empty() and D.pair_look("trailer").is_empty(),"Paired houses and detached trailers")
+	for prop in D.VISIT_PROPS.values()+["camera"]:
 		check(seen.has("prop_"+prop),"Missing hand prop "+prop)
 	var view = ui.portraits
 	var front: AtlasTexture = view.portrait("calico","casual0",true)

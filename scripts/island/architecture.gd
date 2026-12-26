@@ -1,5 +1,5 @@
 extends "res://scripts/island/facade.gd"
-## Жильё, городские службы, предприятия и магазины из классического города.
+## Жильё, городские службы, предприятия и магазины города.
 
 
 static func draw(s, key: String, variant: int) -> void:

@@ -201,10 +201,6 @@ func handle(key: String) -> void:
 	match key:
 		"close","dismiss","cancel": show("")
 		"open_harbor": _open_harbor.call_deferred()
-		"open_classic":
-			if game.has_classic:
-				game.save_city()
-				JavaScriptBridge.get_interface("window").location.assign("2d.html")
 		"city","rides","guide","wardrobe","decor","tasks","maps": show(key)
 		"music","tracks":
 			if game.music:
@@ -327,8 +323,6 @@ func rows() -> Array:
 				menu.append(["slot_"+str(id),game.storage.slot_name(id),"Вы здесь" if current else "Продолжить"])
 			if pages>1:
 				menu.append(["next_maps","Дальше" if map_page+1<pages else "В начало","Стр. %d из %d" % [map_page+1,pages]])
-		"classic":
-			menu = [["open_classic","Открыть 2D","Классический город"],["cancel","Остаться на острове","3D"]]
 		"rides":
 			for k in RIDES:
 				if game.town.blank and k=="bus":

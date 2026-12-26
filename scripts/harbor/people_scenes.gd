@@ -1,9 +1,10 @@
 extends Node3D
-## Короткие уличные сценки классической игры. Это прохожие, они не
+## Короткие уличные сценки. Это прохожие, они не
 ## прибавляются к населению, не занимают рабочие места и дома.
 const Cat = preload("res://scripts/harbor/people_actor.gd")
 const D = preload("res://scripts/defs.gd")
-const Drawer = preload("res://scripts/drawer.gd")
+const SCENES := ["tennis", "volleyball", "skatepark", "playground", "umbrella", "fountain", "domino", "cafe", "boba", "juicebar", "pier", "surf"]
+const SIT_OUTSIDE := ["cafe", "boba", "juicebar"]
 const Studio = preload("res://scripts/harbor/studio.gd")
 
 var world
@@ -34,7 +35,7 @@ func sync(delta: float) -> void:
 			var o = world.objs[i]
 			if o == null or o.i != i:
 				continue
-			if o.build > 0.0 or o.t in Drawer.SCENES:
+			if o.build > 0.0 or o.t in SCENES:
 				places.append(o)
 			if D.MAKES.has(o.t):
 				producers.append(o)
@@ -91,9 +92,9 @@ func _refresh() -> void:
 		if point.distance_squared_to(stage.focus) > 36*36:
 			continue
 		var kind: String = "builder" if o.build > 0.0 else o.t
-		if kind != "builder" and not kind in Drawer.SCENES:
+		if kind != "builder" and not kind in SCENES:
 			continue
-		var active: bool = kind == "builder" or world.drawer._scene_on(o,hour)
+		var active: bool = kind == "builder" or _scene_on(o,hour)
 		if not active and kind != "playground":
 			continue
 		if kind == "umbrella" and (hour < 9 or hour > 18):
@@ -103,14 +104,14 @@ func _refresh() -> void:
 			point = terrain.position_of(i)
 		elif o.w > 1:
 			point += Vector3(1,0,1)*((o.w-1)*1.6)
-		if kind in Drawer.SIT_OUTSIDE:
-			if not world.drawer._free_tile(i%D.W,i/D.W+1):
+		if kind in SIT_OUTSIDE:
+			if not _free_tile(i%D.W,i/D.W+1):
 				continue
 			yaw = 0
 			point = stage.cell(i+D.W)
 		elif kind in ["pier","surf"]:
 			var wet := false
-			for dir in Drawer.DIRS:
+			for dir in KotoWorld.DIRS:
 				var x: int = i%D.W+dir.x
 				var y: int = i/D.W+dir.y
 				if world.in_map(x,y) and world.terrain[y*D.W+x] == D.WATER:
@@ -303,3 +304,14 @@ func _animate(s: Dictionary, t: float) -> void:
 			s.cork.position = Vector3(0.325,0.016+sin(t*3)*0.065,2.563)
 		_:
 			a.pose(t,false,false,s.kind == "umbrella")
+
+
+func _scene_on(o: Dictionary, h: float) -> bool:
+	if o.build > 0.0 or h < 8.0 or h > (21.5 if SIT_OUTSIDE.has(o.t) else 19.5):
+		return false
+	var d := D.def(o.t)
+	return not d.has("jobs") or not world.workers.get(o.i, []).is_empty()
+
+
+func _free_tile(x: int, y: int) -> bool:
+	return world.in_map(x, y) and world.objs[y * D.W + x] == null and world.terrain[y * D.W + x] != D.WATER

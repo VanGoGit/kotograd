@@ -320,7 +320,7 @@ func undo() -> void:
 	world.info_target = null
 	world.coins += refund
 	world.objs_version += 1
-	world.ground.compute_shore()
+	world.compute_shore()
 	world.recalc()
 	world.rebuild_maps()
 	stage.after_edit()

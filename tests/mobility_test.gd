@@ -83,10 +83,6 @@ func _run() -> void:
 	stage.mayor.setup("ginger", Cat.TUXEDO, true)
 	stage.camera.current = true
 	world.sound = stage
-	world.spr = preload("res://scripts/sprites.gd").new()
-	world.cam = Camera2D.new()
-	world.cam.enabled = false
-	world.add_child(world.cam)
 	world.terrain.resize(D.W * D.H)
 	world.objs.resize(D.W * D.H)
 	world.transit = Simulation.Transit.new(world)

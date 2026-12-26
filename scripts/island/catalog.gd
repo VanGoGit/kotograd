@@ -1,5 +1,5 @@
 extends RefCounted
-## Единый каталог с 2D. Первые десять индексов и имена в старых сохранениях неизменны.
+## Первые десять индексов и имена в старых сохранениях неизменны.
 const D = preload("res://scripts/defs.gd")
 const ALIASES := {"townhall":"hall","t_sand":"sand","t_hill":"hill"}
 const SURFACES := ["road","path","highway","rail","blvd","flamingotile","pawtile","parking"]

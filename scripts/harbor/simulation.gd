@@ -5,36 +5,15 @@ signal navigate(wp: Vector2)
 var profile := {}
 var inhabited := false
 
-class Coast extends Ground:
-	func _render_terrain_full() -> void:
-		compute_shore()
-
-	func refresh_terrain(_only = null) -> void:
-		pass
-
-	func _draw_tile(_x: int, _y: int) -> void:
-		pass
-
 
 func _init() -> void:
-	ground = Coast.new(self)
 	cats_ai = preload("res://scripts/harbor/resident_ai.gd").new(self)
-	visible = false
 	set_process(false)
-	set_process_unhandled_input(false)
-
-
-func _draw() -> void:
-	pass
-
-
-func _key_pan(_dt: float) -> void:
-	pass
 
 
 func center_cam(tx: float, ty: float) -> void:
 	super(tx, ty)
-	navigate.emit(cam.position)
+	navigate.emit(map_focus)
 
 
 func upgrade(b: int) -> bool:
@@ -61,7 +40,7 @@ func new_game() -> void:
 	super()
 	if inhabited:
 		_waterfront()
-	ground.compute_shore()
+		compute_shore()
 
 
 # A small walkable loop with a market square and fishing pier. Keep all other
@@ -108,4 +87,4 @@ func _waterfront() -> void:
 	goals.sync_silently()
 	parts.clear()
 	floats.clear()
-	cam.position = Vector2(origin) * T + Vector2(8, 24)
+	map_focus = Vector2(origin) * T + Vector2(8, 24)

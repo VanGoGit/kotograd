@@ -79,13 +79,10 @@ func _run() -> void:
 	var q := town.requests
 	var sound := Test.Sound.new()
 	var ui := Test.UI.new()
-	var cam := Camera2D.new()
 	for n in [sound,ui,world,town.planner,q,town.ui]:
 		town.add_child(n)
 	sound._sfx.clear()
-	world.add_child(cam)
-	world.setup(Test.Sprites.new(),sound,ui,cam)
-	ui.build(world,world.spr,sound)
+	ui.bind(world,sound)
 	world.inhabited = true
 	world.new_game()
 	town.planner.setup(town)

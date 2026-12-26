@@ -51,31 +51,35 @@ jobs:
           cp ~/godot/templates/* "$dir"/
 
       - name: Импорт ресурсов
-        run: ~/godot/godot --headless --path . --import || true
+        run: |
+          mkdir -p build/web
+          touch build/.gdignore
+          ~/godot/godot --headless --path . --import
 
-      - name: Проверить сохранения
-        run: timeout 300 ~/godot/godot --headless --path . -s res://tests/save_test.gd
-
-      - name: Проверить перевод
-        run: timeout 120 ~/godot/godot --headless --path . -s res://tests/tr_test.gd
-
-      - name: Прогнать город несколько игровых дней
-        run: timeout 600 ~/godot/godot --headless --path . -s res://tests/sim_test.gd
-
-      - name: Пройтись по интерфейсу
-        run: timeout 600 ~/godot/godot --headless --path . -s res://tests/ui_test.gd
+      - name: Проверить город, интерфейс и перенос сохранений
+        run: |
+          for script in tests/*_test.gd; do
+            log="build/$(basename "$script" .gd).log"
+            echo "Проверка $script"
+            timeout 600 ~/godot/godot --headless --path . --log-file "$log" -s "res://$script"
+            test -s "$log"
+            if grep -qE '^(SCRIPT )?ERROR:' "$log"; then exit 1; fi
+          done
 
       - name: Собрать веб-версию
         run: |
-          mkdir -p build/web
           ~/godot/godot --headless --path . --export-release "Web" build/web/index.html
-          test -f build/web/index.wasm
+          test -s build/web/index.wasm
+          test -s build/web/index.pck
+          test -s build/web/index.png
 
-      - name: Метка версии, чтобы браузер не брал старую игру из кэша
+      - name: Обновить версию игры и заставки в кэше браузера
         run: |
-          v=${GITHUB_SHA::8}
-          sed -i "s/\"executable\":\"index\",/\"executable\":\"index\",\"mainPack\":\"index.pck?v=$v\",/; s/\"fileSizes\":{\"index.pck\":/\"fileSizes\":{\"index.pck?v=$v\":/" build/web/index.html
-          grep -q "index.pck?v=$v" build/web/index.html
+          v=$GITHUB_SHA
+          sed -i "s/\"executable\":\"index\",/\"executable\":\"index\",\"mainPack\":\"index.pck?v=$v\",/; s/\"index\.pck\":/\"index.pck?v=$v\":/; s/\"index\.png\"/\"index.png?v=$v\"/g" build/web/index.html
+          grep -Fq "\"mainPack\":\"index.pck?v=$v\"" build/web/index.html
+          grep -Fq "\"index.pck?v=$v\":" build/web/index.html
+          grep -Fq "index.png?v=$v" build/web/index.html
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -34,7 +34,7 @@ func _actions() -> void:
 	input.pressed = true
 	s._input(input)
 	s.play("mew")
-	expect(s._sp == before and not s._sfx.has("mew"), "Classic meows disabled in 3D")
+	expect(s._sp == before and not s._sfx.has("mew"), "Synthetic meows disabled")
 	g.ui.pet(g.world.cats[0])
 	expect(recent().stream == s.CLIPS.purr, "Petting plays the gentle chime and purr")
 	expect(is_equal_approx(recent().volume_db, -1.0+linear_to_db(0.5)), "Independent web SFX level")

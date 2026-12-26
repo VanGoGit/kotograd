@@ -98,9 +98,6 @@ func convert(id: int, stage) -> String:
 	if data.is_empty():
 		return ""
 	var world := Simulation.new()
-	world.spr = stage.world.spr
-	world.cam = Camera2D.new()
-	world.add_child(world.cam)
 	world.goals = Simulation.Goals.new(world)
 	world.transit = Simulation.Transit.new(world)
 	world.saves = Archive.new(world)
@@ -302,7 +299,7 @@ func _position(world: Simulation, old: Array) -> Vector2:
 
 func _profile(world: Simulation, data: Dictionary) -> void:
 	var loc := (_position(world, data.mayor) + Vector2(0.5, 0.5)) * D.T
-	world.cam.position = loc
+	world.map_focus = loc
 	var owned := _owned([0] + data.owned)
 	var outfit := int(data.get("outfit", 0))
 	world.profile = {
