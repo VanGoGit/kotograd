@@ -1,7 +1,7 @@
 extends SceneTree
 ## Проверка сохранений без окна:
 ##   godot --headless --path . -s res://tests/save_test.gd
-## Каждый «запуск игры» — новая сцена main.tscn, как при настоящем старте.
+## Каждый запуск создаёт новый экземпляр симуляции и читает сохранение с диска.
 ## Сохранения пишутся в отдельную папку (KOTO_SAVE), город игрока не трогаем.
 
 const DIR := "user://save_test"
@@ -75,8 +75,7 @@ func _run() -> void:
 	_check(w.saves.save_notice == "newer" and w.saves.save_blocked, "сообщение о новой версии")
 	_check(not w.saves.save_game(), "сохранение поверх не пишется")
 	w._save_t = 1000.0
-	for k in 5:
-		await process_frame
+	w._process(0.1)
 	_check(FileAccess.get_file_as_string(PATH) == future, "файл не изменился и после автосохранения")
 	_check(not FileAccess.file_exists(PATH + ".bak"), ".bak не появился")
 	_check(not w.saves.import_save(future) and w.saves.save_error == "newer", "импорт такого файла отклоняется")
@@ -113,7 +112,7 @@ func _run() -> void:
 func _launch():
 	if main != null:
 		main.free()
-	main = load("res://scenes/main.tscn").instantiate()
+	main = preload("res://tests/simulation_fixture.gd").new()
 	root.add_child(main)
 	return main.world
 

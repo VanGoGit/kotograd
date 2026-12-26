@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
+  <!-- Seamless masks for paper, quilt and plank grain -->
+  <rect width="1024" height="256" fill="white"/>
+  <g fill="#686868">
+    <path d="M25 67Q48 32 83 58L101 45L98 81L83 70Q49 94 25 67Z"/>
+    <path d="M231 191Q208 156 173 182L155 169L158 205L173 194Q207 218 231 191Z"/>
+    <path d="M171 72Q191 35 213 72Q221 91 199 84L191 82L181 85Q160 90 171 72ZM43 200Q63 163 85 200Q93 219 71 212L63 210L53 213Q32 218 43 200Z"/>
+    <circle cx="162" cy="58" r="8"/><circle cx="180" cy="43" r="9"/>
+    <circle cx="202" cy="43" r="9"/><circle cx="220" cy="58" r="8"/>
+    <circle cx="34" cy="186" r="8"/><circle cx="52" cy="171" r="9"/>
+    <circle cx="74" cy="171" r="9"/><circle cx="92" cy="186" r="8"/>
+  </g>
+  <g fill="white">
+    <circle cx="46" cy="63" r="5"/><circle cx="210" cy="187" r="5"/>
+  </g>
+  <g fill="#aaa">
+    <path d="M128 104L134 122L150 128L134 134L128 152L122 134L106 128L122 122Z"/>
+    <circle cx="128" cy="17" r="5"/><circle cx="128" cy="239" r="5"/>
+    <circle cx="17" cy="128" r="5"/><circle cx="239" cy="128" r="5"/>
+  </g>
+  <g transform="translate(256 0)">
+    <path d="M0 0L256 256M0 256L256 0M0 128L128 0L256 128L128 256Z" stroke="#b5b5b5" stroke-width="7" fill="none"/>
+    <path d="M0 17L239 256M17 0L256 239M0 239L239 0M17 256L256 17M0 111L111 0M145 0L256 111M256 145L145 256M111 256L0 145M17 128L128 17L239 128L128 239Z" stroke="#aaa" stroke-width="3" stroke-dasharray="11 8" fill="none"/>
+    <g fill="#505050">
+      <path d="M128 22L135 41L153 47L135 54L128 74L121 54L103 47L121 41ZM128 182L135 201L153 207L135 214L128 234L121 214L103 207L121 201Z"/>
+      <path d="M47 102L54 121L72 127L54 134L47 154L40 134L22 127L40 121ZM207 102L214 121L232 127L214 134L207 154L200 134L182 127L200 121Z"/>
+    </g>
+    <g fill="#939393">
+      <circle cx="64" cy="64" r="10"/><circle cx="192" cy="64" r="10"/>
+      <circle cx="64" cy="192" r="10"/><circle cx="192" cy="192" r="10"/>
+      <circle cx="128" cy="128" r="10"/>
+    </g>
+  </g>
+  <g transform="translate(512 0)" fill="#939393">
+    <path d="M0 22C100 22 120 18 153 38S232 50 259 36Q283 25 373 29C278 19 286 22 252 30C182 57 170 21 135 20Q52 16 0 22"/>
+    <path d="M174 31Q189 19 211 26Q229 34 245 29Q221 49 174 31"/>
+    <path d="M8 56Q126 46 182 67Q109 54 8 56M223 68Q323 45 390 58Q338 59 223 68M318 46Q437 49 501 36Q437 56 318 46"/>
+    <path d="M14 110Q77 111 164 94Q268 83 398 110Q265 96 164 101Q110 111 14 110M452 93Q485 93 505 104L446 100"/>
+    <path d="M438 122Q360 136 287 119Q314 119 365 123Q406 118 438 122M67 146Q196 121 248 140Q177 134 67 146M354 157Q465 134 508 147Q463 144 354 157"/>
+    <path d="M15 197Q73 173 108 191Q68 184 15 197M89 213Q125 194 235 198Q122 206 89 213M61 231Q108 222 157 226L61 235"/>
+    <path d="M181 219Q266 222 309 210C378 187 376 183 423 207Q447 218 512 218Q459 226 422 214C362 190 377 201 310 218Q285 225 181 219"/>
+    <path d="M337 223Q372 194 412 224Q390 217 367 225L337 223M258 175Q377 188 432 169Q350 197 258 175"/>
+  </g>
+
+  <!-- Sunset by the light station -->
+  <g transform="translate(0 256)">
+    <rect width="512" height="256" fill="#80d8df"/>
+    <path d="M0 93Q221 27 512 89V172H0Z" fill="#ffb57d"/>
+    <path d="M0 115Q231 67 512 121V161H0Z" fill="#ffda87"/>
+    <circle cx="334" cy="109" r="56" fill="#fff3bc"/>
+    <path d="M17 74Q23 56 50 59C51 26 103 29 109 52Q134 42 152 68ZM367 53Q375 31 405 39Q428 2 465 31Q485 31 499 55Z" fill="#fff5da"/>
+    <path d="M203 59Q218 54 231 69Q236 48 256 47M256 81Q270 74 280 87Q290 70 301 73" fill="none" stroke="#303e60" stroke-width="7" stroke-linecap="round"/>
+    <path d="M229 155Q374 135 409 111L439 106L454 116L512 91V180H229Z" fill="#687bac"/>
+    <path d="M0 151H512V256H0Z" fill="#258cab"/>
+    <path d="M0 211Q144 184 278 219Q382 232 512 177V256H0Z" fill="#175478"/>
+    <path d="M0 121L50 140L115 136L193 151L225 190L266 210L146 219L77 211L0 234Z" fill="#283859"/>
+    <path d="M0 120L53 127L115 116L178 138L196 155L112 148L73 165L0 145Z" fill="#459885"/>
+    <g stroke="#313856" stroke-linejoin="round" stroke-width="6">
+      <path d="M100 141L110 52H149L163 141Z" fill="#fff8d8"/>
+      <path d="M106 93L153 70L155 91L104 115Z" fill="#dd5546" stroke="none"/>
+      <path d="M114 57V34H145V57ZM99 59H160" fill="#ffd151"/>
+      <path d="M102 32L129 12L157 32Z" fill="#d84844"/>
+      <path d="M122 143V125Q130 113 138 125V143Z" fill="#7a3526"/>
+      <path d="M397 180H466L451 194H412Z" fill="#e2554f"/>
+      <path d="M433 176V114L399 169H433L459 169L433 128Z" fill="#fff6d2"/>
+    </g>
+    <path d="M286 160H375M316 173H358M277 192H342M235 225H338M362 230H419M51 240H113M421 206H481" stroke="#ffe2a1" stroke-width="7" stroke-linecap="round"/>
+  </g>
+
+  <!-- Today's specials in chalk -->
+  <g transform="translate(512 256)">
+    <rect width="512" height="256" fill="#184650"/>
+    <g fill="none" stroke="#ffefc4" stroke-linecap="round" stroke-linejoin="round" stroke-width="8">
+      <rect x="14" y="13" width="484" height="230" rx="22" stroke-width="5"/>
+      <path d="M49 103H165Q163 171 128 181H87Q51 173 49 103ZM166 113C221 93 204 162 156 151M48 193Q106 209 171 191"/>
+      <path d="M80 79C99 58 61 64 79 42M110 82C128 61 93 55 113 35M140 78Q149 69 139 62"/>
+      <path d="M281 122L411 75Q457 85 455 117V180H282Z"/>
+      <path d="M282 123Q304 160 326 130Q351 159 372 128Q400 153 428 125Q444 138 455 117M266 195Q368 204 468 193"/>
+      <path d="M291 164L444 161M211 115L253 116M232 96V135" stroke="#ffd04c"/>
+      <path d="M388 63Q391 36 416 35"/>
+    </g>
+    <g fill="#ff8274">
+      <circle cx="381" cy="68" r="19"/>
+      <path d="M108 156C68 130 98 114 108 130C119 111 148 131 108 156"/>
+    </g>
+    <path d="M257 33L265 52L284 59L265 67L257 84L249 67L230 59L249 52ZM218 153L226 171L244 179L226 185L218 206L211 185L193 179L211 171Z" fill="#ffd04c"/>
+  </g>
+
+  <!-- Reef behind the swimming fish -->
+  <g transform="translate(0 512)">
+    <rect width="512" height="256" fill="#186d93"/>
+    <path d="M0 142Q152 83 287 124T512 129V0H0Z" fill="#209eaf"/>
+    <path d="M0 48Q94 5 205 39T512 21V0H0Z" fill="#51c5be"/>
+    <path d="M90 0H147L61 151L31 164ZM231 0H311L148 193L88 221ZM350 0H374L210 204Z" fill="#65d2c8" opacity=".39"/>
+    <path d="M0 114Q103 183 167 166Q302 134 378 173Q468 198 512 105V256H0Z" fill="#18476e"/>
+    <path d="M0 198Q96 173 205 212Q383 256 512 191V256H0Z" fill="#efa652"/>
+    <path d="M0 235Q146 206 259 235Q372 263 512 220V256H0Z" fill="#ffe38b"/>
+    <g stroke-width="12" stroke-linecap="round" fill="none">
+      <path d="M92 207Q101 164 74 127M96 165Q121 151 113 112M88 188Q53 180 53 153M402 215Q417 164 398 138M406 185Q382 177 379 154M414 166Q447 149 435 123" stroke="#f47269"/>
+      <path d="M150 224Q168 203 151 181M158 207L182 182M361 227Q362 207 348 197M363 208L380 193" stroke="#ffaa66"/>
+    </g>
+    <path d="M35 221Q78 153 25 56Q23 149 18 165Q17 79 0 92V216ZM461 220Q433 163 477 51Q488 93 470 179Q486 103 512 86V208Z" fill="#2aaa9e"/>
+    <g stroke="#a2ece0" stroke-width="4" fill="none">
+      <circle cx="113" cy="93" r="7"/><circle cx="98" cy="68" r="11"/>
+      <circle cx="404" cy="80" r="10"/><circle cx="429" cy="52" r="6"/>
+      <circle cx="350" cy="136" r="6"/><circle cx="363" cy="112" r="9"/>
+    </g>
+  </g>
+
+  <!-- Two framed prints — captain and boat -->
+  <g transform="translate(512 512)">
+    <rect width="256" height="256" fill="#69cfc7"/>
+    <circle cx="128" cy="138" r="106" fill="#ffdd86"/>
+    <g stroke="#2c3457" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M48 256Q63 174 127 180Q206 179 212 256Z" fill="#365293"/>
+      <path d="M70 204L128 236L185 202" stroke="#fff4d8" fill="none"/>
+      <path d="M43 116L40 45L93 78Q127 64 163 75L216 41L213 121C245 236 7 226 43 116Z" fill="#f58940"/>
+      <path d="M98 116Q74 143 84 164Q130 212 172 164Q175 143 155 116Z" fill="#fff6d9" stroke="none"/>
+      <path d="M79 129V139M177 129V139M118 140H138L128 148ZM128 148Q112 171 103 156M128 148Q143 171 153 156" fill="none"/>
+      <path d="M58 148L16 139M59 164L19 170M195 148L238 139M194 164L236 170"/>
+      <path d="M77 82C-25 16 266 9 178 82Z" fill="#fff6d9"/>
+      <path d="M75 76H181L178 92Q127 112 78 92Z" fill="#375988"/>
+      <circle cx="128" cy="63" r="13" fill="#ffbd37"/>
+    </g>
+  </g>
+  <g transform="translate(768 512)">
+    <rect width="256" height="256" fill="#e8745d"/>
+    <circle cx="140" cy="121" r="96" fill="#ffd76e"/>
+    <path d="M0 154Q66 129 139 151Q203 172 256 141V256H0Z" fill="#258eb1"/>
+    <g stroke="#313858" stroke-width="9" stroke-linejoin="round">
+      <path d="M44 162H217L185 202H80Z" fill="#b63f3e"/>
+      <path d="M139 159V24L54 139H139L207 139L139 54Z" fill="#fffbda"/>
+    </g>
+    <path d="M0 192Q32 180 65 193T129 193T193 193T256 193V256H0Z" fill="#27597c"/>
+    <path d="M0 217Q32 205 65 218T129 218T193 218T256 218" stroke="#9feeda" stroke-width="11" fill="none"/>
+  </g>
+</svg>

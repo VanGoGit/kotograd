@@ -18,8 +18,6 @@ concurrency:
 
 env:
   GODOT_VERSION: 4.7.2
-  # Проверенный коммит codex/kotograd-3d. Обновлять при выпуске новой версии острова.
-  ISLAND_SHA: 75e645910062b6c380c5ccbc456d6371da361d62
 
 jobs:
   build:
@@ -53,50 +51,35 @@ jobs:
           cp ~/godot/templates/* "$dir"/
 
       - name: Импорт ресурсов
-        run: ~/godot/godot --headless --path . --import || true
-
-      - name: Проверить сохранения
-        run: timeout 300 ~/godot/godot --headless --path . -s res://tests/save_test.gd
-
-      - name: Проверить перевод
-        run: timeout 120 ~/godot/godot --headless --path . -s res://tests/tr_test.gd
-
-      - name: Прогнать город несколько игровых дней
-        run: timeout 600 ~/godot/godot --headless --path . -s res://tests/sim_test.gd
-
-      - name: Пройтись по интерфейсу
-        run: timeout 600 ~/godot/godot --headless --path . -s res://tests/ui_test.gd
-
-      - name: Собрать классический город из main
         run: |
           mkdir -p build/web
           touch build/.gdignore
-          ~/godot/godot --headless --path . --export-pack "Web" build/web/classic.pck
-          test -s build/web/classic.pck
-
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.ISLAND_SHA }}
-          path: build/island
-          persist-credentials: false
-
-      - name: Проверить 3D, симуляцию и перенос городов
-        working-directory: build/island
-        run: |
-          mkdir -p build
-          touch build/.gdignore
           ~/godot/godot --headless --path . --import
-          for test in island city3d interiors transport scenery maps music soundscape catalog terrain streets atlas people face activity resident_ai personal_space walk_space rooms room_editor strategy requests mobility legacy harbor harbor_life; do
-            echo "Проверка $test"
-            timeout 180 ~/godot/godot --headless --path . --log-file "build/$test.log" -s "res://tests/${test}_test.gd"
-            if grep -qE '^(SCRIPT )?ERROR:' "build/$test.log"; then exit 1; fi
+
+      - name: Проверить город, интерфейс и перенос сохранений
+        run: |
+          for script in tests/*_test.gd; do
+            log="build/$(basename "$script" .gd).log"
+            echo "Проверка $script"
+            timeout 600 ~/godot/godot --headless --path . --log-file "$log" -s "res://$script"
+            test -s "$log"
+            if grep -qE '^(SCRIPT )?ERROR:' "$log"; then exit 1; fi
           done
 
-      - name: Собрать 3D и подготовить обе страницы
+      - name: Собрать веб-версию
         run: |
-          ~/godot/godot --headless --path build/island --export-release "Web" "$GITHUB_WORKSPACE/build/web/index.html"
+          ~/godot/godot --headless --path . --export-release "Web" build/web/index.html
           test -s build/web/index.wasm
-          python3 .github/prepare_pages.py
+          test -s build/web/index.pck
+          test -s build/web/index.png
+
+      - name: Обновить версию игры и заставки в кэше браузера
+        run: |
+          v=$GITHUB_SHA
+          sed -i "s/\"executable\":\"index\",/\"executable\":\"index\",\"mainPack\":\"index.pck?v=$v\",/; s/\"index\.pck\":/\"index.pck?v=$v\":/; s/\"index\.png\"/\"index.png?v=$v\"/g" build/web/index.html
+          grep -Fq "\"mainPack\":\"index.pck?v=$v\"" build/web/index.html
+          grep -Fq "\"index.pck?v=$v\":" build/web/index.html
+          grep -Fq "index.png?v=$v" build/web/index.html
 
       - uses: actions/upload-pages-artifact@v3
         with:

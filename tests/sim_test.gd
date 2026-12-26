@@ -41,7 +41,7 @@ func _run() -> void:
 	errors = ErrorCatcher.new()
 	OS.add_logger(errors)
 
-	var main: Node = load("res://scenes/main.tscn").instantiate()
+	var main: Node = preload("res://tests/simulation_fixture.gd").new()
 	root.add_child(main)
 	var w = main.world
 	seed(int(OS.get_environment("KOTO_SEED")) if OS.has_environment("KOTO_SEED") else 12345)
@@ -123,7 +123,7 @@ func _check_neighbors(w) -> void:
 		_check(not w.patios.has(i + 1) and comfort == w.stats.house_happy[house.i] + 7, "столик даёт пять единиц уюта и две за соседство")
 		w.remove_obj(cafe)
 		var kiosk = w.place_obj(i, "icecream", 0, 0)
-		var guest := {"id": -103, "dest": {"kind": "visit", "b": i}, "path": [], "anim": 0.0, "pet": 0.0}
+		var guest := {"id": -103, "home": house.i, "dest": {"kind": "visit", "b": i}, "path": [], "anim": 0.0, "pet": 0.0}
 		w.cats_ai._walk_done(guest)
 		_check(guest.state == "in" and guest.get("prop") == "cone", "посетитель киоска получает рожок")
 		w.cats_ai._go_to(guest, {"kind": "wander"}, false)
@@ -131,7 +131,7 @@ func _check_neighbors(w) -> void:
 		guest.timer = 30.0
 		w.cats_ai._update_cat(guest, 17.0)
 		_check(not guest.has("prop"), "после прогулки рожок съеден")
-		_check(w.D.VISIT_PROPS.values().all(func(item): return w.spr.hand_props.has(item)), "у каждой покупки или занятия есть спрайт")
+		_check(w.D.VISIT_PROPS.values().all(func(item): return preload("res://scripts/harbor/icons.gd").tool("prop_"+item) != null), "у каждой покупки или занятия есть значок в каталоге")
 		w.remove_obj(kiosk)
 		w.remove_obj(house)
 		w.recalc()

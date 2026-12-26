@@ -731,7 +731,7 @@ func cat_pos(c: Dictionary) -> Vector2:
 	var tile := Vector2(c.x, c.y)
 	if c.state == "idle" and c.has("seat") and _is_bench(roundi(c.x), roundi(c.y)):
 		var o = world.obj_at(roundi(c.x), roundi(c.y))
-		var off: Vector2 = world.drawer._decor_offset(o.i % W, o.i / W) if o.has("decor") else world.drawer._garden_offset(o.i % W, o.i / W)
+		var off: Vector2 = world.decor_offset(o.i % W, o.i / W) if o.has("decor") else world.garden_offset(o.i % W, o.i / W)
 		return tile * T + off + Vector2(11 if c.seat > 0 else 5, 13)
 	var start := Vector2i(tile.floor())
 	var end := Vector2i(tile.ceil())

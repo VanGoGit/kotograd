@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="672" height="96" viewBox="0 0 224 32">
+  <g stroke="#281940" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="#fff6f5">
+    <!-- Cat-eared cottage -->
+    <g transform="translate(0 0)">
+      <path d="M6 13H26V27H6Z" fill="#fff6f5" stroke="#fff6f5" stroke-width="4.4"/>
+      <path d="M3 14L5 4L11 7L16 4L21 7L27 4L29 14L26 17L16 10L6 17Z" fill="#fff6f5" stroke="#fff6f5" stroke-width="4.4"/>
+      <path d="M6 13H26V27H6Z" fill="#ffdc97"/>
+      <path d="M3 14L5 4L11 7L16 4L21 7L27 4L29 14L26 17L16 10L6 17Z" fill="#ff589c"/>
+      <path d="M6 7L9 9L5 12ZM26 7L23 9L27 12Z" fill="#fff6f5" stroke="none"/>
+      <path d="M13 27V21A3 3 0 0 1 19 21V27Z" fill="#51dfd2"/>
+      <path d="M9 19V20M23 19V20" fill="none" stroke="#281940" stroke-width="1.9"/>
+    </g>
+
+    <!-- Avenue -->
+    <g transform="translate(32 0)">
+      <path d="M11 5H21L29 27H3Z" fill="#fff6f5" stroke="#fff6f5" stroke-width="4.4"/>
+      <path d="M11 5H21L29 27H3Z" fill="#542369"/>
+      <path d="M16 8V12M16 17V23" fill="none" stroke="#fff6f5" stroke-width="2.4"/>
+      <path d="M6 25L12 7M26 25L20 7" fill="none" stroke="#ffdc97" stroke-width="1.3"/>
+    </g>
+
+    <!-- Paving -->
+    <g transform="translate(64 0)">
+      <path d="M16 4L29 13V19L16 28L3 19V13Z" fill="#fff6f5" stroke="#fff6f5" stroke-width="4.4"/>
+      <path d="M16 4L29 13V19L16 28L3 19V13Z" fill="#ff589c"/>
+      <path d="M16 4L29 13L16 22L3 13Z" fill="#ffaf7e"/>
+      <path d="M10 9L23 18M22 9L9 18M16 22V28" fill="none" stroke="#281940" stroke-width="1.7"/>
+      <path d="M11 11L15 8" fill="none" stroke="#fff6f5" stroke-width="1.7"/>
+    </g>
+
+    <!-- Palm -->
+    <g transform="translate(96 0)">
+      <path d="M16 9Q22 1 28 9L21 11Q29 11 28 19L17 13L7 20Q5 15 10 12L3 13Q3 6 13 9L10 4Q15 4 16 9Z" fill="#fff6f5" stroke="#fff6f5" stroke-width="4.4"/>
+      <path d="M10 27Q17 22 16 10" fill="none" stroke="#fff6f5" stroke-width="8"/>
+      <path d="M10 27Q17 22 16 10" fill="none" stroke="#281940" stroke-width="5"/>
+      <path d="M10 27Q17 22 16 10" fill="none" stroke="#ffaf7e" stroke-width="2.1"/>
+      <path d="M16 9Q22 1 28 9L21 11Q29 11 28 19L17 13L7 20Q5 15 10 12L3 13Q3 6 13 9L10 4Q15 4 16 9Z" fill="#51dfd2"/>
+      <path d="M12 11L7 11M20 9L23 8" fill="none" stroke="#fff6f5" stroke-width="1.5"/>
+    </g>
+
+    <!-- Bench -->
+    <g transform="translate(128 0)">
+      <path d="M6 7H26V16H6Z" fill="#fff6f5" stroke="#fff6f5" stroke-width="4.4"/>
+      <rect x="3" y="18" width="26" height="5" rx="1" fill="#fff6f5" stroke="#fff6f5" stroke-width="4.4"/>
+      <path d="M8 10V27M24 10V27" fill="none" stroke="#fff6f5" stroke-width="6.6"/>
+      <path d="M8 10V27M24 10V27" fill="none" stroke="#281940" stroke-width="3.8"/>
+      <path d="M6 7H26V16H6Z" fill="#ffaf7e"/>
+      <path d="M7 12H25" fill="none" stroke="#281940" stroke-width="1.45"/>
+      <rect x="3" y="18" width="26" height="5" rx="1" fill="#ffdc97"/>
+    </g>
+
+    <!-- Hibiscus -->
+    <g transform="translate(160 0)">
+      <path d="M16 28Q5 29 4 20Q12 20 16 28Q19 21 28 21Q26 29 16 28Z" fill="#fff6f5" stroke="#fff6f5" stroke-width="4.4"/>
+      <path d="M15 7C15 0 25 3 22 9C31 7 31 18 23 16C28 23 17 26 16 18C12 26 4 20 9 15C0 16 3 6 10 9C7 3 13 2 15 7Z" fill="#fff6f5" stroke="#fff6f5" stroke-width="4.4"/>
+      <path d="M16 17V26" fill="none" stroke="#281940" stroke-width="2.5"/>
+      <path d="M16 28Q5 29 4 20Q12 20 16 28Q19 21 28 21Q26 29 16 28Z" fill="#51dfd2"/>
+      <path d="M15 7C15 0 25 3 22 9C31 7 31 18 23 16C28 23 17 26 16 18C12 26 4 20 9 15C0 16 3 6 10 9C7 3 13 2 15 7Z" fill="#ff589c"/>
+      <circle cx="16" cy="12" r="4" fill="#ffdc97" stroke="#281940" stroke-width="1.4"/>
+    </g>
+
+    <!-- Shovel -->
+    <g transform="translate(192 0)">
+      <path d="M18 7L22 3L29 10L25 14Q18 14 18 7Z" fill="#fff6f5" stroke="#fff6f5" stroke-width="4.4"/>
+      <path d="M3 29Q3 17 9 13L19 23Q15 29 3 29Z" fill="#fff6f5" stroke="#fff6f5" stroke-width="4.4"/>
+      <path d="M10 22L21 11" fill="none" stroke="#fff6f5" stroke-width="8"/>
+      <path d="M10 22L21 11" fill="none" stroke="#281940" stroke-width="5.2"/>
+      <path d="M10 22L21 11" fill="none" stroke="#ffaf7e" stroke-width="2.25"/>
+      <path d="M18 7L22 3L29 10L25 14Q18 14 18 7Z" fill="#ff589c"/>
+      <path d="M22 7L25 10" fill="none" stroke="#fff6f5" stroke-width="2.4"/>
+      <path d="M3 29Q3 17 9 13L19 23Q15 29 3 29Z" fill="#51dfd2"/>
+      <path d="M8 24L13 19" fill="none" stroke="#281940" stroke-width="2"/>
+    </g>
+  </g>
+</svg>

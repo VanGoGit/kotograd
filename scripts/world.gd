@@ -1,6 +1,6 @@
 class_name KotoWorld
-extends Node2D
-## Мир Котограда: карта, постройки, котики, машины, экономика и отрисовка.
+extends Node
+## Мир Котограда: карта, постройки, котики, машины, экономика и события.
 
 const D = preload("res://scripts/defs.gd")
 const Goals = preload("res://scripts/goals.gd")
@@ -10,8 +10,6 @@ const Boats = preload("res://scripts/boats.gd")
 const Saves = preload("res://scripts/saves.gd")
 const Mapgen = preload("res://scripts/mapgen.gd")
 const Economy = preload("res://scripts/economy.gd")
-const Ground = preload("res://scripts/ground.gd")
-const Drawer = preload("res://scripts/drawer.gd")
 const Paths = preload("res://scripts/paths.gd")
 const CatsAI = preload("res://scripts/cats.gd")
 const Social = preload("res://scripts/social.gd")
@@ -30,10 +28,11 @@ const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const ZOOM_MIN := 1
 const ZOOM_MAX := 6
 
-var spr
 var sound
 var ui
-var cam: Camera2D
+var map_focus := Vector2.ZERO       # центр видимого участка в координатах симуляции
+var shore: Array = []
+var tut_cat = null
 
 # --- сохраняемое состояние ---
 var map_seed := 0
@@ -66,18 +65,11 @@ var boats
 var saves = Saves.new(self)
 var mapgen = Mapgen.new(self)
 var economy = Economy.new(self)
-var ground = Ground.new(self)
-var drawer = Drawer.new(self)
 var paths = Paths.new(self)
 var cats_ai = CatsAI.new(self)
 var social = Social.new(self)
 var _goal_t := 0.0
 var _amb_t := 0.0
-# сенсорное управление: два пальца — двигать и масштабировать карту
-var _touches := {}
-var _pinch_d := 0.0
-var _pinch_mid := Vector2.ZERO
-var _touch_pending := false
 # перекрёстки со светофорами, пешеходные переходы и въезды на магистраль
 var junctions := {}
 var crosswalks := {}
@@ -99,11 +91,6 @@ var street_parked: Array = []
 var jammed := 0
 var happy := 50.0
 var tool := "hand"
-var terrain_img: Image
-var terrain_tex: Array = []     # земля кусками по 16×16 клеток: при стройке обновляем только свой кусок
-const CHUNK := 16
-const CW := (W + CHUNK - 1) / CHUNK
-var dirty_tiles := {}
 ## Растёт при любой стройке и сносе — по нему отрисовка понимает, что кэш построек устарел.
 var objs_version := 0
 var cars: Array = []
@@ -126,29 +113,17 @@ var _wind_t := 8.0
 var mobile := false              # телефон или планшет в браузере: 30 кадров и реже тяжёлые расчёты
 var _had_goals := false
 var follow_cat = null
-var _pan_active := false
-var _pan_moved := false
-var _pan_button := 0
-var _pan_start := Vector2.ZERO
-var _pan_cam := Vector2.ZERO
-var _painting := false
-var _last_paint := -1
 var _cong := {}                  # клетка -> сколько машин там стоит (для объезда пробок)
 var _last_reason_ms := 0
-var mouse_tile := Vector2i(-1, -1)
-var mouse_in := false
 
 
 # =====================================================================
 #  Запуск, сохранение
 # =====================================================================
 
-func setup(sprites, snd, user_interface, camera: Camera2D) -> bool:
-	spr = sprites
+func setup(snd, user_interface) -> bool:
 	sound = snd
 	ui = user_interface
-	cam = camera
-	terrain_img = Image.create_empty(W * T, H * T, false, Image.FORMAT_RGBA8)
 	# телефон в браузере: 30 кадров в секунду хватает для уютной игры и бережёт батарею
 	mobile = OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
 	if mobile:
@@ -158,10 +133,10 @@ func setup(sprites, snd, user_interface, camera: Camera2D) -> bool:
 	transit = Transit.new(self)
 	boats = Boats.new(self)
 	var loaded := saves.load_game()
-	if not loaded:
+	if loaded:
+		compute_shore()
+	else:
 		new_game()
-	ground._render_terrain_full()
-	ground.refresh_terrain()
 	rebuild_maps()
 	if loaded and not _had_goals:
 		goals.sync_silently()
@@ -199,20 +174,40 @@ func new_game() -> void:
 	transit.helis = []
 	transit.rides = 0
 	mapgen._gen_map(map_seed)
+	compute_shore()
 	zoom = 3
-	_apply_zoom()
 	var st := mapgen.start_spot()
 	center_cam(st.x, st.y)
 	recalc()
 	rebuild_maps()
-	if not terrain_tex.is_empty():
-		ground._render_terrain_full()
-		ground.refresh_terrain()
 
 
 # =====================================================================
 #  Генерация карты
 # =====================================================================
+
+func compute_shore() -> void:
+	shore = []
+	for y in H:
+		for x in W:
+			if terrain[y * W + x] != WATER:
+				continue
+			for dv in DIRS:
+				var nx: int = x + dv.x
+				var ny: int = y + dv.y
+				if in_map(nx, ny) and terrain[ny * W + nx] != WATER:
+					shore.append([x, y, dv])
+
+
+func garden_offset(x: int, y: int) -> Vector2i:
+	return Vector2i(roundi(hashf(x, y, 21) * 6) - 3, -roundi(hashf(x, y, 22) * 5))
+
+
+func decor_offset(x: int, y: int) -> Vector2i:
+	if is_road(x, y - 1) or is_road(x, y + 1):
+		return Vector2i(-7 if not is_road(x - 1, y) else 7, -6)
+	return Vector2i(0, -14 if not is_road(x, y - 1) else -1)
+
 
 static func hashf(x: int, y: int, s: int = 0) -> float:
 	var h: int = (x * 374761393 + y * 668265263 + s * 982451653) & 0xFFFFFFFF
@@ -252,7 +247,6 @@ func place_obj(i: int, t: String, v: int, build: float) -> Dictionary:
 	for y in range(y0, y0 + w):
 		for x in range(x0, x0 + w):
 			objs[y * W + x] = o
-	ground.mark_dirty(x0, y0, w)
 	return o
 
 
@@ -263,7 +257,6 @@ func remove_obj(o: Dictionary) -> void:
 	for y in range(y0, y0 + o.w):
 		for x in range(x0, x0 + o.w):
 			objs[y * W + x] = null
-	ground.mark_dirty(x0, y0, o.w)
 
 
 ## Клетки вокруг постройки (сначала снизу — там «дверь»).
@@ -378,7 +371,6 @@ func upgrade(b: int) -> bool:
 	o["lvl"] = int(o.get("lvl", 1)) + 1
 	if mate >= 0 and objs[mate] != null:
 		objs[mate]["lvl"] = o.lvl
-		ground.mark_dirty(mate % W, mate / W, 1)
 	var cp := center_of(b) * T + Vector2(8, 0)
 	for k in 16:
 		add_p({"type": "sparkle", "x": cp.x + randf_range(-12, 12), "y": cp.y + randf_range(-16, 8), "vx": randf_range(-25, 25), "vy": randf_range(-40, -10), "life": randf_range(0.7, 1.4)})
@@ -560,7 +552,7 @@ func _pairable(o) -> bool:
 	if o == null or o.w != 1 or o.build > 0.0:
 		return false
 	var d := D.def(o.t)
-	return (d.has("cap") or d.has("jobs")) and spr.has_pair(o.t)
+	return (d.has("cap") or d.has("jobs")) and not D.pair_look(o.t).is_empty()
 
 
 ## Два одинаковых маленьких здания одного уровня рядом по горизонтали рисуются как одно.
@@ -1233,8 +1225,7 @@ func wonder_built(t: String) -> bool:
 
 func _terraform(x: int, y: int, kind: int) -> void:
 	terrain[y * W + x] = kind
-	ground.mark_dirty(x, y, 1)
-	ground.compute_shore()
+	compute_shore()
 	if randf() < 0.5:
 		_dust(x, y)
 	if Time.get_ticks_msec() - _last_reason_ms > 90:
@@ -1496,13 +1487,8 @@ func _update_parts(dt: float) -> void:
 func _process(delta: float) -> void:
 	var dt := minf(0.1, delta)
 	anim_time += dt
-	_key_pan(dt)
-	if follow_cat != null:
-		if not cats.has(follow_cat) or ui.title_open():
-			follow_cat = null
-		else:
-			cam.position = cam.position.lerp(cats_ai.cat_pos(follow_cat), 1.0 - exp(-4.0 * dt))
-			clamp_cam()
+	if follow_cat != null and not cats.has(follow_cat):
+		follow_cat = null
 	# на больших скоростях считаем мелкими шагами, чтобы машины не «перепрыгивали»
 	var gdt := dt * speed
 	while gdt > 0.0:
@@ -1517,13 +1503,6 @@ func _process(delta: float) -> void:
 	_update_parts(dt)
 	_update_wind(dt)
 	dark = darkness(hour())
-	if not dirty_tiles.is_empty():
-		var chunks := {}
-		for key in dirty_tiles:
-			ground._draw_tile(key % W, key / W)
-			chunks[(key / W) / CHUNK * CW + (key % W) / CHUNK] = true
-		dirty_tiles.clear()
-		ground.refresh_terrain(chunks.keys())
 	_goal_t += dt
 	if _goal_t > 3.0:
 		_goal_t = 0.0
@@ -1538,14 +1517,6 @@ func _process(delta: float) -> void:
 	if _save_t > (30.0 if OS.has_feature("web") else 10.0):
 		_save_t = 0.0
 		saves.save_game()
-	queue_redraw()
-
-
-## Вкладку свернули или закрыли — сохраняемся сразу (в браузере автосохранение редкое).
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
-		if not terrain_tex.is_empty() and OS.get_environment("KOTO_TEST") == "":
-			saves.save_game()
 
 
 func _step(gdt: float) -> void:
@@ -1588,270 +1559,31 @@ func _step(gdt: float) -> void:
 
 
 # =====================================================================
-#  Камера и ввод
+#  Видимый участок города для частиц и звуков окружения
 # =====================================================================
 
 func view_size() -> Vector2:
-	return get_viewport_rect().size / float(zoom)
-
-
-func _apply_zoom() -> void:
-	if cam:
-		cam.zoom = Vector2(zoom, zoom)
+	return get_viewport().get_visible_rect().size / float(zoom)
 
 
 func center_cam(tx: float, ty: float) -> void:
 	follow_cat = null
-	cam.position = Vector2(tx * T + 8, ty * T + 8)
+	map_focus = Vector2(tx * T + 8, ty * T + 8)
 	clamp_cam()
 
 
 func clamp_cam() -> void:
-	cam.position.x = clampf(cam.position.x, 0.0, W * T)
-	cam.position.y = clampf(cam.position.y, 0.0, H * T)
-
-
-func set_zoom(z: int, screen_pos = null) -> void:
-	z = clampi(z, ZOOM_MIN, ZOOM_MAX)
-	if z == zoom:
-		return
-	var vp := get_viewport_rect().size
-	var sp: Vector2 = screen_pos if screen_pos != null else vp / 2.0
-	var world_before := cam.position + (sp - vp / 2.0) / float(zoom)
-	zoom = z
-	_apply_zoom()
-	cam.position = world_before - (sp - vp / 2.0) / float(zoom)
-	clamp_cam()
+	map_focus.x = clampf(map_focus.x, 0.0, W * T)
+	map_focus.y = clampf(map_focus.y, 0.0, H * T)
 
 
 func visible_range() -> Array:
 	var vs := view_size()
-	var tl := cam.position - vs / 2.0
+	var tl := map_focus - vs / 2.0
 	return [
 		maxi(0, int(floor(tl.x / T)) - 2), maxi(0, int(floor(tl.y / T)) - 2),
 		mini(W - 1, int(ceil((tl.x + vs.x) / T)) + 1), mini(H - 1, int(ceil((tl.y + vs.y) / T)) + 3),
 	]
-
-
-func _key_pan(dt: float) -> void:
-	var sp := 500.0 / zoom * dt
-	var dv := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
-		dv.x -= sp
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
-		dv.x += sp
-	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
-		dv.y -= sp
-	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
-		dv.y += sp
-	if dv != Vector2.ZERO:
-		follow_cat = null
-		cam.position += dv
-		clamp_cam()
-
-
-func _update_mouse() -> void:
-	var m := get_global_mouse_position()
-	mouse_tile = Vector2i(int(floor(m.x / T)), int(floor(m.y / T)))
-	mouse_in = true
-
-
-func cat_at(wp: Vector2):
-	var best = null
-	for c in cats:
-		if c.state == "in" or c.state == "drive" or c.state == "ride":
-			continue
-		var feet := cats_ai.cat_pos(c)
-		var sx := feet.x - 5
-		var sy := feet.y - 15
-		if wp.x >= sx - 2 and wp.x <= sx + 12 and wp.y >= sy and wp.y <= sy + 17:
-			if best == null or c.y > best.y:
-				best = c
-	if best != null:
-		return best
-	for car in cars:
-		if car.cat != null and absf(wp.x - car.px) <= 9 and wp.y >= car.py - 10 and wp.y <= car.py + 5:
-			return car.cat
-	return null
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if ui.title_open():
-		return
-	if event is InputEventScreenTouch:
-		var st := event as InputEventScreenTouch
-		if st.pressed:
-			_touches[st.index] = st.position
-		else:
-			_touches.erase(st.index)
-		if _touches.size() == 2:
-			# второй палец: отменяем стройку и перетаскивание одним пальцем
-			_pan_active = false
-			_painting = false
-			_touch_pending = false
-			_begin_pinch()
-		return
-	if event is InputEventScreenDrag:
-		var sd := event as InputEventScreenDrag
-		_touches[sd.index] = sd.position
-		if _touches.size() >= 2:
-			_pinch_move()
-		return
-	if _touches.size() >= 2 and (event is InputEventMouseButton or event is InputEventMouseMotion):
-		return
-	if event is InputEventMouseButton:
-		_update_mouse()
-		var mb := event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			set_zoom(zoom + 1, mb.position)
-			return
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			set_zoom(zoom - 1, mb.position)
-			return
-		if mb.pressed:
-			ui.hide_tooltip()
-			if mb.button_index == MOUSE_BUTTON_LEFT and tool != "hand":
-				# касание пальцем: строим, когда палец отпущен — вдруг это жест двумя пальцами
-				if mb.device == InputEvent.DEVICE_ID_EMULATION:
-					_touch_pending = true
-					_last_paint = mouse_tile.y * W + mouse_tile.x
-					return
-				_painting = true
-				_last_paint = mouse_tile.y * W + mouse_tile.x
-				apply_tool(mouse_tile.x, mouse_tile.y, true)
-				return
-			_pan_active = true
-			_pan_moved = false
-			_pan_button = mb.button_index
-			_pan_start = mb.position
-			_pan_cam = cam.position
-		else:
-			if _touch_pending:
-				_touch_pending = false
-				_painting = false
-				apply_tool(mouse_tile.x, mouse_tile.y, true)
-				return
-			if _pan_active and not _pan_moved:
-				if _pan_button == MOUSE_BUTTON_LEFT:
-					_click(get_global_mouse_position())
-				elif _pan_button == MOUSE_BUTTON_RIGHT and tool != "hand":
-					select_tool("hand")
-			_pan_active = false
-			_painting = false
-	elif event is InputEventMouseMotion:
-		_update_mouse()
-		var mm := event as InputEventMouseMotion
-		if _pan_active:
-			var dlt := mm.position - _pan_start
-			if absf(dlt.x) + absf(dlt.y) > 5.0:
-				_pan_moved = true
-			if _pan_moved:
-				follow_cat = null
-				cam.position = _pan_cam - dlt / float(zoom)
-				clamp_cam()
-		elif _painting:
-			var i := mouse_tile.y * W + mouse_tile.x
-			var d := D.def(tool)
-			if i != _last_paint and (tool == "bulldoze" or d.get("paint", false)):
-				_last_paint = i
-				apply_tool(mouse_tile.x, mouse_tile.y, false)
-		elif _touch_pending:
-			# провели пальцем — для дорог и рельефа начинаем «рисовать»
-			var i := mouse_tile.y * W + mouse_tile.x
-			var d := D.def(tool)
-			if i != _last_paint and (tool == "bulldoze" or d.get("paint", false)):
-				_touch_pending = false
-				_painting = true
-				apply_tool(_last_paint % W, _last_paint / W, true)
-				_last_paint = i
-				apply_tool(mouse_tile.x, mouse_tile.y, false)
-		_update_cursor()
-	elif event is InputEventMagnifyGesture:
-		var g := event as InputEventMagnifyGesture
-		if g.factor > 1.05:
-			set_zoom(zoom + 1, g.position)
-		elif g.factor < 0.95:
-			set_zoom(zoom - 1, g.position)
-	elif event is InputEventPanGesture:
-		follow_cat = null
-		cam.position += (event as InputEventPanGesture).delta * 8.0 / float(zoom)
-		clamp_cam()
-	elif event is InputEventKey and event.pressed and not event.echo:
-		var k := event as InputEventKey
-		match k.physical_keycode:
-			KEY_ESCAPE:
-				select_tool("hand")
-				info_target = null
-				ui.close_modals()
-			KEY_B:
-				select_tool("bulldoze")
-			KEY_H:
-				select_tool("hand")
-			KEY_TAB:
-				ui.next_tab(-1 if k.shift_pressed else 1)
-			KEY_EQUAL, KEY_KP_ADD:
-				set_zoom(zoom + 1)
-			KEY_MINUS, KEY_KP_SUBTRACT:
-				set_zoom(zoom - 1)
-			KEY_Z:
-				ui.set_zen(not ui.zen)
-			KEY_V:
-				ui.set_build_hidden(not ui.build_hidden)
-			KEY_SPACE:
-				cycle_speed()
-			_:
-				if k.physical_keycode >= KEY_1 and k.physical_keycode <= KEY_9:
-					ui.select_tab_tool(k.physical_keycode - KEY_1)
-		get_viewport().set_input_as_handled()
-
-
-func _begin_pinch() -> void:
-	var pts: Array = _touches.values()
-	_pinch_d = maxf(1.0, (pts[0] as Vector2).distance_to(pts[1]))
-	_pinch_mid = ((pts[0] as Vector2) + (pts[1] as Vector2)) / 2.0
-
-
-func _pinch_move() -> void:
-	var pts: Array = _touches.values()
-	var a: Vector2 = pts[0]
-	var b: Vector2 = pts[1]
-	var mid := (a + b) / 2.0
-	var d := maxf(1.0, a.distance_to(b))
-	follow_cat = null
-	cam.position -= (mid - _pinch_mid) / float(zoom)
-	_pinch_mid = mid
-	clamp_cam()
-	# масштаб ступенчатый (пиксели остаются чёткими), поэтому меняем его по порогам
-	if d / _pinch_d > 1.3:
-		set_zoom(zoom + 1, mid)
-		_pinch_d = d
-	elif d / _pinch_d < 0.75:
-		set_zoom(zoom - 1, mid)
-		_pinch_d = d
-
-
-func _update_cursor() -> void:
-	var shape := Input.CURSOR_CROSS
-	if tool == "hand":
-		shape = Input.CURSOR_DRAG if _pan_moved else Input.CURSOR_ARROW
-		var o = obj_at(mouse_tile.x, mouse_tile.y)
-		if cat_at(get_global_mouse_position()) != null or (o != null and o.t != "path" and o.t != "blvd" and o.t != "road"):
-			shape = Input.CURSOR_POINTING_HAND
-	Input.set_default_cursor_shape(shape)
-
-
-func _click(wp: Vector2) -> void:
-	follow_cat = null
-	var c = cat_at(wp)
-	if c != null:
-		cats_ai.pet_cat(c)
-		info_target = {"cat": c}
-		return
-	var o = obj_at(mouse_tile.x, mouse_tile.y)
-	if o != null and o.t != "path" and o.t != "blvd":
-		info_target = {"tile": o.i}
-	else:
-		info_target = null
 
 
 func select_tool(t: String) -> void:
@@ -1870,19 +1602,6 @@ func cycle_speed() -> void:
 	ui.refresh_speed()
 
 
-# =====================================================================
-#  Отрисовка земли (в картинку, обновляется по клеткам)
-# =====================================================================
-
-
-var shore: Array = []
-
-
-# =====================================================================
-#  Отрисовка мира
-# =====================================================================
-
-
 ## Бриз сам меняется: то слабый ветерок в одну сторону, то в другую, то штиль.
 func _update_wind(dt: float) -> void:
 	_wind_t -= dt
@@ -1892,12 +1611,9 @@ func _update_wind(dt: float) -> void:
 	wind = move_toward(wind, _wind_to, dt * 0.08)
 
 
-# ---------- сценки у построек ----------
-
-
 func on_screen(wp: Vector2) -> bool:
 	var vs := view_size()
-	return Rect2(cam.position - vs / 2.0, vs).has_point(wp)
+	return Rect2(map_focus - vs / 2.0, vs).has_point(wp)
 
 
 ## Звуки окружения: волны у берега, птицы над зеленью, сверчки ночью, гул машин.
@@ -1934,7 +1650,3 @@ func _update_ambience() -> void:
 	sound.amb.traffic = clampf(cars_vis / 10.0, 0.0, 1.0) * near
 	if jammed >= 3 and randf() < 0.08 and not ui.zen:
 		sound.play("honk", randf_range(0.9, 1.15), -16.0)
-
-
-func _draw() -> void:
-	drawer.draw_world()

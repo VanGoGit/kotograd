@@ -20,7 +20,7 @@ var world: KotoWorld
 ## Файл сохранения. Переменная окружения KOTO_SAVE позволяет тестам не трогать город игрока.
 var SAVE_PATH: String = OS.get_environment("KOTO_SAVE") if OS.has_environment("KOTO_SAVE") else "user://kotograd_save.json"
 var save_error := ""             # почему не прочиталось последнее сохранение: "broken" или "newer"
-var save_notice := ""            # что случилось с сохранением при запуске — показывается на титульном экране
+var save_notice := ""            # что случилось с сохранением при запуске — показывается при запуске
 var save_blocked := false        # файл из более новой версии игры: не перезаписываем его
 var save_aside := ""             # имя, под которым отложен испорченный файл
 
@@ -109,7 +109,7 @@ func serialize() -> String:
 	var data := {
 		"v": SAVE_V, "seed": world.map_seed, "island": world.mapgen.island, "terrain": Array(world.terrain), "objs": mains, "coins": world.coins, "food": world.food,
 		"time": world.time, "day": world.day, "cats": cat_list, "max_cats": world.max_cats, "next_id": world.next_id, "speed": world.speed,
-		"used_names": world.used_names, "cam": [world.cam.position.x, world.cam.position.y, world.zoom],
+		"used_names": world.used_names, "cam": [world.map_focus.x, world.map_focus.y, world.zoom],
 		"name": world.city_name, "goals": world.goals.done.keys(), "pets": world.pets_total, "events": world.events_seen, "rides": world.transit.rides,
 		"deliveries": world.deliveries, "exported": world.exported, "wishes": world.wishes_done, "friendships": world.friendships,
 	}
@@ -182,8 +182,7 @@ func import_save(text: String) -> bool:
 	release_save()
 	world.cars = []
 	world.info_target = null
-	world.ground._render_terrain_full()
-	world.ground.refresh_terrain()
+	world.compute_shore()
 	world.rebuild_maps()
 	if not world._had_goals:
 		world.goals.sync_silently()
@@ -347,9 +346,10 @@ func _apply_save(d: Dictionary) -> void:
 	for c in d.cats:
 		for k in ["id", "home", "job", "at", "casual", "dir", "lx", "ly", "pi", "car_lot", "car_tile"]:
 			c[k] = int(c.get(k, -1))
-		# JSON читает все числа дробными: счётчик неудач возвращаем целым
-		if c.has("home_fails"):
-			c["home_fails"] = int(c.home_fails)
+		# JSON читает числа дробными. В старых городах этих полей может не быть.
+		for key in ["home_fails", "break_day", "lunch_day", "seat"]:
+			if c.has(key) and _is_num(c[key]):
+				c[key] = int(c[key])
 		_load_social(c)
 		c["near_car"] = false
 		c["path"] = []
@@ -359,9 +359,8 @@ func _apply_save(d: Dictionary) -> void:
 		c["trip"] = null
 		world.cats.append(c)
 	var cm: Array = d.get("cam", [W * T / 2.0, H * T / 2.0, 3])
-	world.zoom = int(cm[2])
-	world._apply_zoom()
-	world.cam.position = Vector2(cm[0], cm[1])
+	world.zoom = clampi(int(cm[2]), world.ZOOM_MIN, world.ZOOM_MAX)
+	world.map_focus = Vector2(cm[0], cm[1])
 	world.recalc()
 
 
