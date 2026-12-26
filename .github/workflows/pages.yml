@@ -19,7 +19,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2
   # Проверенный коммит codex/kotograd-3d. Обновлять при выпуске новой версии острова.
-  ISLAND_SHA: 2ecea2888fa1881a6e1061f91954e8791d053f6c
+  ISLAND_SHA: 75e645910062b6c380c5ccbc456d6371da361d62
 
 jobs:
   build:
@@ -86,7 +86,7 @@ jobs:
           mkdir -p build
           touch build/.gdignore
           ~/godot/godot --headless --path . --import
-          for test in island city3d interiors transport scenery maps music soundscape catalog terrain streets atlas people face activity resident_ai personal_space walk_space rooms strategy requests mobility legacy harbor harbor_life; do
+          for test in island city3d interiors transport scenery maps music soundscape catalog terrain streets atlas people face activity resident_ai personal_space walk_space rooms room_editor strategy requests mobility legacy harbor harbor_life; do
             echo "Проверка $test"
             timeout 180 ~/godot/godot --headless --path . --log-file "build/$test.log" -s "res://tests/${test}_test.gd"
             if grep -qE '^(SCRIPT )?ERROR:' "build/$test.log"; then exit 1; fi
