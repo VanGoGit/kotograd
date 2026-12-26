@@ -1,7 +1,7 @@
 extends RefCounted
 ## A room keeps the artist's coordinates. One transform moves all parts of a
 ## furnishing, including its light, walk blockers, pick boxes and seating.
-const Interiors = preload("res://scripts/island/interiors.gd")
+const Interiors = preload("res://scripts/harbor/interiors.gd")
 const STEP := Interiors.STEP
 const ENTRY := Vector2i(roundi(Interiors.ENTRY.x/STEP),roundi(Interiors.ENTRY.z/STEP))
 const DEFAULT := Color.TRANSPARENT

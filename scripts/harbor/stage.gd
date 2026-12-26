@@ -2,8 +2,7 @@ extends Node3D
 ## Projection and input for a living KotoWorld. A world pixel is 20 cm.
 const D = preload("res://scripts/defs.gd")
 const I18n = preload("res://scripts/i18n.gd")
-const Catalog = preload("res://scripts/island/catalog.gd")
-const Civic = preload("res://scripts/island/civic.gd")
+const Catalog = preload("res://scripts/harbor/building_types.gd")
 const Archive = preload("res://scripts/harbor/archive.gd")
 const Cat = preload("res://scripts/harbor/people_actor.gd")
 const W := D.W
@@ -141,9 +140,9 @@ func switch_map(id: int, details := {}) -> void:
 		ui.toast("Не удалось открыть карту")
 
 
-func restart(path := "res://scenes/harbor.tscn") -> void:
+func restart() -> void:
 	started = false
-	get_tree().change_scene_to_file.call_deferred(path)
+	get_tree().reload_current_scene.call_deferred()
 
 
 func at(wp: Vector2) -> Vector3:
@@ -347,7 +346,7 @@ func enter_at(i: int) -> void:
 func shop(which: int, decor: bool) -> void:
 	var owned: Array = rooms.furniture if decor else wardrobe
 	if which not in owned:
-		var price: int = Civic.FURNITURE_PRICES[which] if decor else Civic.CLOTH_PRICES[which]
+		var price: int = rooms.FURNITURE_PRICES[which] if decor else rooms.CLOTH_PRICES[which]
 		if not world.unlimited and world.coins < price:
 			if rooms.active:
 				ui.outfits(decor,tr("Не хватает монеток"))

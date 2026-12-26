@@ -83,7 +83,7 @@
 
 В меню **Карты** можно экспортировать город в JSON или импортировать файл из прежней версии. Если на этом устройстве сохранился город в `user://kotograd_save.json`, нажмите **Скопировать прежний город**. Игра создаст новую карту и сохранит исходный файл. При загрузке временные маршруты пересчитываются.
 
-На копии старого 3D-острова берег подгоняется под новую сетку, поэтому часть зданий может сдвинуться. Вместо маяка появится спасательная вышка, а пассажиры ожидаемых паромов сразу заселятся. Исходная карта остаётся в **Карты → Прежняя версия 3D**. Там же в «Картах» есть возврат.
+Для островов первого выпуска в меню **Карты** появится кнопка **Перенести остров** с названием карты. При переносе берег подстраивается под новую сетку, поэтому некоторые здания могут сдвинуться. Вместо маяка появится спасательная вышка, а пассажиры парома сразу заселятся.
 
 Сайт и локальная сборка хранят разные сохранения. Для переноса между браузерами используйте экспорт в файл. Перед очисткой данных сайта сохраните резервную копию.
 
@@ -96,7 +96,7 @@
 ```powershell
 New-Item -ItemType Directory -Force build/3d
 godot --headless --path . --import
-foreach ($test in 'save','tr','sim','ui','island','city3d','interiors','transport','scenery','maps','music','soundscape','catalog','terrain','streets','atlas','people','face','activity','resident_ai','personal_space','walk_space','rooms','room_editor','strategy','requests','mobility','legacy','harbor','harbor_life') {
+foreach ($test in 'save','tr','sim','ui','interiors','music','soundscape','terrain','streets','atlas','people','face','activity','resident_ai','personal_space','walk_space','rooms','room_editor','strategy','requests','mobility','legacy','harbor','harbor_life') {
 	godot --headless --path . -s "res://tests/${test}_test.gd"
 	if ($LASTEXITCODE) { throw $test }
 }

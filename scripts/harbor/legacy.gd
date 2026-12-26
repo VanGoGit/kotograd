@@ -1,11 +1,8 @@
 extends RefCounted
 ## Читаем сохранения первого острова только для импорта в новый слот.
 ## Ни текущий город, ни файлы старой версии при конвертации не меняются.
-const OldSave = preload("res://scripts/island/island_save.gd")
-const Town = OldSave.Town
-const Civic = preload("res://scripts/island/civic.gd")
-const Land = Town.Land
-const Catalog = Town.Catalog
+const Plan = preload("res://scripts/harbor/legacy_plan.gd")
+const Catalog = preload("res://scripts/harbor/building_types.gd")
 const Simulation = preload("res://scripts/harbor/simulation.gd")
 const Archive = preload("res://scripts/harbor/archive.gd")
 const D = Catalog.D
@@ -14,30 +11,41 @@ const LOCALS := ["white", "gray", "calico", "black", "siamese", "tabby",
 	"ginger", "white", "gray", "calico", "black", "white"]
 const GUESTS := ["white", "calico", "gray", "black", "ginger", "tabby"]
 
-## Стартовый город в v1 не записывался в entries. Берём его план из Town,
-## не загружая вторую игровую сцену и не создавая моделей.
-class District extends Town:
-	var rows := []
-
-	func setup_markers() -> void:
-		add_child(markers)
-
-	func add_prop(kind: String, tile: Vector2i, turn := 0, style := 0, _built := false, _instant := false) -> void:
-		rows.append([kind, tile.x, tile.y, turn, style, 0])
-
-
-var _old := OldSave.new()
+var original: String
 
 
 func _init(path := "user://kotograd_3d_v1.json") -> void:
-	_old.original = path
+	original = path
+
+
+func slot_path(id: int) -> String:
+	return original if id==0 else original.get_basename()+"_island_%d.json" % id
+
+
+func _slot_name(id: int) -> String:
+	return "Котоград" if id==0 else "Остров %d" % id
+
+
+func _slot_ids() -> Array[int]:
+	var result: Array[int] = [0]
+	if original.is_empty():
+		return result
+	var prefix := original.get_file().get_basename()+"_island_"
+	for file in DirAccess.get_files_at(original.get_base_dir()):
+		var name := file.trim_suffix(".bak")
+		if name.begins_with(prefix) and name.ends_with(".json"):
+			var id := name.trim_prefix(prefix).trim_suffix(".json").to_int()
+			if id>0 and name==slot_path(id).get_file() and id not in result:
+				result.append(id)
+	result.sort()
+	return result
 
 
 func slots() -> Dictionary:
 	var result := {}
-	for id in _old.slots():
+	for id in _slot_ids():
 		if not _read(id).is_empty():
-			result[id] = _old.slot_name(id)
+			result[id] = _slot_name(id)
 	return result
 
 
@@ -55,9 +63,9 @@ func _valid(d: Dictionary) -> bool:
 	if d.mayor.size() != 3 or not d.mayor.all(_num) or not d.get("people") is Dictionary:
 		return false
 	for row in d.entries:
-		if not row is Array or row.size() not in [5, 6] or row[0] not in Town.ITEMS or not row.slice(1).all(_num):
+		if not row is Array or row.size() not in [5, 6] or row[0] not in Plan.ITEMS or not row.slice(1).all(_num):
 			return false
-		if absf(row[1]) > Land.RADII.x or absf(row[2]) > Land.RADII.y:
+		if absf(row[1]) > Plan.RADII.x or absf(row[2]) > Plan.RADII.y:
 			return false
 	for row in d.queue:
 		if not row is Array or row.size() not in [4, 6] or not _num(row[0]) or not row[1] is String or not row.slice(2).all(_num):
@@ -79,21 +87,21 @@ func _valid(d: Dictionary) -> bool:
 func _read(id: int) -> Dictionary:
 	if id < 0:
 		return {}
-	var path := _old.slot_path(id)
+	var path := slot_path(id)
 	for file in [path, path + ".bak"]:
 		if not FileAccess.file_exists(file):
 			continue
 		var json := JSON.new()
 		if json.parse(FileAccess.get_file_as_string(file)) != OK or not json.data is Dictionary:
 			continue
-		if json.data.has("version") and json.data.version != OldSave.VERSION:
+		if json.data.has("version") and json.data.version != Plan.VERSION:
 			return {}
 		if json.data.has("version") and _valid(json.data):
 			return json.data
 	return {}
 
 
-func convert(id: int, stage) -> String:
+func convert(id: int) -> String:
 	var data := _read(id)
 	if data.is_empty():
 		return ""
@@ -103,19 +111,14 @@ func convert(id: int, stage) -> String:
 	world.saves = Archive.new(world)
 	world.map_seed = 97 + id
 	world.mapgen.island = "bay"
-	world.city_name = _old.slot_name(id)
+	world.city_name = _slot_name(id)
 	world.coins = maxf(0, data.get("cash", 480))
 	world.day = maxi(1, int(data.get("day", 1)))
 	world.time = fposmod(clampf(data.get("hour", 10), 0, 23.999) - 6, 24) / 24
 	world.terrain.resize(D.W * D.H)
 	world.objs.resize(D.W * D.H)
 	_land(world, id == 0)
-	var jobs := []
-	if id == 0:
-		var district := District.new()
-		district._ready()
-		jobs = district.rows
-		district.free()
+	var jobs := Plan.starter() if id == 0 else []
 	var sites := _layout(world, jobs, data.entries)
 	if sites.is_empty():
 		world.free()
@@ -136,20 +139,20 @@ func _land(world: Simulation, developed: bool) -> void:
 	# целиком. Внешнюю песчаную полосу сжимаем к кромке карты.
 	for i in D.W * D.H:
 		var p := Vector2i(i % D.W, i / D.W) - CENTER
-		var r := Land.radius(p.x, p.y)
-		world.terrain[i] = D.WATER if r > Land.WALK_EDGE else (D.SAND if r > 0.787 else D.GRASS)
+		var r := Plan.radius(p.x, p.y)
+		world.terrain[i] = D.WATER if r > Plan.WALK_EDGE else (D.SAND if r > 0.787 else D.GRASS)
 		if not developed:
 			continue
-		if Land.scenic_blocked(p.x, p.y):
+		if Plan.blocked(p):
 			world.terrain[i] = D.HILL
-			if Land.Scenery.FALLS.has_point(p):
+			if Plan.FALLS.has_point(p):
 				world.terrain[i] = D.WATER if p.y > -16 else D.MOUNTAIN
-		elif Land.road(p.x, p.y):
+		elif Plan.road(p.x, p.y):
 			# В широком проспекте боковые ряды плитки служат тротуарами.
 			var avenue: bool = p.x == 0 or p.y == 1 or p.y == -5 or absi(p.y) in [12, 26] or absi(p.x) in [7, 15, 34]
 			world.place_obj(i, "road" if avenue else "path", 0, 0)
 	if developed:
-		world.place_obj((CENTER.y + Land.PIER_START) * D.W + CENTER.x, "pier", 0, 0)
+		world.place_obj((CENTER.y + Plan.PIER_START) * D.W + CENTER.x, "pier", 0, 0)
 
 
 func _layout(world: Simulation, starter: Array, entries: Array) -> Dictionary:
@@ -172,9 +175,9 @@ func _layout(world: Simulation, starter: Array, entries: Array) -> Dictionary:
 			key = "lifeguard"
 		if not D.DEFS.has(key):
 			return {}
-		if kind in Catalog.TERRAIN:
+		if kind in Plan.TERRAIN:
 			world.terrain[i] = D.DEFS[key].terra
-		elif kind in Catalog.SURFACES:
+		elif kind in Plan.SURFACES:
 			var old = world.objs[i]
 			if old != null:
 				if (key == "rail" and old.t in ["road", "path", "blvd", "highway"]) or (key == "road" and old.t == "rail"):
@@ -203,7 +206,7 @@ func _layout(world: Simulation, starter: Array, entries: Array) -> Dictionary:
 		sites.built[step] = i
 		if D.DEFS[key].has("cap"):
 			sites.homes[source] = i
-			sites.doors[Town.door_at(source, posmod(int(row[3]), 4), row[0])] = i
+			sites.doors[Plan.door_at(source, posmod(int(row[3]), 4), row[0])] = i
 			if step <= 0:
 				sites.locals.append(i)
 	return sites
@@ -311,9 +314,9 @@ func _profile(world: Simulation, data: Dictionary) -> void:
 
 func _residents(world: Simulation, data: Dictionary, sites: Dictionary) -> void:
 	if not sites.locals.is_empty():
-		for i in Civic.NAMES.size():
+		for i in Plan.NAMES.size():
 			var p: Dictionary = data.people.get("local" + str(i), {})
-			_resident(world, p, Civic.NAMES[i], LOCALS[i], sites.locals[i % sites.locals.size()])
+			_resident(world, p, Plan.NAMES[i], LOCALS[i], sites.locals[i % sites.locals.size()])
 	for p in data.people.values():
 		if p.has("serial"):
 			_guest(world, sites, p)
@@ -362,6 +365,6 @@ func _resident(world: Simulation, p: Dictionary, title: String, coat: String, ho
 		"pet_day": clampi(int(p.get("pet_day", 0)), 0, world.day),
 		"talk_day": clampi(int(p.get("talk_day", 0)), 0, world.day),
 		"quest": clampi(int(p.get("quest", 0)), 0, 3),
-		"wish": posmod(int(p.get("wish", id - 1)), Civic.REQUESTS.size()),
+		"wish": posmod(int(p.get("wish", id - 1)), Plan.REQUESTS.size()),
 		"site": int(p.get("quest_at", 0))
 	}

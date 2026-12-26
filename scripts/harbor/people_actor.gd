@@ -1,11 +1,29 @@
-extends "res://scripts/island/cat.gd"
+extends Node3D
 ## Один скелет для мэра, жителей и гостей. +Z — мордочка, начало координат у лап.
+const Defs = preload("res://scripts/defs.gd")
+const INK := Color("292035")
+const MILK := Color("fff4db")
+const TUXEDO := Color("242432")
+const BOW := Color("11111b")
+const SIZE := 0.73
+const OUTFITS := ["Смокинг", "Моряк", "Дождевик", "Гавайка", "Джентльмен"]
+const JACKETS := [TUXEDO, Color("2c6097"), Color("ffbe18"), Color("0d9986"), MILK]
 const Outfits = preload("res://scripts/harbor/outfits.gd")
 const Clothes = preload("res://scripts/harbor/people_clothes.gd")
 const Studio = preload("res://scripts/harbor/studio.gd")
 const Face = preload("res://scripts/harbor/people_face.gd")
 const CHEER_SECONDS := 0.84
 
+var body: Node3D
+var shirt: MeshInstance3D
+var head: Node3D
+var tail: Node3D
+var feet: Array[Node3D] = []
+var arms: Array[Node3D] = []
+var stride := 0.0
+var clock := 0.0
+var fur: Color
+var stripe: Color
 var coat_name := ""
 var outfit := ""
 var female := false
@@ -25,7 +43,7 @@ var _off_start := Vector3.ZERO
 
 
 func setup(coat: String, jacket: Color, mayor := false) -> void:
-	# У мэра свои лацканы, бабочка, запонки и набор костюмов из островной версии.
+	# У мэра свои лацканы, бабочка, запонки и набор костюмов.
 	dress({},coat,jacket,0 if mayor else -1)
 
 
@@ -33,6 +51,18 @@ func dress(shared: Dictionary, coat: String, jacket: Color, style: int) -> void:
 	_rig(shared)
 	_coat(coat,false)
 	_dress(jacket,style)
+
+
+func set_outfit(index: int) -> void:
+	if index<0 or index>=JACKETS.size():
+		return
+	# Не пересоздаём кота, поэтому его поза и положение камеры сохраняются.
+	shirt.free()
+	for limb in arms+feet:
+		limb.free()
+	arms.clear()
+	feet.clear()
+	_dress(JACKETS[index],index)
 
 
 func set_coat(coat: String) -> void:
@@ -241,7 +271,19 @@ func animate(delta: float, speed: float) -> void:
 		stand()
 	elif _off_time > 0:
 		_reset_pose()
-	super.animate(delta,speed)
+	clock += delta
+	stride += delta * speed * 4.2
+	var moving := clampf(speed,0,1)
+	var step := sin(stride) * moving
+	body.position.y = absf(step)*0.065 + sin(clock*3)*0.01
+	body.rotation.z = step*0.046
+	head.rotation.y = sin(clock*1.45)*(0.16-0.12*moving)
+	head.rotation.x = -0.07 + 0.037*sin(clock*2)
+	tail.rotation.y = -0.55 + 0.52*sin(clock*3.2)
+	for i in 2:
+		var swing := step if i == 0 else -step
+		feet[i].rotation.x = 0.76*swing
+		arms[i].rotation.x = -0.68*swing
 	# Жест накладывается на походку. Положение мэра и управление не меняются.
 	_cheer_left = maxf(0.0, _cheer_left-delta)
 	var t := 1.0 - _cheer_left/CHEER_SECONDS

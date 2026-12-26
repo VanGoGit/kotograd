@@ -1,7 +1,7 @@
 extends SceneTree
 ## godot --headless --path . -s res://tests/interiors_test.gd
-const Cat = preload("res://scripts/island/cat.gd")
-const Interiors = preload("res://scripts/island/interiors.gd")
+const Cat = preload("res://scripts/harbor/people_actor.gd")
+const Interiors = preload("res://scripts/harbor/interiors.gd")
 const Venues = preload("res://scripts/harbor/venues.gd")
 
 var mayor := Cat.new()

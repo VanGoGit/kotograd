@@ -1,6 +1,6 @@
 extends "res://scripts/harbor/room_decor.gd"
 ## Общественные интерьеры. Каждый предмет и точку подхода к нему задаём вместе.
-const Catalog = preload("res://scripts/island/catalog.gd")
+const Catalog = preload("res://scripts/harbor/building_types.gd")
 const CORAL := Color("fb775d")
 const MINT := Color("73dbbf")
 const PLUM := Color("6b5199")

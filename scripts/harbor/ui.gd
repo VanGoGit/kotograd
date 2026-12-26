@@ -5,7 +5,7 @@ const Hud = preload("res://scripts/harbor/hud.gd")
 const Icons = preload("res://scripts/harbor/icons.gd")
 const Portraits = preload("res://scripts/harbor/portraits.gd")
 const Coast = preload("res://scripts/harbor/theme.gd")
-const Catalog = preload("res://scripts/island/catalog.gd")
+const Catalog = preload("res://scripts/harbor/building_types.gd")
 const Archive = preload("res://scripts/harbor/archive.gd")
 const Legacy = preload("res://scripts/harbor/legacy.gd")
 var stage
@@ -953,13 +953,8 @@ func _import_text(text: String, _fname: String) -> void:
 		toast(l("Файл не прочитан. Ваш город сохранён.","Could not read the file. Your city is safe."))
 
 
-func old_version() -> void:
-	if before_exit():
-		stage.restart("res://scenes/island_3d.tscn")
-
-
 func copy_legacy(id: int) -> void:
-	_import_text(Legacy.new().convert(id,stage),"")
+	_import_text(Legacy.new().convert(id),"")
 
 
 func maps() -> void:
@@ -985,13 +980,12 @@ func maps() -> void:
 		box.add_child(_btn(l("Скопировать прежний город","Copy my previous city"),func(): _import_text(FileAccess.get_file_as_string(Archive.LEGACY_CITY),"")))
 	var old := Legacy.new().slots()
 	for id in old:
-		box.add_child(_btn(l("Копия из старой 3D","Copy from old 3D")+"   ·   "+old[id],copy_legacy.bind(id)))
+		box.add_child(_btn(l("Перенести остров","Import island")+"   ·   "+old[id],copy_legacy.bind(id)))
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	for button in [_btn("Импорт из файла…",_on_import),_btn("Экспорт в файл…",_on_export)]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(button)
-	box.add_child(_btn(l("Прежняя версия 3D","Previous 3D version"),old_version))
 
 
 func found(town: bool) -> void:
@@ -1200,7 +1194,7 @@ func outfits(decor: bool, message := "") -> void:
 	var names: Array = stage.rooms.FURNITURE if decor else stage.rooms.OUTFITS
 	for i in names.size():
 		var owned: Array = stage.rooms.furniture if decor else stage.wardrobe
-		var price: int = stage.Civic.FURNITURE_PRICES[i] if decor else stage.Civic.CLOTH_PRICES[i]
+		var price: int = stage.rooms.FURNITURE_PRICES[i] if decor else stage.rooms.CLOTH_PRICES[i]
 		var note := l("Купить","Buy")+"   "+str(0 if world.unlimited else price)
 		if i in owned:
 			note = l("В мэрии","Owned") if decor else l("Надеть","Wear")

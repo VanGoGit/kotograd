@@ -1,4 +1,4 @@
-extends "res://scripts/island/interiors.gd"
+extends "res://scripts/harbor/interiors.gd"
 ## Помещения набережной. Сетка и выход на остров общие с исходной версией.
 const Venues = preload("res://scripts/harbor/room_suites.gd")
 const Gesture = preload("res://scripts/harbor/room_gesture.gd")

@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "entries": [
+    [
+      "flowers",
+      20,
+      5,
+      0,
+      0,
+      0
+    ],
+    [
+      "house",
+      4,
+      6,
+      2,
+      1,
+      1
+    ]
+  ],
+  "cash": 3589,
+  "day": 8,
+  "hour": 3.75,
+  "tax": 0.0,
+  "people": {
+    "local0": {
+      "love": 4,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 2,
+      "wish": 0,
+      "quest_at": 1
+    },
+    "local1": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 1,
+      "quest_at": 0
+    },
+    "local2": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 2,
+      "quest_at": 0
+    },
+    "local3": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 3,
+      "quest_at": 0
+    },
+    "local4": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 4,
+      "quest_at": 0
+    },
+    "local5": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 5,
+      "quest_at": 0
+    },
+    "local6": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 6,
+      "quest_at": 0
+    },
+    "local7": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 7,
+      "quest_at": 0
+    },
+    "local8": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 8,
+      "quest_at": 0
+    },
+    "local9": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 0,
+      "quest_at": 0
+    },
+    "local10": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 1,
+      "quest_at": 0
+    },
+    "local11": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 2,
+      "quest_at": 0
+    },
+    "guest1": {
+      "love": 0,
+      "pet_day": 0,
+      "talk_day": 0,
+      "quest": 0,
+      "wish": 3,
+      "quest_at": 0,
+      "serial": 1,
+      "title": "Тиша",
+      "home": [
+        4,
+        4
+      ],
+      "address": [
+        4,
+        6
+      ],
+      "moving": true,
+      "pos": [
+        0.0,
+        58.0
+      ]
+    }
+  },
+  "queue": [
+    [
+      2,
+      "Маффин",
+      4,
+      4,
+      4,
+      6
+    ]
+  ],
+  "total": 2,
+  "locked": 0,
+  "outfit": 2,
+  "owned": [
+    0,
+    2
+  ],
+  "furniture": [
+    0
+  ],
+  "mayor": [
+    0.0,
+    5.0,
+    0.0
+  ],
+  "yaw": 0.0,
+  "pitch": 0.274,
+  "zoom": 5.85
+}

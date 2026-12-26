@@ -1,4 +1,4 @@
-extends "res://scripts/island/music.gd"
+extends "res://scripts/harbor/music.gd"
 ## Короткие отклики идут через «Звуки». У улицы своя громкость и один
 ## голос на весь квартал, сколько бы машин и жителей ни попало в кадр.
 const CLIPS := {

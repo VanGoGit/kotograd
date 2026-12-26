@@ -2,7 +2,7 @@ extends SceneTree
 ## Проверяем назначения для всего каталога и реальные взаимодействия в каждом типе комнаты.
 const Game = preload("res://scenes/harbor.tscn")
 const Monitor = preload("res://tests/harbor_life_test.gd").Monitor
-const Catalog = preload("res://scripts/island/catalog.gd")
+const Catalog = preload("res://scripts/harbor/building_types.gd")
 const Icons = preload("res://scripts/harbor/icons.gd")
 var errors := Monitor.new()
 var checks := 0

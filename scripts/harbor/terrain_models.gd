@@ -2,9 +2,9 @@ extends RefCounted
 ## Модели кварталов. Храним только сетки и материалы, чтобы копии, включая
 ## полупрозрачную модель для примерки, жили независимо друг от друга.
 
-const Catalog = preload("res://scripts/island/catalog.gd")
-const Props = preload("res://scripts/island/props.gd")
-const Shapes = Props.Shapes
+const Catalog = preload("res://scripts/harbor/building_types.gd")
+const Tiles = preload("res://scripts/harbor/terrain_tiles.gd")
+const Shapes = Tiles.Shapes
 const Roads = preload("res://scripts/harbor/terrain_roads.gd")
 const Studio = preload("res://scripts/harbor/studio.gd")
 const PALETTES := {
@@ -96,7 +96,7 @@ func model(kind: String, style: int) -> Node3D:
 	if not meshes.has(key):
 		meshes[key] = _studio(kind, style, key)
 	if meshes[key].is_empty():
-		var s := Props.new()
+		var s := Tiles.new()
 		# В каталоге форма рельефа и путей зависит от соседних клеток.
 		# Для миниатюры достаточно одного плоского участка.
 		var scale := Vector3.ONE

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Проверяем именно браузерный синтез. Файл настроек игрока не трогаем.
-class TestMusic extends "res://scripts/island/music.gd":
+class TestMusic extends "res://scripts/harbor/music.gd":
 	func _load_settings() -> void:
 		pass
 

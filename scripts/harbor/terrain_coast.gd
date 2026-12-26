@@ -1,7 +1,7 @@
 extends RefCounted
 ## Мелкие детали принадлежат земле. При застройке исчезают вместе с травой,
 ## а при освобождении участка возвращаются в прежние места.
-const Shapes = preload("res://scripts/island/shapes.gd")
+const Shapes = preload("res://scripts/harbor/shapes.gd")
 const Studio = preload("res://scripts/harbor/studio.gd")
 const D = preload("res://scripts/defs.gd")
 static var stamps := {}

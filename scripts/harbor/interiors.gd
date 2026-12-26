@@ -1,9 +1,11 @@
 extends Node3D
 ## Один интерьер за раз. Наряды и обстановка сохраняются независимо от сцены.
-const Cat = preload("res://scripts/island/cat.gd")
-const Room = preload("res://scripts/island/room_model.gd")
-const Catalog = preload("res://scripts/island/catalog.gd")
+const Cat = preload("res://scripts/harbor/people_actor.gd")
+const Room = preload("res://scripts/harbor/room_model.gd")
+const Catalog = preload("res://scripts/harbor/building_types.gd")
 const OUTFITS := Cat.OUTFITS
+const CLOTH_PRICES := [0,30,40,45,65]
+const FURNITURE_PRICES := [20,55,35,15,40]
 const FURNITURE := ["Ковёр", "Диван", "Стеллаж", "Фикус", "Глобус"]
 const ORIGIN := Vector3(512,0,0)
 const STEP := 0.2

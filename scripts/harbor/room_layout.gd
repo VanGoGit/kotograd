@@ -1,6 +1,5 @@
-extends "res://scripts/island/room_model.gd"
-## Kept separate from the activity recipes so the older island can use exactly
-## the same Blender models without an editor or per-building state.
+extends "res://scripts/harbor/room_model.gd"
+## Расстановка мебели и точки взаимодействия в помещениях набережной.
 const Plan = preload("res://scripts/harbor/room_plan.gd")
 var spots: Array[Dictionary] = []
 var plan := Plan.new()

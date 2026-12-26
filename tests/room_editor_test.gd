@@ -253,7 +253,7 @@ func _catalog() -> void:
 	check(edit.item().at.is_equal_approx(Vector2(-3,1.2)),"Use future purchase spot")
 	edit.finish(true)
 	g.shop(1,true)
-	check(1 in r.furniture and g.world.coins == coins-g.Civic.FURNITURE_PRICES[1],"Pay once after making space")
+	check(1 in r.furniture and g.world.coins == coins-g.rooms.FURNITURE_PRICES[1],"Pay once after making space")
 	check(r.decor.plan.pieces.has("+chair1") and r.decor.plan.pieces.sofa.moved() and r.decor.plan.problem()=="","Find free space for purchase")
 	r.leave()
 	var place := {"t":"cafe"}

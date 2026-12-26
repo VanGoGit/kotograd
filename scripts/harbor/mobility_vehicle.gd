@@ -1,6 +1,14 @@
-extends "res://scripts/island/vehicle_models.gd"
-## Посадка и вращение колёс общие с островной версией. У мэра свой открытый
-## салон, колёса и педали из Blender с отдельными осями вращения.
+extends Node3D
+## Транспорт мэра с отдельными осями колёс и педалей.
+const HONEY := Color("ffbe37")
+
+var kind: String
+var wheels: Array[Node3D] = []
+var wheel_radius := 0.177
+var rider: Node3D
+var seat := Vector3.ZERO
+var crank: Node3D
+var phase := 0.0
 const Models = preload("res://scripts/harbor/mobility_models.gd")
 const Actor = preload("res://scripts/harbor/people_actor.gd")
 
@@ -44,3 +52,22 @@ func passenger(coat: String, at: Vector3) -> void:
 	cat.position = at
 	rider = cat
 	pose(cat)
+
+
+func pose(cat: Node3D) -> void:
+	cat.tail.visible = kind=="bike"
+	for i in 2:
+		cat.arms[i].rotation.x = -1.27 if kind!="bus" else -0.5
+		cat.feet[i].rotation.x = 0.0
+		if kind=="bike":
+			cat.feet[i].rotation.x = -0.46+cos(phase)*(0.71 if i else -0.71)
+
+
+func roll(distance: float) -> void:
+	phase = fposmod(phase+distance/wheel_radius,TAU)
+	for w in wheels:
+		w.rotation.x = phase
+	if crank:
+		crank.rotation.x = phase
+	if rider and kind=="bike":
+		pose(rider)

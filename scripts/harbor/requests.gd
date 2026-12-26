@@ -181,7 +181,7 @@ func accept(c: Dictionary) -> void:
 			r.quest = DONE
 			r.love = mini(3,r.love+2)
 			world.coins += REWARD
-			# Как в Civic, нельзя получить и награду, и возврат за постройку.
+			# Нельзя получить и награду, и возврат за постройку.
 			# Более поздние несвязанные правки остаются в истории.
 			var id := str(c.id)
 			if completed_by.has(id):

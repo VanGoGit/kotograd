@@ -1,9 +1,8 @@
 extends RefCounted
 ## Модули улиц в метрах. Биты 1 / 2 / 4 / 8 ведут к +Z / +X / -Z / -X.
-const Props = preload("res://scripts/island/props.gd")
+const Tiles = preload("res://scripts/harbor/terrain_tiles.gd")
 const D = preload("res://scripts/defs.gd")
-const Attractions = preload("res://scripts/island/attractions.gd")
-const Shapes = Props.Shapes
+const Shapes = Tiles.Shapes
 const PAVING := ["road", "path", "blvd", "flamingotile", "pawtile", "highway", "rail", "crossing"]
 const DIRECTIONS := [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT]
 # Альфа хранит тип покрытия для terrain_street. Разметку рисуем без фактуры.
@@ -73,11 +72,11 @@ static func draw(m: Shapes, kind: String, road: int, rail: int, zebra: bool, bri
 		_sandstone(m, variant)
 		m.frame = Transform3D.IDENTITY
 	elif kind in ["blvd", "pawtile", "flamingotile"]:
-		var s := Props.new()
+		var s := Tiles.new()
 		s.m = m
 		var basis := Basis(UP, turn * PI * 0.5) * Basis.from_scale(Vector3(3.2, 1, 3.2))
 		m.frame = Transform3D(basis, Vector3.UP * 0.024)
-		Attractions.draw(s, kind, 0)
+		s.paving(kind)
 		m.frame = Transform3D.IDENTITY
 		if kind == "flamingotile":
 			for j in 4:

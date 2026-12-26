@@ -111,7 +111,7 @@ func _venue(_kind: String) -> void:
 func build(parent: Node3D, kind: String, furniture: Array[int]) -> void:
 	_root = parent
 	var accent := _accent(kind)
-	_material.shader = preload("res://scripts/island/room_finish.gdshader")
+	_material.shader = preload("res://scripts/harbor/room_finish.gdshader")
 	_material.set_shader_parameter("prints",preload("res://assets/room_prints.svg"))
 	_material.set_shader_parameter("accent",accent)
 	_shell(kind,accent)

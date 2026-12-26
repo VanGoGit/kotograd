@@ -1,7 +1,7 @@
 extends RefCounted
 ## Room tabs and decorator palette. Coordinates are in the HUD's logical pixels.
 const Icons = preload("res://scripts/harbor/icons.gd")
-const Catalog = preload("res://scripts/island/catalog.gd")
+const Catalog = preload("res://scripts/harbor/building_types.gd")
 const Plan = preload("res://scripts/harbor/room_plan.gd")
 const STRIP := ["kitchen","bath","wc","edit","wall","floor"]
 const DIRECTIONS := [Vector2.LEFT,Vector2.DOWN,Vector2.RIGHT,Vector2.UP]
