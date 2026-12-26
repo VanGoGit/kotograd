@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_disabled, cull_disabled;
 
 // The alpha byte is a motion key, never opacity. An entire beach fits
 // in the same opaque draw as the grasses and flowers of its chunk.
@@ -11,11 +11,14 @@ void vertex() {
 		VERTEX.x += 0.29 * sidestep;
 		VERTEX.y += 0.014 * abs(sin(beat * 15.0)) * (1.0 - abs(sidestep));
 	} else if (key < 0.20) {
-		VERTEX.x += 0.078 * sin(TIME * 2.1 + VERTEX.x * 1.12 + VERTEX.z * 0.94);
+		float breeze = TIME * 1.87 + VERTEX.x * .82 + VERTEX.z * .54;
+		float flex = smoothstep(.0,.145,key);
+		VERTEX.xz += vec2(.051*sin(breeze),.021*cos(breeze*1.35))*flex;
 	}
 }
 
 void fragment() {
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
 }

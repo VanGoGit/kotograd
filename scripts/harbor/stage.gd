@@ -55,7 +55,7 @@ func _ready() -> void:
 	world.add_child(cam)
 	world.saves = Archive.new(world)
 	world.saves.configure(storage)
-	var spr = preload("res://scripts/sprites.gd").new()
+	var spr = preload("res://scripts/harbor/icons.gd").new()
 	var loaded: bool = world.setup(spr,music,ui,cam)
 	world.set_process(false)
 	world.set_process_unhandled_input(false)
@@ -145,7 +145,7 @@ func restart(path := "res://scenes/harbor.tscn") -> void:
 
 
 func at(wp: Vector2) -> Vector3:
-	return Vector3(wp.x*0.2,terrain.height_at(wp),wp.y*0.2)
+	return Vector3(wp.x*0.2,terrain.height_at(wp)+terrain.walk.rise(wp),wp.y*0.2)
 
 
 func pixel(p: Vector3) -> Vector2:
@@ -162,19 +162,19 @@ func index(p: Vector3) -> int:
 
 
 func walkable(p: Vector3) -> bool:
-	var i := index(p)
-	return i >= 0 and world.walkable_idx(i)
+	return terrain.walk.clear(Vector2(p.x,p.z))
 
 
 func nearest(p: Vector3) -> Vector3:
-	if walkable(p):
-		return at(pixel(p))
+	var close: Vector2 = terrain.walk.free_point(Vector2(p.x,p.z))
+	if close.is_finite():
+		return at(close*5.0)
 	var best := INF
 	var id := -1
 	var tile_pos := pixel(p)/D.T-Vector2(0.5,0.5)
 	for i in W*H:
 		var distance := tile_pos.distance_squared_to(Vector2(i%W,i/W))
-		if distance < best and world.walkable_idx(i):
+		if distance < best and world.walkable_idx(i) and walkable(cell(i)):
 			best = distance
 			id = i
 	return cell(id if id >= 0 else (H/2)*W+W/2)
@@ -182,11 +182,15 @@ func nearest(p: Vector3) -> Vector3:
 
 func after_edit() -> void:
 	requests.check()
+	terrain.sync(0)
 	if activity.kind != "" and world.cats_ai.spot_kind(world.cats_ai.mayor_spot) != activity.kind:
 		activity.stop()
-	if not rooms.active and mobility.mode == "" and not walkable(mayor.position):
+	_clear_footing()
+
+
+func _clear_footing() -> void:
+	if not rooms.active and mobility.mode == "" and mayor.resting == "" and not walkable(mayor.position):
 		mayor.position = nearest(mayor.position)
-	terrain.sync(0)
 
 
 func project(screen: Vector2) -> int:
@@ -217,19 +221,7 @@ func lighting_setup() -> void:
 	sun.directional_shadow_max_distance = 55
 	sun.shadow_bias = 0.05
 	add_child(sun)
-	var lines := MeshInstance3D.new()
-	var frame := QuadMesh.new()
-	frame.size = Vector2(2, 2)
-	lines.mesh = frame
-	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lines.ignore_occlusion_culling = true
-	lines.extra_cull_margin = 2.0
-	lines.position.z = -1.0
-	var pen := ShaderMaterial.new()
-	pen.shader = preload("res://scripts/harbor/outlines.gdshader")
-	pen.render_priority = -100
-	lines.material_override = pen
-	camera.add_child(lines)
+	Cat.Studio.outline(camera)
 	lighting()
 
 
@@ -393,18 +385,27 @@ func move(dt: float) -> void:
 	var old := mayor.position
 	if activity.update(dt):
 		if mayor.resting == "":
-			var approach: Vector3 = people.space.slide(old,Vector3(mayor.position.x,old.y,mayor.position.z),0.0)
+			var approach: Vector3 = people.space.slide(old,Vector3(mayor.position.x,old.y,mayor.position.z),0.0,world.cats_ai.mayor_spot)
 			mayor.position = at(pixel(approach))
 		return
 	var dist := dt * (8.5 if Input.is_physical_key_pressed(KEY_SHIFT) else 5.2)
 	if not route.is_empty():
-		var tile: Vector2i = route.front()
-		var to := cell(tile.y*W+tile.x)
-		if not walkable(to):
+		# Уточняем только текущий шаг городского маршрута. Центр клетки
+		# может оказаться под горкой, посреди стола или на месте фонаря.
+		if route.front() is Vector2i:
+			var tile: Vector2i = route.pop_front()
+			var leg: Array = terrain.walk.leg(old,tile)
+			if leg.is_empty():
+				route.clear()
+			else:
+				for n in range(leg.size()-1,-1,-1):
+					route.push_front(leg[n])
+		if route.is_empty() or not walkable(route.front()):
 			activity.stop()
 			route.clear()
 			destination = -1
 		else:
+			var to: Vector3 = route.front()
 			to.y = old.y
 			var ahead := clampf(old.distance_to(to)-dist,0,people.space.LOOKAHEAD)
 			mayor.position = people.space.slide(old,old.move_toward(to,dist),ahead)
@@ -415,17 +416,14 @@ func move(dt: float) -> void:
 		destination = -1
 		return
 	else:
-		for shift in [Vector3(input.x,0,0),Vector3(0,0,input.z)]:
-			if walkable(mayor.position+shift*dist):
-				mayor.position += shift*dist
-		mayor.position = people.space.slide(old,mayor.position)
+		mayor.position = people.space.slide(old,old+input*dist)
 	if jump > 0 or jump_speed > 0:
 		jump_speed -= 20*dt
 		jump = maxf(0,jump+jump_speed*dt)
 		if jump == 0:
 			music.play("paws",1.0,-12.0)
 	var v := mayor.position-old
-	mayor.position.y = terrain.height_at(pixel(mayor.position))+jump
+	mayor.position.y = at(pixel(mayor.position)).y+jump
 	if v.length_squared() > 0.00001:
 		mayor.rotation.y = lerp_angle(mayor.rotation.y,atan2(v.x,v.z),1-exp(-dt*15))
 	mayor.animate(dt,v.length()/maxf(0.001,dt))
@@ -444,7 +442,10 @@ func _process(delta: float) -> void:
 	mobility.sync(dt if world.speed > 0 else 0.0)
 	position_camera(dt)
 	lighting()
+	var flags: Vector2 = terrain.walk.flags
 	terrain.sync(dt)
+	if flags != terrain.walk.flags and terrain.walk.flags.is_finite():
+		_clear_footing()
 	people.sync(dt)
 	music.listen(self,dt)
 	controls.tick(dt)

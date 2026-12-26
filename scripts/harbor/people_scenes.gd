@@ -57,7 +57,7 @@ func _stock() -> void:
 		if n == 0 or o.build > 0.0:
 			continue
 		var p: Vector3 = terrain.position_of(o.i) if terrain else stage.cell(o.i)
-		if p.distance_squared_to(stage.focus) > 44*44 or (terrain and terrain.hidden.has(o.i)):
+		if p.distance_squared_to(stage.focus) > 44*44:
 			continue
 		seen[o.i] = true
 		var key: String = o.t+str(n)
@@ -87,15 +87,14 @@ func _refresh() -> void:
 	var terrain = stage.get("terrain")
 	for o in places:
 		var i: int = o.i
-		if terrain and terrain.hidden.has(i):
-			continue
 		var point: Vector3 = stage.cell(i)
 		if point.distance_squared_to(stage.focus) > 36*36:
 			continue
 		var kind: String = "builder" if o.build > 0.0 else o.t
 		if kind != "builder" and not kind in Drawer.SCENES:
 			continue
-		if kind != "builder" and not world.drawer._scene_on(o,hour):
+		var active: bool = kind == "builder" or world.drawer._scene_on(o,hour)
+		if not active and kind != "playground":
 			continue
 		if kind == "umbrella" and (hour < 9 or hour > 18):
 			continue
@@ -122,7 +121,9 @@ func _refresh() -> void:
 					break
 			if not wet:
 				continue
-		if not stage.camera.is_position_in_frustum(point+Vector3.UP*0.68):
+		# Вблизи игроки остаются на площадке, даже когда её центр
+		# уже за краем кадра. Их места нужны и для обхода со спины.
+		if point.distance_squared_to(stage.focus) > 7*7 and not stage.camera.is_position_in_frustum(point+Vector3.UP*0.68):
 			continue
 		seen[i] = true
 		if nearby.has(i) and nearby[i].kind != kind:
@@ -130,13 +131,33 @@ func _refresh() -> void:
 			nearby.erase(i)
 		if not nearby.has(i):
 			nearby[i] = _make(o,kind)
+			if kind in ["tennis","volleyball"]:
+				nearby[i].node.hide()
+		if kind == "playground":
+			# Стойки и сиденье остаются на месте, когда котёнок уходит домой.
+			nearby[i].cast[0].visible = active
 		var node: Node3D = nearby[i].node
 		node.position = point
 		node.rotation.y = yaw
+		if not node.visible:
+			# В начале игрового дня мэр мог уже стоять на месте подачи.
+			# Ждём свободного места только до первого розыгрыша.
+			node.visible = _can_start(nearby[i].cast)
 	for i in nearby.keys():
 		if not seen.has(i):
 			nearby[i].node.free()
 			nearby.erase(i)
+
+
+func _can_start(players: Array) -> bool:
+	var mayor = stage.get("mayor")
+	if mayor and mayor.visible:
+		const GAP := preload("res://scripts/harbor/personal_space.gd").GAP
+		for player in players:
+			var d: Vector3 = player.global_position-mayor.global_position
+			if Vector2(d.x,d.z).length_squared() < GAP*GAP:
+				return false
+	return true
 
 
 func _person(scene: Dictionary, outfit: String, p: Vector3, yaw: float, coat := "") -> Cat:
@@ -246,6 +267,9 @@ func _animate(s: Dictionary, t: float) -> void:
 			a.rotation.z = s.board.rotation.z
 			a.pose(t)
 		"playground":
+			if not a.visible:
+				s.swing.rotation.x = 0
+				return
 			s.swing.rotation.x = sin(t*2.2)*0.607
 			a.pose(t,false,true)
 			for i in 2:

@@ -44,7 +44,9 @@ func sync(delta: float) -> void:
 	_aircraft()
 	_boats()
 	if mode == "boat":
-		_batch.draw("foam", _driver.transform.scaled_local(Vector3.ONE * 1.15))
+		var wake := Transform3D(Basis(Vector3.UP, _driver.rotation.y), _driver.position)
+		wake.origin.y = SEA + .049
+		_batch.draw("foam", wake.scaled_local(Vector3.ONE * 1.15))
 	_ferry_tick(delta)
 	_batch.flush()
 

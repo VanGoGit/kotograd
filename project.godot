@@ -13,7 +13,7 @@ config_version=5
 config/name="Котоград"
 config/description="Постройте приморский город и познакомьтесь с его жителями вместе с мэром Персиком."
 run/main_scene="res://scenes/harbor.tscn"
-config/features=PackedStringArray("4.7")
+config/features=PackedStringArray("4.8")
 boot_splash/bg_color=Color(0.18, 0.09, 0.25, 1)
 boot_splash/stretch_mode=0
 boot_splash/use_filter=false
@@ -32,11 +32,11 @@ locale/fallback="ru"
 
 [rendering]
 
+textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-anti_aliasing/quality/msaa_3d=1
 lights_and_shadows/directional_shadow/size=2048
-textures/canvas_textures/default_texture_filter=0
+anti_aliasing/quality/msaa_3d=1
 environment/defaults/default_clear_color=Color(0.4235, 0.7569, 0.8784, 1)
 2d/snap/snap_2d_transforms_to_pixel=true
 2d/snap/snap_2d_vertices_to_pixel=true

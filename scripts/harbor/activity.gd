@@ -84,8 +84,7 @@ func stop() -> void:
 		var before: Vector3 = g.mayor.position
 		if i >= 0:
 			var front: Vector3 = g.mayor.position+Vector3.BACK.rotated(Vector3.UP,g.terrain.rotation_at(i))*0.72
-			if g.walkable(front):
-				g.mayor.position = front
+			g.mayor.position = g.nearest(front)
 		g.mayor.stand()
 		g.mayor.animate(0,0)
 		g.mayor.position.y = g.terrain.height_at(g.pixel(g.mayor.position))

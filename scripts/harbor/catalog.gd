@@ -5,6 +5,7 @@ const D = preload("res://scripts/defs.gd")
 const Models = preload("res://scripts/harbor/terrain_models.gd")
 const Coast = preload("res://scripts/harbor/theme.gd")
 const Hud = preload("res://scripts/harbor/hud.gd")
+const Icons = preload("res://scripts/harbor/icons.gd")
 const Sunset = preload("res://scripts/harbor/sunset.gd")
 const AUBERGINE := Hud.AUBERGINE
 const BERRY := Hud.BERRY
@@ -164,8 +165,8 @@ func _scroll(height: float) -> ScrollContainer:
 
 func _icon(kind: String, width: float) -> TextureRect:
 	var rect := TextureRect.new()
-	rect.texture = ui.spr.tool_texture(kind)
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.texture = Icons.tool(kind)
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.custom_minimum_size = Vector2.ONE * width
@@ -203,8 +204,8 @@ func open(k: int) -> void:
 	query.text_submitted.connect(_submit)
 	controls.add_child(query)
 	var remove: Button = ui._btn("" if narrow else ui.l("Снести","Remove"), ui.choose.bind("bulldoze"), ui._tooltip("bulldoze"))
-	remove.icon = ui.spr.tool_texture("bulldoze")
-	remove.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	remove.icon = Icons.tool("bulldoze")
+	remove.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	remove.expand_icon = true
 	remove.add_theme_constant_override("icon_max_width", 22)
 	remove.add_theme_font_size_override("font_size", 13)
@@ -294,8 +295,8 @@ func _navigation(body: BoxContainer) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(0, 34)
 		b.add_theme_font_size_override("font_size", 14)
-		b.icon = ui.spr.tool_texture(tab.icon)
-		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		b.icon = Icons.tool(tab.icon)
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width", 22)
 		b.clip_text = true

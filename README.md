@@ -23,7 +23,9 @@
 
 Клавиша **E** выполняет действие рядом с предметом. Нажмите её повторно или начните идти, чтобы встать. Кнопка **На улицу** работает и во время занятия. **Esc** сначала отменяет занятие, затем выводит из здания.
 
-На улице мэр и прохожие обходят друг друга. Для широких тротуаров оставьте свободное место вдоль дороги. При застройке тротуар у здания сузится автоматически. У пешеходных дорожек появляются полосатые переходы.
+На улице котики уступают друг другу дорогу. На корт можно зайти и обойти сетку, а на детской площадке пройти между горкой и качелями. Если дом или горка заслоняют Персика, его видно по золотистому силуэту.
+
+Для широких тротуаров оставьте свободное место вдоль дороги. При застройке тротуар у здания сузится автоматически. У пешеходных дорожек появляются полосатые переходы.
 
 ### Как посидеть с котиком
 
@@ -85,7 +87,7 @@
 ```powershell
 New-Item -ItemType Directory -Force build/3d
 godot --headless --path . --import
-foreach ($test in 'island','city3d','interiors','transport','scenery','maps','music','soundscape','catalog','terrain','streets','atlas','people','face','activity','resident_ai','personal_space','rooms','strategy','requests','mobility','legacy','harbor','harbor_life') {
+foreach ($test in 'island','city3d','interiors','transport','scenery','maps','music','soundscape','catalog','terrain','streets','atlas','people','face','activity','resident_ai','personal_space','walk_space','rooms','strategy','requests','mobility','legacy','harbor','harbor_life') {
 	godot --headless --path . -s "res://tests/${test}_test.gd"
 	if ($LASTEXITCODE) { throw $test }
 }

@@ -225,7 +225,7 @@ func move(direction: Vector3, delta: float) -> void:
 		_mayor.rotation.y = lerp_angle(_mayor.rotation.y,spot.yaw,1-exp(-11*delta))
 		_mayor.pose(_mayor.clock+delta,false,false,false,action=="dance")
 	_elapsed += delta
-	_gesture.play(_mayor,action,_elapsed,_game.world.spr.hand_props)
+	_gesture.play(_mayor,action,_elapsed)
 	if (action == "globe" and _elapsed >= 1.2) or (action == "water_plant" and _elapsed >= 3.2):
 		cancel()
 		_mayor.celebrate()

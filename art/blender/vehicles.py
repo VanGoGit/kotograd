@@ -94,6 +94,14 @@ def driver(m):
     m.tube((0, -.51, .557), (0, -.51, .574), .046, GOLD, n=6)
 
 
+def lens(m, center, size, color):
+    """Same softened corners on the unlit glass and its night insert."""
+    w, h, d = (v*.5 for v in size)
+    r = h*.47
+    m.prism([(-w,-h+r),(-w+r,-h),(w-r,-h),(w,-h+r),
+             (w,h-r),(w-r,h),(-w+r,h),(-w,h-r)],-d,d,color,center=center)
+
+
 def chassis(m, long, belt, ride=False):
     # Night headlights, stop signals and strobes are separate animated draws.
     length, axle = (1.025, .656) if long else (.795, .497)
@@ -110,8 +118,11 @@ def chassis(m, long, belt, ride=False):
             stripe(m, s*.414, .26, 0, .027, 2*axle, MILK)
     for s in SIDES:
         m.box((0, .222, length*s), (.686, .071, .06), STEEL)
-        m.box((s*.29, .339, length), (.158, .098, .032), MILK)
-        m.box((s*.29, .339, -length), (.158, .098, .032), RED)
+        for end, glass in ((1, MILK), (-1, RED)):
+            lens(m, (s*.29, .339, end*length), (.175, .113, .034), INK)
+            lens(m, (s*.29, .339, end*(length+.018)), (.15, .091, .009), glass)
+            m.box((s*.29, .36, end*(length+.024)), (.097, .013, .004),
+                  'ffffff' if end == 1 else 'ffb172')
     m.box((0, .326, length), (.271, .086, .022), INK)
     m.box((0, .338, length+.014), (.194, .021, .01), STEEL)
     m.box((0, .329, -length), (.153, .069, .023), MILK)

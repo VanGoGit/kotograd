@@ -46,7 +46,7 @@ func _object(cat, action: String) -> void:
 			prop = _attach(cat.body,action)
 
 
-func play(cat, action: String, time: float, items: Dictionary) -> void:
+func play(cat, action: String, time: float) -> void:
 	var k := smoothstep(0,0.3,time)
 	var beat := sin(time*3.1)
 	var sip := smoothstep(0.32,0.96,sin(time*2.43))*k
@@ -90,7 +90,7 @@ func play(cat, action: String, time: float, items: Dictionary) -> void:
 			cat.grip(1,prop.position+Vector3(.168,.104,-.055))
 			cat.arms[0].rotation.x = -0.59-0.57*sip
 		_:
-			if not items.has(action) and action != "hammer":
+			if not Studio.mesh("prop_"+action):
 				return
 			cat.carry(action)
 			if action in ["hammer","balloon","music"]:

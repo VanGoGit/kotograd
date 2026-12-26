@@ -35,12 +35,16 @@ var _groups := {}
 var _drivers := {}
 var _paint := Studio.painted()
 var _light := StandardMaterial3D.new()
+var _lamps := ShaderMaterial.new()
+var _wake := ShaderMaterial.new()
 
 
 func _init(parent: Node3D) -> void:
 	_parent = parent
 	_light.vertex_color_use_as_albedo = true
 	_light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_lamps.shader = preload("res://scripts/harbor/lamps.gdshader")
+	_wake.shader = preload("res://scripts/harbor/wake.gdshader")
 
 
 func _register(key: String, mesh: Mesh, material: Material, shadow := true) -> Group:
@@ -63,8 +67,12 @@ func draw(kind: String, pose: Transform3D, paint := Color.WHITE, tint := Color.W
 	var key := kind if paint == Color.WHITE else kind + paint.to_html(false)
 	var group: Group = _groups.get(key)
 	if group == null:
-		var glow := kind.begins_with("light")
-		group = _register(key, Models.make(kind, paint), _light if glow else _paint, not glow and kind != "foam")
+		var material: Material = _paint
+		match kind:
+			"foam": material = _wake
+			"light", "light_pair": material = _lamps
+			"light_signal": material = _light
+		group = _register(key, Models.make(kind, paint), material, material == _paint)
 	group.add(pose, tint)
 
 

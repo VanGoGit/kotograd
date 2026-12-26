@@ -16,6 +16,7 @@ var held: MeshInstance3D
 var cache: Dictionary
 var prop := ""
 var heading := 0.0
+var corner := Vector2.INF
 var _cheer_left := 0.0
 var resting := ""
 var settle := 0.0
@@ -25,9 +26,13 @@ var _off_start := Vector3.ZERO
 
 func setup(coat: String, jacket: Color, mayor := false) -> void:
 	# У мэра свои лацканы, бабочка, запонки и набор костюмов из островной версии.
-	_rig({})
+	dress({},coat,jacket,0 if mayor else -1)
+
+
+func dress(shared: Dictionary, coat: String, jacket: Color, style: int) -> void:
+	_rig(shared)
 	_coat(coat,false)
-	_dress(jacket,0 if mayor else -1)
+	_dress(jacket,style)
 
 
 func set_coat(coat: String) -> void:

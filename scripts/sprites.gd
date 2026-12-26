@@ -1503,6 +1503,15 @@ const PAIR_LOOKS := {
 }
 
 
+## Одинаковые правила объединения домов без загрузки рисунков в 3D.
+static func pair_look(key: String) -> Dictionary:
+	var d: Dictionary = D.DEFS.get(key,{})
+	if int(d.get("size",1)) != 1 or not (d.has("cap") or d.has("jobs")):
+		return {}
+	var look: Dictionary = PAIR_LOOKS.get(key,d.get("look",{}))
+	return {} if look.get("extra",[]).has("trailer") else look
+
+
 func _make_generated() -> void:
 	var make := func(w: int, h: int): return Painter.new(w, h)
 	for key in D.DEFS:
@@ -1516,11 +1525,8 @@ func _make_generated() -> void:
 		windows[key] = p.wins
 	# широкие «парные» версии маленьких домов, магазинов и служб
 	for key in D.DEFS:
-		var d: Dictionary = D.DEFS[key]
-		if int(d.get("size", 1)) != 1 or not (d.has("cap") or d.has("jobs")):
-			continue
-		var look: Dictionary = PAIR_LOOKS.get(key, d.get("look", {}))
-		if look.is_empty() or look.get("extra", []).has("trailer"):
+		var look := pair_look(key)
+		if look.is_empty():
 			continue
 		var p = BG.build(look, 2, make)
 		outline(p.img)

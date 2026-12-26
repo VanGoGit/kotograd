@@ -131,18 +131,61 @@ def plants(kit):
                         point(.18,.21,-.043*s),point(.18,.21,.043*s)],color)
                 m.face([point(.18,.21,.043*s),point(.18,.21,-.043*s),tip],LIME if j%3 else color)
                 m.tag(len(m.vertices)-1,36)
-    for j in range(2):
+    # Each tuft is copied into the existing patch of land. Keep these
+    # especially light, including the back faces on the upturned petals.
+    for j in range(3):
+        tuft(kit('out_grass_'+str(j)), j)
         m = kit('out_bloom_'+str(j))
-        for i in range(4+j):
-            a = i*2.4
-            x,z = sin(a)*(.16+.064*i),cos(a)*(.16+.064*i)
-            y = .149+.069*cos(i+j)
-            face = [(x-.074,0,z),(x+.074,0,z),(x,y,z)]
-            m.face(face,LEAF)
-            m.face(face[::-1],LEAF)
-            r = .085+.038*sin(i*5.2)
-            m.face([(x-r,y,z),(x,y,z+r),(x+r,y,z),(x,y,z-r)],('feebac','ef8b79')[j])
-            m.face([(x-r*.48,y,z),(x,y+.061,z),(x+r*.48,y,z+r*.3)],OCHRE)
+        tuft(m, j % 2)
+        for i in range(2):
+            blossom(m, .137 if i else -.095, .08 if i else -.12,
+                    .231 if i else .32, (j+i)%3, 1.1*j+i*2.4)
+
+
+def tuft(m, variety):
+    a, b, c = (('39755b','68a454','a0c95d'), ('388256','6fac63','b4d578'),
+               ('99833c','c7a041','efd168'))[variety]
+    for j in range(5):
+        angle = j*2.399 + variety
+        h = .192+.052*sin(2.86*j+variety)
+        reach = .173+.072*cos(angle)
+        def leaf(d, y, w):
+            return (d*cos(angle)+w*sin(angle), y, d*sin(angle)-w*cos(angle))
+        base = leaf(.041,-.027,0.)
+        mid = leaf(reach*.56,h*.58,0.)
+        tip = leaf(reach,h,0.)
+        for s in (-1, 1):
+            edge = leaf(reach*.53,h*.49,s*.042)
+            # A fold of lighter paint reaches the tip. Wind moves the tip
+            # more than the centre, and the buried base never slides.
+            m.face([base,edge,mid], a if s < 0 else b)
+            m.tag(len(m.colors)-2, 20)
+            m.face([mid,edge,tip], b if s < 0 else c)
+            m.tag(len(m.colors)-3, 20)
+            m.tag(len(m.colors)-1, 36)
+
+
+def blossom(m, x, z, h, kind, phase):
+    # Cream daisies, orange poppies and coral beach primroses.
+    dark, light, center = [('ffd78d','fff9e2','f6a82a'),('ff8129','ffbc39','bb4729'),
+                           ('e7514a','ff8c79','ffd567')][kind]
+    n = (7, 4, 5)[kind]
+    root = (x*.54, -.022, z*.55)
+    def pt(a,r,y):
+        return (x+cos(a)*r,h+sin(a+.55)*r*.37+y,z+sin(a)*r)
+    start = len(m.colors)
+    m.tube(root,(x,h,z),.012,LEAF,.009,3)
+    # The upper ring of the stem shares its wind weight with the petals.
+    m.tag(start+3,36)
+    for i in range(n):
+        a = i*tau/n+phase
+        delta = 2.67/n
+        reach = (.109 if kind == 0 else .094)+.007*cos(a*3)
+        lip = .048 if kind == 1 else .018
+        left, right = pt(a-delta,reach*.74,lip*.8), pt(a+delta,reach*.74,lip*.8)
+        m.face([(x,h,z),right,pt(a,reach,lip),left], light if i%2 else dark)
+    m.tube((x,h-.017,z),(x,h+.036,z),.041,center,.026,5)
+    m.tag(start+3,36)
 
 
 def build(kit):

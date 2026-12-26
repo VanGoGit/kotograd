@@ -23,6 +23,9 @@ var _departure := 0.0
 var _rise := 0.0
 var _local_build := 0.0
 var _last_seat := Vector3.INF
+var _room := WALK
+var _last_center := Vector3.ZERO
+var _last_heading := 0.0
 
 
 func _init(stage) -> void:
@@ -133,6 +136,32 @@ func drag(p: Vector2, offset: Vector2) -> void:
 	pan(_on_plane(p-offset,g.focus.y)-_on_plane(p,g.focus.y))
 
 
+func _wall_distance(center: Vector3, dir: Vector3, distance: float, dt: float) -> float:
+	var probe := maxf(WALK,distance)
+	var limit: float = g.terrain.camera_reach(center,dir,probe)
+	var travel := center-_last_center
+	var turn := angle_difference(_last_heading,heading)
+	_last_center = center
+	_last_heading = heading
+	if dt <= 0.0 or g.overview or (distance > WALK and span != target_span()):
+		_room = limit
+		return limit
+	# Начинаем приближение перед углом дома. Проверяем, где окажется
+	# камера при том же шаге и повороте в ближайшие 0,4 секунды.
+	var target := limit
+	travel.y = 0
+	if travel.length_squared() < 2.25 and (not travel.is_zero_approx() or not is_zero_approx(turn)):
+		var velocity := (travel/dt).limit_length(7.0)
+		var spin := clampf(turn/dt,-1.7,1.7)
+		for t in [0.14,0.28,0.42]:
+			var next := dir.rotated(Vector3.UP,t*spin)
+			target = minf(target,g.terrain.camera_reach(center+velocity*t,next,probe))
+	var speed := 15.0 if target < _room else 9.0
+	var eased := lerpf(_room,target,1.0-exp(-12.0*dt))
+	_room = minf(limit,move_toward(_room,eased,speed*dt))
+	return _room
+
+
 func frame(dt: float, subject: Vector3, close: float) -> void:
 	var cam: Camera3D = g.camera
 	var mix := 1.0 if dt == 0 else 1.0-exp(-12.0*dt)
@@ -180,12 +209,23 @@ func frame(dt: float, subject: Vector3, close: float) -> void:
 	g.env.fog_density = 0.34*(1-smoothstep(12,56,span))
 	var center := _center+Vector3.UP*lift
 	var dir := Vector3(0,sin(angle),cos(angle)).rotated(Vector3.UP,heading)
-	cam.position = center+dir*distance
+	# У стены поднимаем камеру, сохраняя выбранные игроком zoom и pitch.
+	var arm := distance
+	var rise := 0.0
+	if aerial < 1.0 and _local_build < 0.999:
+		arm = minf(distance,_wall_distance(center,dir,distance,dt))
+		# В тесном месте при отдалении сначала поднимаемся над крышей.
+		var climb := maxf(0.0,distance-maxf(WALK,arm))
+		var tight := maxf(0.0,1.0-arm/minf(NEAREST,distance))
+		rise = maxf(3.1*tight+climb,(distance-arm)*dir.y)
+	else:
+		_room = distance
+	cam.position = center+dir*arm+Vector3.UP*rise
 	if angle < 0.9 and g.started:
-		var steps := ceili(distance / 1.1)
+		var steps := ceili(arm / 1.1)
 		for j in range(1, steps+1):
 			var t := float(j) / steps
-			var p := center + dir * (distance*t)
+			var p := center + dir * (arm*t)
 			var above: float = g.terrain.height_at(g.pixel(p)) + 0.38
 			if above > p.y:
 				cam.position.y = maxf(cam.position.y, center.y + (above-center.y) / t)

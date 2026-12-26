@@ -3,6 +3,7 @@ extends SceneTree
 const Game = preload("res://scenes/harbor.tscn")
 const Monitor = preload("res://tests/harbor_life_test.gd").Monitor
 const Catalog = preload("res://scripts/island/catalog.gd")
+const Icons = preload("res://scripts/harbor/icons.gd")
 var errors := Monitor.new()
 var checks := 0
 var g
@@ -60,6 +61,7 @@ func _run() -> void:
 			for i in r.decor.spots.size():
 				var s: Dictionary = r.decor.spots[i]
 				var title: String = kind+" "+s.ru
+				check(Icons.activity(s) != null,"Missing activity icon "+title)
 				if s.approach != Vector2i((s.front/r.STEP).round()):
 					print("Adjusted approach ",title," ",s.front," -> ",Vector2(s.approach)*r.STEP)
 				check(not r._grid.is_point_solid(s.approach),"Walkable "+title)

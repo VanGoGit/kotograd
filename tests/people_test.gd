@@ -81,6 +81,30 @@ func _check_wardrobe(actor: Cat, cache: Dictionary) -> void:
 	actor.carry("")
 
 
+func _check_flight(stage: Stage, world: World, fx) -> void:
+	var old: Array = world.parts.duplicate()
+	world.parts.clear()
+	for key in ["gull","bfly","balloon"]:
+		world.add_p({"type":key,"x":stage.focus.x*5,"y":stage.focus.z*5,"vx":1.5,
+				"vy":.5,"ph":.25,"life":4.0,"col":"ffb877"})
+	fx.begin()
+	fx.finish()
+	for key in ["gull","bfly","balloon"]:
+		var group = fx.flight.groups.get(key)
+		_check(group != null,"Missing flying model "+key)
+		if not group:
+			continue
+		var mm: MultiMesh = group.mesh
+		_check(mm.use_colors and mm.use_custom_data and mm.visible_instance_count == 1,"Flying paint and phase "+key)
+		_check(mm.mesh == Cat.Studio.mesh(fx.Flight.MODELS[key]),"Shared Blender model "+key)
+	world.parts.clear()
+	fx.begin()
+	fx.finish()
+	for group in fx.flight.groups.values():
+		_check(group.mesh.visible_instance_count == 0,"Expired flight slot")
+	world.parts.append_array(old)
+
+
 func _check_celebration(stage: Stage, world: World, mayor: Cat) -> void:
 	stage.world = world
 	stage.mayor = mayor
@@ -151,6 +175,7 @@ func _run() -> void:
 	stage.camera.position = stage.focus+Vector3(0,8,11)
 	stage.camera.look_at(stage.focus)
 	stage.camera.make_current()
+	_check_flight(stage,world,people.effects)
 	people.sync(0.1)
 	var model: Cat = people.actor(c)
 	_check(model != null and model.position.is_equal_approx(stage.focus),"Cat world projection")
@@ -160,6 +185,7 @@ func _run() -> void:
 	_check(model.eyes.scale.y > 1.0 and model.eyes.scale.y < 1.12,"Small bounce with each step")
 	_check(is_same(people.pick(stage.camera.unproject_position(model.position+Vector3.UP*0.68)),c),"Pick exact dictionary")
 	_check(people.effects.used > 0,"Wish bubble")
+	_check(people.effects._wish(c.wish).get_width() == 96,"Smooth wish bubble")
 	_check(people.effects.shadows.multimesh.visible_instance_count == 1,"Contact shadows")
 	world.ui.zen = true
 	people.sync(0.1)

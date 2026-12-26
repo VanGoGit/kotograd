@@ -2,6 +2,7 @@ extends Control
 ## Waterfront signs. All geometry and input use the same local coordinates,
 ## including when the UI is scaled down for a phone.
 const D = preload("res://scripts/defs.gd")
+const Icons = preload("res://scripts/harbor/icons.gd")
 const Lettering = preload("res://scripts/harbor/lettering.gd")
 const Sunset = preload("res://scripts/harbor/sunset.gd")
 const AUBERGINE := Color("281940")
@@ -459,7 +460,7 @@ func _construction(yy: float, map_button: Array) -> Array:
 	if w.tool in TOOLS:
 		_tool_icon(TOOLS.find(w.tool),Vector2(r.position.x+23,cy),26)
 	else:
-		art(ui.spr.tool_texture(w.tool),Vector2(r.position.x+23,cy),25)
+		art(Icons.tool(w.tool),Vector2(r.position.x+23,cy),25)
 	var x := r.position.x+42
 	var right := r.end.x-12
 	var extra := error if not ok else (str(int(cost)) if cost > 0 else "")

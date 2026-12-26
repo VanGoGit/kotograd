@@ -97,6 +97,9 @@ func _run() -> void:
 						_check(c.get("cloth", "") == previous, "недоступный фасон пропущен")
 						continue
 					var frames: Dictionary = w.spr.cat_set(c.color, w.cats_ai.own_outfit_key(c))
+					var expected: Image = w.spr.scaled(frames.stand[0], 4).get_image()
+					var actual: Image = ui._portrait(c.color, w.cats_ai.own_outfit_key(c), 4).get_image()
+					_check(actual.get_data() == expected.get_data(), id + " — портрет совпадает с первым кадром")
 					_check(frames.walkA[0].get_image().get_data() != frames.walkB[0].get_image().get_data(), id + " — два кадра шага")
 				ui._toggle_fitting_walk()
 				ui._toggle_fitting_walk()

@@ -67,6 +67,7 @@ func _plant(x: float, z: float) -> void:
 func _sofa(x: float, z: float, tint: Color) -> void:
 	super(x,z,tint)
 	_seat(Vector3(x,0.526,z+0.206),0,Vector2(x,z+1.01),"Сесть на диван","Sit on the sofa","sit",2.24)
+	spots.back().model = "sofa"
 
 
 func _shelves(x: float, z: float) -> void:
@@ -86,6 +87,7 @@ func _hall(furniture: Array[int]) -> void:
 	obstacles[0] = Rect2(-1.5,-1.55,3,1.1)
 	_block(0,-1.91,0.96,0.77)
 	_seat(Vector3(0,0.644,-1.81),0,Vector2(1,-2.14),"Сесть в кресло мэра","Take the mayor's seat","work",1.01)
+	spots.back().model = "mayor_seat"
 	_activity("city","Посмотреть отчёт","View city report",Vector3(0,0.52,-0.98),
 			Vector3(3,1.07,1.08),Vector2(0,0.08))
 	_activity("cup","Выпить кофе","Have coffee",Vector3(0.89,1.13,-1),Vector3(0.54,0.4,0.52),Vector2(1,0.12),-0.39)
@@ -129,6 +131,7 @@ func _cafe() -> void:
 			var z: float = 0.643+end
 			_seat(Vector3(x,0.508,z),0.34*end*side+(PI if end>0 else 0.0),
 					Vector2(x-side*1.14,z),"Сесть на табурет","Sit on the stool","sit",0.76)
+			spots.back().model = "stool"
 		# Щелчок по столу ведёт на дальний табурет, мордочкой к камере.
 		_activity(food[0],food[1],food[2],Vector3(x,0.538,0.65),Vector3(1.31,0.88,1.19),
 				Vector2(x-side*1.14,-0.36),-0.15*side)

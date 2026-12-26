@@ -284,6 +284,7 @@ func _cinema_seat(x: float) -> void:
 	var play := building == "theater"
 	_seat(Vector3(x,0.541,0.123),PI,Vector2(x,-0.82),
 			"Смотреть спектакль" if play else "Смотреть фильм","Watch the play" if play else "Watch the film","sit",1.14)
+	spots.back().model = "cinema_seat"
 
 
 func _club() -> void:
@@ -296,10 +297,7 @@ func _club() -> void:
 		_records.append(_moving("record",Vector3(x,0.928,-1.92),MINT if side==1 else CORAL))
 	_place("disco",Vector3(0,2.04,-2.35))
 	_activity("music","Поймать ритм","Feel the beat",Vector3(0,0.56,-1.92),Vector3(3.17,1.12,1),Vector2(0,-0.99),0.0)
-	for i in 7:
-		for j in 4:
-			var tint: Color = [MINT,PLUM,CORAL,HONEY,NAVY][(i+j*2)%5]
-			m.box(Vector3((i-3)*0.58,0.03,-0.38+j*0.58),Vector3(0.57,0.025,0.57),tint)
+	_place("dancefloor",Vector3.ZERO)
 	_activity("dance","Потанцевать","Dance",Vector3(0,0.055,0.49),Vector3(4.06,0.078,2.32),Vector2(0,0.4),0.0)
 	_chair(-3.42,0.66,PLUM)
 	_chair(3.42,0.66,PLUM)
@@ -318,6 +316,7 @@ func _games() -> void:
 		_fish(Vector3(x+0.08,1.55,-1.63),HONEY,0.63)
 		_sticks.append(_moving("stick",Vector3(x-0.34,0.99,-1.47)))
 		_activity("work","Поиграть на автомате","Play the arcade machine",Vector3(x,1.09,-1.88),Vector3(1.32,2.18,1.29),Vector2(x,-0.91))
+		spots.back().model = "game"
 	_chair(0,-1.54,ROSE,"water","Присесть и попить воды","Sit and drink water")
 	_sofa(-2.82,0.81,PLUM)
 	_speaker(3.67,0.91)

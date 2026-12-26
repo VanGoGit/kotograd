@@ -17,6 +17,24 @@ static var variations := {}
 static var loaded := {}
 
 
+## Also used with orthographic cameras on transparent portrait sheets.
+static func outline(camera: Camera3D, width := 0.0) -> void:
+	var lines := MeshInstance3D.new()
+	var frame := QuadMesh.new()
+	frame.size = Vector2(2, 2)
+	lines.mesh = frame
+	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lines.ignore_occlusion_culling = true
+	lines.extra_cull_margin = 2.0
+	lines.position.z = -1.0
+	var pen := ShaderMaterial.new()
+	pen.shader = preload("res://scripts/harbor/outlines.gdshader")
+	pen.render_priority = -100
+	pen.set_shader_parameter("stroke_width",width)
+	lines.material_override = pen
+	camera.add_child(lines)
+
+
 static func ink() -> ShaderMaterial:
 	if cartoon == null:
 		cartoon = painted(preload("res://scripts/harbor/ink.gdshader"))

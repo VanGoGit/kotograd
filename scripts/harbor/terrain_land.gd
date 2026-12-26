@@ -15,9 +15,6 @@ const NX := ceili(float(W) / CHUNK)
 const NY := ceili(float(H) / CHUNK)
 const TINTS := [Color("76a76a"), Color("e6cc98"), Color("edc790"), Color("72a15e"),
 	Color("bf936f"), Color("d1ac6d"), Color("65ac81")]
-const PEACH := Color("ea7e5d")
-const LEAF := Color("467852")
-const PETALS := [Color("fff0ca"), Color("ffbc39"), Color("ff877f")]
 const N := Vector3.UP
 const EX := Vector3.RIGHT
 const EZ := Vector3.BACK
@@ -317,23 +314,4 @@ func _plant(m: Shapes, i: int, center: Vector3, h: Vector4) -> void:
 	if kind in [D.DRY, D.GRASS, D.HILL] and i*53 % 37 < 9:
 		Coast.wildflowers(m, root, i, kind)
 		return
-	if kind == D.SAND or kind == D.MOUNTAIN:
-		var color := Color("fff1ba") if kind == D.SAND else PEACH
-		m._triangle(root - EX*0.09, root + N*0.04, root + EZ*0.12, color, N)
-		m._triangle(root + EZ*0.12, root + N*0.04, root + EX*0.09, color.darkened(0.12), N)
-		return
-	var tint := Color("d09d53") if kind == D.DRY else LEAF
-	for j in range(5 if flowers else 3):
-		var angle := random.x * 2.67 + j * 2.4
-		var dir := Vector3(sin(angle), 0, cos(angle))
-		var p := root + dir * 0.073
-		var tip := p + N * (0.17 + random.y * 0.05) + dir*0.15
-		var side := Vector3(dir.z, 0, -dir.x) * 0.069
-		var color := tint.lightened(0.077*j)
-		m._triangle(p+side, p-side, tip, color, N)
-		m._triangle(p+side, p-side, tip, color, -N)
-		if flowers and j < 3:
-			var r := 0.086
-			var paint0: Color = PETALS[(i+j/2)%3]
-			m.face(tip-EX*r, tip+EZ*r, tip+EX*r, tip-EZ*r-N*0.03, paint0, N)
-			m._triangle(tip-EX*0.045, tip+N*0.059, tip+EZ*0.045, Color("ffac2b"), N)
+	Coast.understory(m, root, i, kind)

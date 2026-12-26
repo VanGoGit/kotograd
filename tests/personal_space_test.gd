@@ -61,6 +61,70 @@ func pass_by(p: Vector3, jumping := false) -> void:
 	g.controls.pad = Vector2.ZERO
 
 
+func crowd(tile: int) -> void:
+	var w = g.world
+	var p: Vector3 = g.cell(tile)
+	g.mayor.position = g.cell(tile+D.W)
+	g.position_camera(0)
+	var x := float(tile%D.W)
+	var y := float(tile/D.W)-0.375
+	for c in w.cats:
+		c.state = "idle"
+		c.x = x
+		c.y = y
+		c.erase("seat")
+		c.erase("resting")
+	for n in 2:
+		w.events.visitors.append({"x":x,"y":y,"nx":x,"ny":y,"dir":1,"walking":false,
+			"color":"gray","outfit":"casual0","anim":0.0,"fade":1.0})
+	var last := []
+	var min_gap := INF
+	var drift := 0.0
+	for frame in 15:
+		g.people.sync(0.05)
+		var placed := [g.mayor.position]
+		for hit in g.people.visible_cats:
+			placed.append(hit[0].position)
+		for model in g.people.guest_models.values():
+			placed.append(model.position)
+		for i in placed.size():
+			for j in i:
+				min_gap = minf(min_gap,horizontal_dist(placed[i],placed[j]))
+			if frame >= 10:
+				drift = maxf(drift,horizontal_dist(placed[i],last[i]))
+		last = placed
+	check(last.size()==w.cats.size()+3 and min_gap>0.90,"Separate residents, visitors and mayor at one address: "+str(min_gap))
+	check(drift<0.01,"Resting crowd stays still: "+str(drift))
+	check(w.cats.all(func(c): return c.x == x and c.y == y),"No edits to simulation positions")
+	w.events.visitors.clear()
+	for c in w.cats:
+		c.state = "in"
+	var a: Dictionary = w.cats[0]
+	var b: Dictionary = w.cats[1]
+	for c in [a,b]:
+		c.state = "walk"
+		c.path = [Vector2i(tile%D.W+(1 if is_same(c,a) else -1),tile/D.W)]
+		c.pi = 0
+		g.people.residents[c.id].hide()
+	min_gap = INF
+	var stride := 0.0
+	for n in range(-16,17):
+		a.x = x+n*0.05
+		b.x = x-n*0.05
+		g.people.sync(0.05)
+		var current := [g.people.actor(a).position,g.people.actor(b).position]
+		min_gap = minf(min_gap,horizontal_dist(current[0],current[1]))
+		if n > -16:
+			for j in 2:
+				stride = maxf(stride,horizontal_dist(current[j],last[j]))
+		last = current
+	check(min_gap>0.90 and stride<0.60 and last[0].x>p.x+2 and last[1].x<p.x-2,
+			"Head-on walkers pass smoothly: gap="+str(min_gap)+" stride="+str(stride))
+	a.state = "in"
+	b.state = "in"
+	g.people.sync(0.05)
+
+
 func _run() -> void:
 	OS.set_environment("KOTO_TEST","1")
 	OS.add_logger(errors)
@@ -72,6 +136,7 @@ func _run() -> void:
 	var w = g.world
 	var tile := clearing()
 	check(tile > 0,"Find empty lawn")
+	crowd(tile)
 	var p: Vector3 = g.cell(tile)
 	for other in w.cats:
 		other.state = "in"

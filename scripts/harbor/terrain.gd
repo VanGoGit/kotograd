@@ -12,6 +12,7 @@ const H := D.H
 var world
 var stage
 var land := Land.new()
+var walk := preload("res://scripts/harbor/walk_space.gd").new()
 var library := Models.new()
 var water := ShaderMaterial.new()
 var chunks := {}
@@ -21,7 +22,6 @@ var works := {}
 var panes := {}
 var version := -1
 var previous := PackedInt64Array()
-var hidden := {}
 
 
 func setup(simulation, game) -> void:
@@ -157,6 +157,21 @@ func project(screen: Vector2) -> int:
 	return -1
 
 
+## Локальные центры среза труб из districts.py. Берём преобразование самого
+## здания, включая поворот участка и надстроенные этажи.
+func chimney(i: int, second: bool) -> Vector3:
+	if not blocks.has(i) or world.objs[i] == null:
+		return Vector3.INF
+	var top: Vector3
+	match world.objs[i].t:
+		"factory": top = Vector3(-1.384,6.338,-1.684)
+		"clothing": top = Vector3(1.41,4.29,-1.42)
+		"powerplant": top = Vector3(1.122 if second else -1.122,5.613,-.927)
+		_: return Vector3.INF
+	var block: Node3D = blocks[i].node
+	return block.transform * (block.get_child(0).transform * top)
+
+
 func bounds(i: int) -> AABB:
 	if i < 0 or i >= W*H:
 		return AABB()
@@ -165,6 +180,34 @@ func bounds(i: int) -> AABB:
 		return blocks[o.i].box
 	var base := position_of(i)
 	return AABB(base - Vector3(1.6, 0.055, 1.6), Vector3(3.2, 0.11, 3.2))
+
+
+# Проверяем только квартал между котом и камерой. Узкие предметы вроде
+# фонарей не двигают камеру, за ними виден силуэт кота.
+func camera_reach(center: Vector3, dir: Vector3, distance: float) -> float:
+	var eye := center+dir*distance
+	var area := Rect2(Vector2(center.x,center.z),Vector2.ZERO).expand(Vector2(eye.x,eye.z)).grow(0.3)
+	var low := Vector2i((area.position/Land.STEP).floor())
+	var high := Vector2i((area.end/Land.STEP).floor())
+	var reach := distance
+	for z in range(low.y,high.y+1):
+		for x in range(low.x,high.x+1):
+			var o = world.obj_at(x,z)
+			if o == null or not blocks.has(o.i) or world.walkable_idx(o.i) or o.t in Models.WILD:
+				continue
+			var box: AABB = blocks[o.i].box
+			# Когда наблюдаем за жителем внутри дома, сам дом — цель обзора.
+			if box.has_point(center):
+				continue
+			# На склоне луч может пройти под основанием дома.
+			if center.y < box.position.y:
+				box = box.expand(Vector3(box.position.x,center.y,box.position.z))
+			var hit = box.grow(0.18).intersects_segment(center,eye)
+			if hit != null:
+				# Отпускаем камеру за край только когда она уже выше крыши.
+				var above := smoothstep(0.2,2.4,eye.y-box.end.y)*smoothstep(7.5,12.0,distance)
+				reach = minf(reach,lerpf(center.distance_to(hit),distance,above))
+	return maxf(0.06,reach)
 
 
 func pick(screen: Vector2) -> int:
@@ -197,7 +240,6 @@ func rebuild() -> void:
 	wheels.clear()
 	works.clear()
 	panes.clear()
-	hidden.clear()
 	previous.resize(W*H)
 	previous.fill(0)
 	_refresh(true)
@@ -259,6 +301,7 @@ func _refresh(full := false) -> void:
 				continue
 			_remove(i)
 		_build(i, p, rotation_y, pair, stamp)
+	walk.rebuild(self)
 	version = world.objs_version
 	library.lighting(world.dark, world.wind, world.hour())
 	_windows()
@@ -268,7 +311,6 @@ func _refresh(full := false) -> void:
 func _remove(i: int) -> void:
 	blocks[i].node.free()
 	blocks.erase(i)
-	hidden.erase(i)
 	works.erase(i)
 	panes.erase(i)
 	wheels.erase(i)
@@ -352,39 +394,10 @@ func sync(delta: float) -> void:
 	if refresh:
 		_refresh()
 	else:
+		if walk.flags != walk.flag_origin(world):
+			walk.rebuild(self)
 		_windows()
 	for i in wheels:
 		wheels[i].rotate_z(delta * 0.23)
 	water.set_shader_parameter("dusk", world.dark / 0.42)
 	library.lighting(world.dark, world.wind, world.hour())
-	_occlusion()
-
-
-func _occlusion() -> void:
-	var next := {}
-	if not stage.overview and stage.camera != null and stage.mayor != null:
-		var eye: Vector3 = stage.camera.global_position
-		var target: Vector3 = stage.focus + Vector3.UP * 0.57
-		var activity = stage.get("activity")
-		var active_spot: int = activity.camera_spot() if activity != null else -1
-		for i in blocks:
-			# Keep the prop under the seated or scratching cat, even if its
-			# bounding box overlaps the last few centimetres of the ray.
-			if i == active_spot:
-				continue
-			var box: AABB = blocks[i].box
-			if box.size.y <= 0.55:
-				continue
-			# Разные границы для скрытия и возврата убирают мерцание,
-			# когда камера идёт вдоль края крыши.
-			var pad := 0.26 if hidden.has(i) else 0.085
-			if box.grow(pad).intersects_segment(eye, target) != null:
-				# При проходе мэра мимо отдыхающего жителя оставляем опору в кадре.
-				if activity != null and world.cats_ai.spot_kind(i) != "" and world.cats.any(func(c): return world.cats_ai.spot(c) == i):
-					continue
-				next[i] = true
-				blocks[i].node.visible = false
-	for i in hidden:
-		if not next.has(i):
-			blocks[i].node.visible = true
-	hidden = next

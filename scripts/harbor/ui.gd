@@ -2,12 +2,15 @@ extends "res://scripts/ui.gd"
 ## Shared wardrobe, goal book, settings, celebrations and property cards.
 ## The city view and controls are specific to the mayor and aerial camera.
 const Hud = preload("res://scripts/harbor/hud.gd")
+const Icons = preload("res://scripts/harbor/icons.gd")
+const Portraits = preload("res://scripts/harbor/portraits.gd")
 const Coast = preload("res://scripts/harbor/theme.gd")
 const Catalog = preload("res://scripts/island/catalog.gd")
 const Archive = preload("res://scripts/harbor/archive.gd")
 const Legacy = preload("res://scripts/harbor/legacy.gd")
 var stage
 var hud := Hud.new()
+var portraits := Portraits.new()
 var book = preload("res://scripts/harbor/catalog.gd").new()
 var active_modal: Control
 var transient: Control
@@ -46,6 +49,7 @@ func build(w, sprites, snd) -> void:
 	_apply_display()
 	_apply_ui_scale()
 	root.add_child(hud)
+	add_child(portraits)
 	hud.setup(self)
 	_build_info()
 	_build_tutorial()
@@ -149,11 +153,66 @@ func _goal_row(g: Dictionary, m: Dictionary, current: bool) -> Control:
 	return row
 
 
+func _portrait(coat: String, key: String, scale_factor: int, female := false) -> Texture2D:
+	return portraits.portrait(coat,key,female,-1,scale_factor == 4 and wardrobe_tab == "acc")
+
+
+func _guest(coat: String, key: String) -> TextureRect:
+	return _icon(portraits.portrait(coat,key,false),58)
+
+
+func _preview_look(c: Dictionary, key: String) -> void:
+	var fitting := Portraits.Fitting.new()
+	fitting_preview.add_child(fitting)
+	fitting.setup(self,c,key,portraits.paint)
+	fitting_preview.tree_exited.connect(portraits.refresh)
+
+
+func _property_icon(o: Dictionary) -> Texture2D:
+	return Icons.tool("out_scaffold" if o.build > 0 else o.t)
+
+
+func _symbol(key: String) -> Texture2D:
+	return Icons.effects().star if key == "star" else Hud.icon(key)
+
+
+func _row_icons() -> Dictionary:
+	return {
+		"now": Hud.icon("paw"), "wish": Hud.icon("goal"), "traits": _symbol("star"),
+		"job": Hud.icon("job"), "home": Icons.tool("house"), "car": Icons.tool("vehicle_car"),
+		"best": Hud.icon("heart"), "friends": Hud.icon("cat"), "mood": Hud.icon("heart"),
+		"food": Hud.icon("fish"),
+	}
+
+
+func _icon(tex: Texture2D, target := 24) -> TextureRect:
+	var image := TextureRect.new()
+	image.texture = tex
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	image.custom_minimum_size = Vector2.ONE*target
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return image
+
+
+func _button_icon(button: Button, texture: Texture2D, pixels: int) -> void:
+	button.icon = texture
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	button.add_theme_constant_override("icon_max_width",pixels)
+
+
+func _resident_icon(button: Button, c: Dictionary) -> void:
+	var photo := _portrait(c.color,world.cats_ai.outfit_key(c),2,c.sex == "female")
+	_button_icon(button,photo,34)
+
+
 func _fill_wardrobe(c: Dictionary) -> void:
 	super(c)
 	var heading := wardrobe.get_child(0).get_child(0)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for b in wardrobe.get_child(4).get_children():
+		_button_icon(b,b.icon,64)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.add_theme_font_size_override("font_size",14)
 	_fit_modal(wardrobe_modal)
@@ -236,7 +295,10 @@ func close_modals() -> void:
 	if is_instance_valid(transient):
 		transient.queue_free()
 	transient = null
-	wardrobe.hide()
+	if wardrobe.visible:
+		wardrobe.hide()
+		for child in wardrobe.get_children():
+			child.queue_free()
 	info_look.set_pressed_no_signal(false)
 	window.visible = info_panel.visible and world.info_target != null and not stage.rooms.active
 
@@ -311,17 +373,11 @@ func _build_info() -> void:
 	info_name.add_theme_font_override("font",root.theme.get_font("font","Headline"))
 	info_name.add_theme_color_override("font_color",Hud.BERRY)
 	info_sub.add_theme_color_override("font_color",Hud.BERRY)
-	info_img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var symbols := {"now":"paw","wish":"goal","traits":"goal","job":"job","home":"build","car":"rides",
-		"best":"heart","friends":"cat","mood":"heart","food":"fish"}
+	info_img.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	info_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	info_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	for key in _cat_row:
 		var record: Array = _cat_row[key]
-		var mark: TextureRect = record[0].get_child(0).get_child(0)
-		mark.texture = Hud.icon(symbols[key])
-		mark.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		mark.custom_minimum_size = Vector2(20,20)
 		record[1].custom_minimum_size.x = 0
 		record[1].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	accent(info_pet)
@@ -383,7 +439,7 @@ func _render_info() -> void:
 				use_spot.text = l("Занято","Occupied")
 			if obj.has("decor"):
 				info_name.text = tr(D.def(kind).name)
-				info_img.texture = spr.tool_texture(kind)
+				info_img.texture = Icons.tool(kind)
 		rail.visible = world.is_ready(item.tile) and obj.t in ["station","platform"]
 		enter.visible = world.is_ready(item.tile) and not stage.rooms.layout(Catalog.kind(obj.t)).is_empty()
 		visit.disabled = stage.mobility.mode != ""
@@ -448,6 +504,7 @@ func invite_selected(i := -1) -> void:
 	if world.cats_ai.spot_kind(i) == "":
 		return
 	var box := sheet(l("Кого позвать?","Invite a resident"),385,"cat")
+	box.tree_exited.connect(portraits.refresh)
 	if world.cats.is_empty():
 		box.add_child(_label(l("Сначала поселите в городе котиков.","Move in a resident first.")))
 		return
@@ -461,7 +518,7 @@ func invite_selected(i := -1) -> void:
 		if busy_cat:
 			status = l("Уже здесь","Already here") if world.cats_ai.spot(c) == i else l("Занято","Busy")
 		var b := _btn(I18n.cat(c.name)+"   ·   "+status,invite_cat.bind(c,i))
-		b.icon = Spr.scaled(spr.cat_set(c.color,world.cats_ai.outfit_key(c)).stand[0],2)
+		_resident_icon(b,c)
 		b.disabled = busy_cat
 		box.add_child(b)
 
@@ -492,7 +549,7 @@ func inspect(i: int) -> void:
 	if i < 0 or world.objs[i] == null:
 		return
 	var o = world.objs[i]
-	if spr.obj_texture(o) == null and o.t != "road":
+	if o.t in ["highway","rail","crossing","blvd","path"]:
 		var box := sheet(tr(D.def(o.t).name))
 		box.add_child(_label(tr(D.def(o.t).get("desc",""))))
 		if o.has("decor"):
@@ -704,7 +761,8 @@ func room_menu() -> void:
 		seen[title] = true
 		var spot: Dictionary = rooms.decor.spots[i]
 		var b := _btn(title,_room_choice.bind(i))
-		b.icon = Spr.scaled(spr.hand_props[spot.action],4) if spr.hand_props.has(spot.action) else spr.icons.paw
+		var item := Icons.activity(spot)
+		_button_icon(b,item if item else Hud.icon("paw"),31)
 		if i == rooms.selected:
 			b.text = rooms.prompt()
 			accent(b)
@@ -924,12 +982,14 @@ func stats() -> void:
 
 func directory(cats: bool) -> void:
 	var box := sheet(l("Жители","Residents") if cats else l("Куда пойти","Town guide"),420,"cat" if cats else "guide")
+	if cats:
+		box.tree_exited.connect(portraits.refresh)
 	box.add_child(_btn(l("Здания","Buildings") if cats else l("Жители","Residents"),directory.bind(not cats)))
 	box.add_child(accent(_btn(l("Просьбы жителей","Resident requests"),stage.requests.open)))
 	if cats:
 		for c in world.cats:
 			var b := _btn(I18n.cat(c.name)+"   ·   "+(world.bname(c.job) if c.job>=0 else l("Ищет работу","Looking for work")),see_cat.bind(c))
-			b.icon = Spr.scaled(spr.cat_set(c.color,world.cats_ai.outfit_key(c)).stand[0],2)
+			_resident_icon(b,c)
 			box.add_child(b)
 	else:
 		var targets := []
@@ -941,7 +1001,7 @@ func directory(cats: bool) -> void:
 		for i in targets:
 			var kind: String = world.objs[i].get("decor",world.objs[i].t)
 			var b := _btn("%s   ·   %d %s"%[tr(D.def(kind).name),roundi(stage.mayor.position.distance_to(stage.cell(i))),l("м","m")],locate.bind(i))
-			b.icon = spr.tool_texture(kind)
+			_button_icon(b,Icons.tool(kind),36)
 			box.add_child(b)
 
 
@@ -1034,7 +1094,9 @@ func vehicle(car: Dictionary) -> void:
 
 func outfits(decor: bool) -> void:
 	var box := sheet(l("Обстановка мэрии","City hall furniture") if decor else l("Гардероб мэра","Mayor's outfits"),380,"furnish" if decor else "outfit")
+	var looks: Array[Button] = []
 	if not decor:
+		box.tree_exited.connect(portraits.refresh)
 		var fur := OptionButton.new()
 		var colors := D.CAT_COLORS.keys()
 		for key in colors:
@@ -1042,7 +1104,9 @@ func outfits(decor: bool) -> void:
 		fur.selected = colors.find(stage.coat)
 		fur.item_selected.connect(func(n):
 			stage.coat = colors[n]
-			stage.mayor.set_coat(stage.coat))
+			stage.mayor.set_coat(stage.coat)
+			for j in looks.size():
+				looks[j].icon = portraits.portrait(stage.coat,"",false,j))
 		box.add_child(fur)
 	var names: Array = stage.rooms.FURNITURE if decor else stage.rooms.OUTFITS
 	for i in names.size():
@@ -1052,6 +1116,11 @@ func outfits(decor: bool) -> void:
 		if i in owned:
 			note = l("В мэрии","Owned") if decor else l("Надеть","Wear")
 		var b := _btn(tr(names[i])+"   ·   "+note,stage.shop.bind(i,decor))
+		if decor:
+			_button_icon(b,Icons.tool("room_"+Icons.FURNITURE[i]),38)
+		else:
+			_button_icon(b,portraits.portrait(stage.coat,"",false,i),44)
+			looks.append(b)
 		if i in owned and decor:
 			b.disabled = true
 		if not decor and stage.rooms.outfit == i:

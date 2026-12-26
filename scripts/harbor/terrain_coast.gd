@@ -67,5 +67,16 @@ static func shore(m: Shapes, i: int, center: Vector3, inward: Vector3) -> void:
 
 
 static func wildflowers(m: Shapes, p: Vector3, i: int, kind: int) -> void:
-	var key := "out_yucca" if kind == D.DRY else "out_bloom_" + str(i%2)
+	var key := "out_yucca" if kind == D.DRY else "out_bloom_" + str(i%3)
 	_stamp(m, key, p, i, 0.93 + 0.19 * cos(i*1.52))
+
+
+static func understory(m: Shapes, p: Vector3, i: int, kind: int) -> void:
+	if kind == D.SAND or kind == D.MOUNTAIN:
+		var pale := kind == D.SAND
+		_stamp(m, "out_stone_1" if pale else "out_stone_0", p, i, .086 + .028*sin(i*1.48))
+		return
+	var key := "out_grass_" + str(2 if kind == D.DRY else i%2)
+	if kind == D.MEADOW:
+		key = "out_bloom_" + str(i%3)
+	_stamp(m, key, p, i*2.39, .95 + .19*sin(i*2.48))

@@ -152,10 +152,14 @@ func _test() -> void:
 	stage.mayor.position = at - Vector3.BACK*3.0
 	stage.focus = stage.mayor.position
 	terrain.sync(0.1)
-	check(not terrain.blocks[i].node.visible, "Occlusion by town hall")
+	check(terrain.blocks[i].node.visible, "Town hall stays visible in front of mayor")
+	check(terrain.blocks[i].node.get_child(0).get_child(0).material_override == terrain.library.square,
+		"Town hall keeps its painted facade")
+	var behind := stage.camera.unproject_position(stage.mayor.position+Vector3.UP*0.68)
+	check(terrain.pick(behind) == i, "Pick the visible facade even when the mayor is behind it")
 	stage.overview = true
 	terrain.sync(0.1)
-	check(terrain.blocks[i].node.visible, "Restored visibility")
+	check(terrain.blocks[i].node.visible and terrain.pick(screen) == i, "Full facade in overview")
 	o.lvl = 2
 	o.turn = 1
 	world.objs_version += 1
@@ -195,6 +199,19 @@ func _test() -> void:
 	terrain.rebuild()
 	terrain.sync(0.1)
 	check(terrain.blocks.has(i+2), "Rebuild")
+	var site := i+4
+	for kind in ["factory","clothing","powerplant"]:
+		var plant := world.place_obj(site,kind,0,0.)
+		plant.turn = 1
+		plant.lvl = 2
+		terrain.sync(.1)
+		var stack := terrain.chimney(site,false)
+		var box := terrain.bounds(site)
+		check(stack.is_finite() and box.grow(.03).has_point(stack),"Rotated stack "+kind)
+		check((stack != terrain.chimney(site,true)) == (kind == "powerplant"),"Second chimney "+kind)
+		world.remove_obj(plant)
+		terrain.sync(.1)
+		check(not terrain.chimney(site,false).is_finite(),"Smoke after demolition "+kind)
 	world.free()
 	stage.free()
 	print("Harbor terrain failures ", failures)

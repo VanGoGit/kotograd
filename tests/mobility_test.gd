@@ -154,6 +154,9 @@ func _count(prefix: String) -> int:
 
 
 func _test_driver() -> void:
+	var parts := {"light":"out_beacon","light_pair":"out_headlights","foam":"out_wake"}
+	for key in parts:
+		_check(Mobility.Models.make(key,Color.WHITE) == Cat.Studio.mesh(parts[key]),"Shared model "+key)
 	# В белом кабриолете должна быть та же трёхцветная кошка, что и на улице.
 	var look := Cat.portrait("calico", true)
 	var shell := Mobility.Models.make("convertible", Color.WHITE)
@@ -279,12 +282,26 @@ func _test_transit() -> void:
 	_check(rail.at == RAIL + 19 and air.at == AIR + 55 and world.transit.rides == 2, "passengers arrive")
 
 
+func _wheels(count: int) -> void:
+	var ride = mobility._driver
+	_check(ride.wheels.size() == count, ride.kind + " axle count")
+	for wheel in ride.wheels:
+		_check(wheel.is_visible_in_tree() and wheel.mesh != null, ride.kind + " visible wheel mesh")
+		if wheel.mesh:
+			var radius: float = wheel.mesh.get_aabb().size.y*wheel.scale.y*0.5
+			_check(is_equal_approx(radius,ride.wheel_radius) and is_equal_approx(radius,wheel.position.y),
+					ride.kind + " tyre meets road")
+			_check(is_equal_approx(wheel.basis.y.normalized().z,sin(ride.phase)), ride.kind + " wheel rotation")
+
+
 func _test_mayor() -> void:
 	for kind in ["car", "bike"]:
 		var start := stage.mayor.position
 		mobility.toggle(kind)
+		_wheels(2 if kind == "bike" else 4)
 		for i in 26:
 			mobility.drive(Vector3.RIGHT, 0.032)
+		_wheels(2 if kind == "bike" else 4)
 		_check(mobility.mode == kind and stage.mayor.position.x > start.x + 1.5, kind + " moves")
 		mobility.toggle(kind)
 		_check(mobility.mode.is_empty() and stage.mayor.tail.visible, kind + " leaves")
@@ -296,6 +313,7 @@ func _test_mayor() -> void:
 		world._update_cars(0.05)
 		mobility.sync(0.05)
 	_check(stage.mayor.position.distance_to(at) > 1.2, "mayor follows service route")
+	_wheels(4)
 	mobility.toggle("")
 	_check(world.cars.is_empty(), "excursion removed")
 	var dry := stage.mayor.position

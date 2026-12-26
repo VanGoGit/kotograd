@@ -10,16 +10,21 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 from kit import Part
 import jetty, houses, cats, park, scratcher, landmarks, vehicles, gouache
-import outdoors, wardrobe, furnish, districts, coast
+import outdoors, wardrobe, furnish, districts, coast, wildlife, rooms
 
 
 PACKS = {
     'promenade': (houses, jetty, park, cats, scratcher, landmarks, vehicles),
-    'outdoors': (outdoors, coast),
+    'outdoors': (outdoors, coast, wildlife),
     'districts': (districts,),
     'wardrobe': (wardrobe,),
-    'furnish': (furnish,),
+    'furnish': (furnish, rooms),
 }
+
+# A separate side shelf for animated parts. Large light volumes stay
+# clear of the street props, and the other libraries retain their positions.
+EFFECTS = ('out_gull', 'out_butterfly', 'out_balloon', 'out_beacon',
+           'out_headlights', 'out_wake', 'out_spotlight')
 
 
 SQUARE = {
@@ -130,6 +135,9 @@ def make_studio(texture_path):
             spacing = {'promenade': 7, 'districts': 11, 'wardrobe': 2, 'furnish': 5}.get(pack, 6)
         if name in SQUARE:
             obj.location = SQUARE[name]
+        elif name in EFFECTS:
+            obj.location = (38, row_y + EFFECTS.index(name)*5, 16 if name == 'out_spotlight' else 0)
+            obj.hide_render = True
         else:
             shelf = shelves.setdefault(name, len(shelves))
             obj.location = ((shelf % 10 - 4.5)*spacing, row_y + (shelf // 10)*spacing, 0)
@@ -140,6 +148,9 @@ def make_studio(texture_path):
                                 'out_cliffs':(73,40,0), 'out_arch':(75,105,0)}[name]
             elif name == 'out_bunting':
                 obj.location = (56, row_y, 0)
+            elif name in ('room_shell', 'room_parquet', 'room_ceramic', 'room_dancefloor'):
+                bay = ('room_shell', 'room_parquet', 'room_ceramic', 'room_dancefloor').index(name)
+                obj.location = (-35, row_y + bay*8, 0)
             obj.hide_render = True
     scene.view_settings.view_transform = 'Standard'
     display(scene, paint)

@@ -892,8 +892,15 @@ def _industry(m,g,key):
             for j in range(5):
                 m.tube((-1.384,2.979+j*.662,-1.684),(-1.384,3.641+j*.662,-1.684),
                        .397-j*.031,RUST if j%2==0 else CREAM,.366-j*.031,8)
+            m.tube((-1.384,6.218,-1.684),(-1.384,6.331,-1.684),.29,SLATE,n=8)
+            m.tube((-1.384,6.331,-1.684),(-1.384,6.338,-1.684),.222,INK,n=8)
         elif key=='clothing':
             _emblem(m,key,0,3.302,1.121,.697,BERRY)
+            # The dye works vent has the silhouette of a spool of thread.
+            m.tube((1.41,2.96,-1.42),(1.41,4.24,-1.42),.326,BERRY,.283,10)
+            for y in (3.56,4.18):
+                m.tube((1.41,y,-1.42),(1.41,y+.096,-1.42),.371,CREAM,n=10)
+            m.tube((1.41,4.27,-1.42),(1.41,4.29,-1.42),.228,INK,n=10)
         elif key=='recycling':
             for j in range(3):
                 m.box(((j-1)*1.53,.653,2.23),(1.23,1.306,.817),[SUN,SEA,BLUE][j],.073,texture='boards')

@@ -18,6 +18,7 @@ const int BOAT = 10;
 const int PLANK = 11;
 const int MAT = 12;
 const int SEA = 13;
+const int GLASS = 14;
 
 varying flat int finish;
 varying vec2 plane;
@@ -72,6 +73,13 @@ void fragment() {
 	} else if (finish == SEA) {
 		float ripple = mask_at(plane / vec2(1.4, 0.62), 512.0, 512.0);
 		paint = mix(paint, vec3(0.91, 1.0, 0.98), ripple * 1.45);
+	} else if (finish == GLASS) {
+		vec2 cell = (plane - vec2(0., .49))/.58 + vec2(.5, 0.);
+		vec2 tile = abs(fract(cell)-.5);
+		float glow = .5 + .5*sin(dot(floor(cell),vec2(.93,1.34)) - TIME*2.4);
+		float edge = smoothstep(.34,.48,max(tile.x,tile.y));
+		paint = mix(paint,vec3(1.,.94,.76),glow*.21) * (1.-.33*edge);
+		EMISSION = paint * (.03 + .21*glow);
 	}
 	ALBEDO = paint;
 	ROUGHNESS = 1.0;

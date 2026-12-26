@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_disabled, shadows_disabled;
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest, repeat_disable;
+uniform float stroke_width = 0.;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1., 1.);
@@ -9,7 +10,8 @@ void vertex() {
 void fragment() {
 	// Reverse-Z depth is affine across a flat surface. The second difference
 	// skips sloping ground, paint and window mullions. Draw on the far side.
-	vec2 pixel = vec2(clamp(floor(VIEWPORT_SIZE.y/610.+0.5), 1., 3.)) / VIEWPORT_SIZE;
+	float auto_width = clamp(floor(VIEWPORT_SIZE.y/610.+0.5), 1., 3.);
+	vec2 pixel = vec2(stroke_width > 0. ? stroke_width : auto_width) / VIEWPORT_SIZE;
 	float c = textureLod(depth_map, SCREEN_UV, 0.).r;
 	float a = textureLod(depth_map, SCREEN_UV + vec2(pixel.x,0.), 0.).r;
 	float b = textureLod(depth_map, SCREEN_UV - vec2(pixel.x,0.), 0.).r;

@@ -1,6 +1,8 @@
 extends SceneTree
-## Exercise the 3D catalogue against the same sprites and filters as the city.
+## Exercise the 3D catalogue against the same models and filters as the city.
 const Atlas = preload("res://scripts/harbor/catalog.gd")
+const Icons = preload("res://scripts/harbor/icons.gd")
+const Sprites = preload("res://scripts/sprites.gd")
 const D = preload("res://scripts/defs.gd")
 const Town = preload("res://scenes/harbor.tscn")
 
@@ -17,6 +19,61 @@ func check(ok: bool, reason: String) -> void:
 		push_error(reason)
 
 
+func _art(ui) -> void:
+	var sheet := Icons.SHEET.get_image()
+	var seen := {}
+	for key in Icons.Layout.KEYS:
+		var icon := Icons.tool(key)
+		var rect := Rect2i(icon.region)
+		check(not seen.has(key),"Duplicate thumbnail "+key)
+		seen[key] = true
+		check(rect.end.x <= sheet.get_width() and rect.end.y <= sheet.get_height(),"Outside atlas "+key)
+		var bounds := sheet.get_region(rect).get_used_rect()
+		check(bounds.has_area() and Rect2i(Vector2i.ONE,rect.size-Vector2i(2,2)).encloses(bounds),"Empty or clipped thumbnail "+key)
+	var classic := Sprites.new()
+	for kind in D.DEFS:
+		check(seen.has(kind),"Missing thumbnail "+kind)
+		check(classic.has_pair(kind) == ui.world.spr.has_pair(kind),"Pair eligibility "+kind)
+	for prop in classic.hand_props:
+		check(seen.has("prop_"+prop),"Missing hand prop "+prop)
+	var view = ui.portraits
+	var front: AtlasTexture = view.portrait("calico","casual0",true)
+	var pack: AtlasTexture = view.portrait("calico","casual0+pack:298fff",true)
+	var accessory: AtlasTexture = view.portrait("calico","casual0+pack:298fff",true,-1,true)
+	check(pack != accessory,"The card must show the face even when previewing a backpack")
+	check(view.portrait("calico","casual0",true) == front,"Duplicate portrait")
+	await process_frame
+	await process_frame
+	check(front.atlas == pack.atlas and not front.region.intersects(pack.region),"Portrait regions")
+	check(view.own_world_3d and view.transparent_bg,"Portrait lighting isolation")
+	var count: int = view.entries.size()
+	pack = null
+	view.refresh()
+	await process_frame
+	await process_frame
+	check(view.entries.size() == count-1,"Unused portrait held after closing a card")
+	ui.directory(true)
+	await process_frame
+	await process_frame
+	var last: Dictionary = ui.world.cats.back()
+	ui.see_cat(last)
+	await process_frame
+	await process_frame
+	var picture: AtlasTexture = ui.info_img.texture
+	check(picture == view.portrait(last.color,ui.world.cats_ai.outfit_key(last),last.sex=="female"),"Selected resident portrait")
+	check(Rect2(Vector2.ZERO,view.size).encloses(picture.region),"Card outside atlas after closing directory")
+	ui._toggle_wardrobe()
+	ui._show_wardrobe_tab(last,"acc")
+	await process_frame
+	await process_frame
+	ui.close_modals()
+	await process_frame
+	await process_frame
+	check(view.entries.size() <= count+1,"Wardrobe retained hidden portraits")
+	ui.world.info_target = null
+	ui._render_info()
+
+
 func _test() -> void:
 	OS.set_environment("KOTO_TEST","1")
 	var game = Town.instantiate()
@@ -27,6 +84,7 @@ func _test() -> void:
 	var ui = game.ui
 	var atlas: Atlas = ui.book
 	check(not game.world.saves.enabled, "Test must not write slots")
+	await _art(ui)
 	game.world.unlimited = false
 	game.world.max_cats = 0
 	for width in [1060, 680, 410]:
