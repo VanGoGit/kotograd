@@ -1435,7 +1435,7 @@ func _ambient(dt: float) -> void:
 			elif o.t == "fountain" and randf() < dt * 8.0:
 				add_p({"type": "drop", "x": x * T + 8 + randf_range(-1, 1), "y": y * T - 3, "vx": randf_range(-14, 14), "vy": randf_range(-28, -18), "g": 90.0, "life": 0.55})
 			elif d.get("smoke", false) and workers.get(i, []).size() > 0 and randf() < dt * 2.0:
-				add_p({"type": "smoke", "x": x * T + 27, "y": y * T - 8, "vx": randf_range(2, 8), "vy": randf_range(-12, -7), "life": randf_range(2, 3)})
+				add_p({"type": "smoke", "source": i, "x": x * T + 27, "y": y * T - 8, "vx": randf_range(2, 8), "vy": randf_range(-12, -7), "life": randf_range(2, 3)})
 			elif d.has("shop") and inside_count.get(i, 0) > 0 and randf() < dt * 0.15:
 				add_p({"type": "coin", "x": x * T + o.w * 8, "y": (y + o.w) * T - 26, "vx": 0.0, "vy": -12.0, "life": 1.2})
 			elif o.t == "flowers" and dark < 0.1 and randf() < dt * 0.02:

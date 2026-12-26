@@ -56,6 +56,7 @@ var fitting_preview: Control
 var fitting_walk := true
 var _ward_cat = null             # для какого котика собран гардероб
 var _swatches := {}
+var _portraits := {}
 var info_follow: Button
 var info_pet: Button
 var info_up: Button
@@ -722,6 +723,50 @@ func hide_tooltip() -> void:
 
 # ---------- карточка котика / постройки ----------
 
+## Представления переопределяются отдельно для классического и трёхмерного города.
+func _portrait(coat: String, key: String, scale_factor: int, _female := false) -> Texture2D:
+	# В плитках показывается только первый кадр. Не сохраняем в кэше
+	# анимации всех примеренных сочетаний цвета, одежды и аксессуаров.
+	var id := [coat,key,scale_factor]
+	if not _portraits.has(id):
+		var fur: Dictionary = D.CAT_COLORS.get(coat,D.CAT_COLORS.ginger)
+		var image := Spr.make_cat_frame(fur,Spr.outfit(key),"stand",false)
+		image.resize(image.get_width()*scale_factor,image.get_height()*scale_factor,Image.INTERPOLATE_NEAREST)
+		if _portraits.size() >= 192:
+			_portraits.erase(_portraits.keys()[0])
+		_portraits[id] = ImageTexture.create_from_image(image)
+	return _portraits[id]
+
+
+func _guest(coat: String, key: String) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = _portrait(coat,key,4)
+	return r
+
+
+func _preview_look(c: Dictionary, key: String) -> void:
+	fitting_preview.draw.connect(_draw_fitting.bind(fitting_preview,spr.cat_set(c.color,key)))
+
+
+func _property_icon(o: Dictionary) -> Texture2D:
+	var tex: Texture2D = spr.scaffold[o.w] if o.build > 0.0 else spr.obj_texture(o)
+	if o.t == "road":
+		tex = spr.tool_texture("road")
+	return Spr.scaled(tex,clampi(56 / maxi(tex.get_width(),tex.get_height()),1,3))
+
+
+func _symbol(key: String) -> Texture2D:
+	return spr.small.star if key == "star" else spr.icons[key]
+
+
+func _row_icons() -> Dictionary:
+	return {
+		"now": spr.icons.paw, "wish": _bubble_icon(), "traits": spr.small.star, "job": spr.icons.briefcase,
+		"home": _house_icon(), "car": spr.vehicle("car", "7fc4e8").side[0], "best": spr.icons.heart,
+		"friends": spr.icons.cat, "mood": spr.small.heart, "food": spr.icons.fish,
+	}
+
+
 func _build_info() -> void:
 	info_panel = PanelContainer.new()
 	info_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -765,11 +810,7 @@ func _build_info() -> void:
 	cat_rows = VBoxContainer.new()
 	cat_rows.add_theme_constant_override("separation", 2)
 	vb.add_child(cat_rows)
-	var row_icons := {
-		"now": spr.icons.paw, "wish": _bubble_icon(), "traits": spr.small.star, "job": spr.icons.briefcase,
-		"home": _house_icon(), "car": spr.vehicle("car", "7fc4e8").side[0], "best": spr.icons.heart,
-		"friends": spr.icons.cat, "mood": spr.small.heart, "food": spr.icons.fish,
-	}
+	var row_icons := _row_icons()
 	for key in row_icons:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -939,7 +980,7 @@ func _fill_wardrobe(c: Dictionary) -> void:
 	fitting_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	fitting_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var key: String = world.cats_ai.own_outfit_key(c)
-	fitting_preview.draw.connect(_draw_fitting.bind(fitting_preview, spr.cat_set(c.color, key)))
+	_preview_look(c,key)
 	wardrobe.add_child(fitting_preview)
 	var walk := _btn(tr("Пройтись"), _toggle_fitting_walk)
 	walk.toggle_mode = true
@@ -975,7 +1016,7 @@ func _fill_wardrobe(c: Dictionary) -> void:
 					candidate += "+%s:%s" % [id, acol]
 				label = tr("Без аксессуара") if id == "" else tr(D.ACCESSORIES[id].name)
 				selected = id == c.get("acc", "")
-		var portrait := Spr.scaled(spr.cat_set(c.color, candidate).stand[0], 4)
+		var portrait := _portrait(c.color,candidate,4,c.sex == "female")
 		var card := _look_btn(portrait, selected, c, wardrobe_tab, id, label)
 		card.text = label
 		card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1074,8 +1115,7 @@ func _render_info() -> void:
 			return
 		# в открытом гардеробе — свой наряд котика, иначе то, что он носит сейчас (может быть форма)
 		var look: String = world.cats_ai.own_outfit_key(c) if wardrobe.visible else world.cats_ai.outfit_key(c)
-		var fs: Dictionary = spr.cat_set(c.color, look)
-		info_img.texture = Spr.scaled(fs.stand[0], 3)
+		info_img.texture = _portrait(c.color,look,3,c.sex == "female")
 		info_name.text = I18n.cat(c.name)
 		info_sub.text = tr("%s · Окрас: %s · %s") % [tr("Кошка") if c.sex == "female" else tr("Кот"), tr(D.CAT_COLORS[c.color].name), world.cats_ai.profession(c)]
 		_set_row("now", tr("Сейчас: ") + world.cats_ai.activity_text(c))
@@ -1126,11 +1166,7 @@ func _render_info() -> void:
 		if i != _info_tile:
 			_info_tile = i
 			_info_full = false
-		var tex: Texture2D = spr.scaffold[o.w] if o.build > 0.0 else spr.obj_texture(o)
-		if o.t == "road":
-			tex = spr.tool_texture("road")
-		var k := clampi(56 / maxi(tex.get_width(), tex.get_height()), 1, 3)
-		info_img.texture = Spr.scaled(tex, k)
+		info_img.texture = _property_icon(o)
 		info_name.text = tr(d.name)
 		var lvl := int(o.get("lvl", 1))
 		var maxl: int = D.ups(o.t).size() + 1
@@ -1313,7 +1349,7 @@ func _build_tutorial() -> void:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 10)
 	tut_panel.add_child(hb)
-	hb.add_child(_icon(spr.icons.paw, 20))
+	hb.add_child(_icon(_symbol("paw"), 20))
 	tut_label = Label.new()
 	tut_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tut_label.custom_minimum_size = Vector2(300, 0)
@@ -1478,9 +1514,7 @@ func _build_help() -> void:
 	cats.alignment = BoxContainer.ALIGNMENT_CENTER
 	cats.add_theme_constant_override("separation", 18)
 	for pair in [["ginger", "builder"], ["gray", "developer"], ["white", "doctor"], ["calico", "blogger"], ["black", "police"], ["cream", "actor"], ["tabby", "surfer"], ["siamese", "lifeguard"]]:
-		var r := TextureRect.new()
-		r.texture = Spr.scaled(spr.cat_set(pair[0], pair[1]).stand[0], 4)
-		cats.add_child(r)
+		cats.add_child(_guest(pair[0], pair[1]))
 	vb.add_child(cats)
 	vb.add_child(_label("На солнечном калифорнийском побережье всегда хорошая погода. Постройте настоящий город, где котики живут, работают и отдыхают!"))
 	# каждая строка — отдельная подпись: так она сама переводится при смене языка
@@ -2033,7 +2067,7 @@ func _build_left() -> void:
 	var hb := HBoxContainer.new()
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(hb)
-	hb.add_child(_icon(spr.icons.heart, 14))
+	hb.add_child(_icon(_symbol("heart"), 14))
 	goal_name = Label.new()
 	goal_name.add_theme_font_size_override("font_size", 15)
 	hb.add_child(goal_name)
@@ -2170,7 +2204,7 @@ func _goal_row(g: Dictionary, m: Dictionary, current: bool) -> Control:
 	hb.add_theme_constant_override("separation", 10)
 	p.add_child(hb)
 	# значок слева: звёздочка — готово, лапка — текущая цель, бледное сердечко — впереди
-	var mark := _icon(spr.small.star if done else (spr.icons.paw if current else spr.icons.heart), 15)
+	var mark := _icon(_symbol("star" if done else ("paw" if current else "heart")), 15)
 	mark.custom_minimum_size = Vector2(20, 0)
 	if not done and not current:
 		mark.modulate = Color(1, 1, 1, 0.35)
@@ -2237,9 +2271,7 @@ func _build_celebrate() -> void:
 	cats.alignment = BoxContainer.ALIGNMENT_CENTER
 	cats.add_theme_constant_override("separation", 14)
 	for pair in [["ginger", "builder"], ["white", "doctor"], ["calico", "blogger"], ["cream", "actor"], ["siamese", "lifeguard"]]:
-		var r := TextureRect.new()
-		r.texture = Spr.scaled(spr.cat_set(pair[0], pair[1]).stand[0], 4)
-		cats.add_child(r)
+		cats.add_child(_guest(pair[0], pair[1]))
 	vb.add_child(cats)
 	var txt := _label("Все достопримечательности построены, и о вашем городе знает всё побережье. Котики устраивают в вашу честь большой салют!\n\nВсе задания выполнены, но город можно строить и дальше: ищите новые достижения и праздники.")
 	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
