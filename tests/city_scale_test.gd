@@ -36,12 +36,40 @@ class Walkers extends KotoWorld.CatsAI:
 				occupied.append(_standing_at(4, 5, c))
 
 
+class DayPlan extends KotoWorld.CatsAI:
+	var decisions := []
+
+	func _desired(c: Dictionary) -> Dictionary:
+		decisions.append([c.id, c.anim])
+		return {"kind": "home", "b": c.at}
+
+
+class Arrivals extends KotoWorld.CatsAI:
+	var visits := []
+
+	func _update_cat(c: Dictionary, _dt: float) -> void:
+		if c.id == 1:
+			visits.append([_standing_at(4, 5, c), _standing_at(4, 6, c)])
+
+
+class BenchVisitors extends "res://scripts/harbor/resident_ai.gd":
+	var bench := 0
+	var bookings := []
+
+	func _update_cat(c: Dictionary, _dt: float) -> void:
+		bookings.append(use_spot(c, bench))
+
+
 func _initialize() -> void:
 	var errors := Monitor.new()
 	OS.add_logger(errors)
 	_clock()
 	_routes()
 	_walkers()
+	_indoor_clocks()
+	_bookings()
+	_arrivals()
+	_friendship()
 	_changed_road()
 	_traffic()
 	_parking()
@@ -122,6 +150,123 @@ func _walkers() -> void:
 	w.free()
 
 
+func _indoor_clocks() -> void:
+	var w := World.new()
+	_empty(w)
+	w.transit = World.Transit.new(w)
+	var home := 4 * W + 4
+	w.place_obj(home, "house", 0, 0)
+	var next := home + W
+	w.transit.hubs = {home: {"kind":"air"}, next: {"kind":"air"}}
+	var steps := PackedFloat64Array([0.05, 0.05, 0.05, 0.017])
+	var duration := 0.0
+	for dt in steps:
+		duration += dt
+	for timer in [10.0, duration, 0.075, 0.6, 0.4]:
+		w.cats.append({"id": w.cats.size(), "state": "in", "at": home, "timer": timer,
+			"anim": 103.73, "pet": 0.0, "x": 4.0, "y": 4.0})
+	w.cats[3].trip = {"to": next, "wait": 0.0}
+	w.cats[4].pet = 0.09
+	# В пути могут закончиться поглаживание и время показа предмета.
+	w.cats.append({"id": 5, "state": "drive", "anim": 3.0, "pet": 0.0})
+	w.cats.append({"id": 6, "state": "ride", "anim": 0.0, "pet": 0.08, "prop": "camera", "prop_left": 0.1})
+	var displaced: Dictionary = w.cats[0].duplicate()
+	displaced.id = 7
+	displaced.at = home + 5
+	w.cats.append(displaced)
+	var original := w.cats.duplicate(true)
+	var expected := []
+	var reference := DayPlan.new(w)
+	var batch := DayPlan.new(w)
+	for ai in [reference, batch]:
+		w.cats = original.duplicate(true)
+		seed(1225)
+		if ai == batch:
+			ai.begin_frame(steps, duration)
+		for i in steps.size():
+			if i == 1:
+				var spawned: Dictionary = original[2].duplicate()
+				spawned.id = w.cats.size()
+				w.cats.append(spawned)
+			if ai == reference:
+				for c in w.cats:
+					ai._update_cat(c, steps[i])
+			else:
+				ai.update_all(steps[i])
+		if ai == reference:
+			expected = w.cats
+		else:
+			ai.end_frame()
+	_check(w.cats == expected, "Timers, wait time, pet and new arrivals match individual steps")
+	_check(not w.cats[6].has("prop") and w.cats[7].state == "idle", "A prop expires in transit and a missing building is vacated")
+	_check(reference.decisions == batch.decisions and batch.decisions.size() >= 2, "Decision time and order are unchanged")
+	w.free()
+
+
+func _bookings() -> void:
+	var w := World.new()
+	_empty(w)
+	w.terrain.fill(D.GRASS)
+	var ai := BenchVisitors.new(w)
+	ai.bench = 4 * W + 6
+	w.place_obj(ai.bench, "bench", 0, 0)
+	for id in 3:
+		w.cats.append({"id": id, "state": "idle", "x": 3.0, "y": 4.0, "dest": null})
+	ai.update_all(0.05)
+	_check(ai.bookings == [true, true, false], "Two spots, including reservations made earlier in this step")
+	_check(not ai.can_invite(ai.bench), "A third visitor cannot claim a reserved seat")
+	w.cats[0].state = "idle"
+	w.cats[0].dest = null
+	_check(ai.can_invite(ai.bench), "Cancelling a walk releases a seat outside the step")
+	ai.mayor_spot = ai.bench
+	_check(not ai.can_invite(ai.bench), "A mayor and a walker fill the bench")
+	w.free()
+
+
+func _arrivals() -> void:
+	var w := World.new()
+	_empty(w)
+	var ai := Arrivals.new(w)
+	w.cats_ai = ai
+	w.transit = World.Transit.new(w)
+	var driver := {"id": 2, "state": "drive", "dest": null, "pet": 0.0, "anim": 0.0}
+	var rider := {"id": 3, "state": "ride", "x": 4.0, "y": 6.0, "home": -1, "pet": 0.0, "anim": 0.0}
+	w.cats = [{"id": 1, "state": "walk", "dest": null}, driver, rider]
+	var car := w._make_car("car", "fed678", [Vector2i(4, 5)], driver, -1, -1)
+	var steps := PackedFloat64Array([0.05, 0.05, 0.05])
+	ai.begin_frame(steps, 0.15)
+	ai.update_all(steps[0])
+	w._finish_car(car, true)
+	ai.update_all(steps[1])
+	w.transit._drop_all([rider])
+	ai.update_all(steps[2])
+	ai.end_frame()
+	_check(ai.visits == [[false, false], [true, false], [true, true]], "A driver and a passenger step out between ticks")
+	w.free()
+
+
+func _friendship() -> void:
+	var w := World.new()
+	var limit: float = w.social.BEST * 2.0
+	var a := {"id": 1, "friends": {2: limit}}
+	var b := {"id": 2, "friends": {1: limit - 1.0}, "traits": ["social"]}
+	w.social._bond(a, b, 0.5)
+	_check(a.friends[2] == limit and b.friends[1] == limit, "Friendship grows independently on the two sides")
+	w.social._bond(a, b, 1.0)
+	_check(w.friendships == 0 and b.friends[1] == limit, "No extra reward for a pair at the limit")
+	var full := {"id": 3, "friends": {}}
+	for i in w.social.MAX_FRIENDS:
+		full.friends[10 + i] = w.social.FRIEND
+	w.social._bond(full, a, 1.0)
+	_check(not full.friends.has(a.id) and a.friends[full.id] == 1.0, "Only one resident is at the friend limit")
+	var known := {"id": 4, "friends": {}}
+	for i in w.social.MAX_KNOWN:
+		known.friends[10 + i] = 0.1 * (i + 1)
+	w.social._bond(known, a, 1.0)
+	_check(not known.friends.has(10) and known.friends.has(a.id), "A new acquaintance replaces the weakest one")
+	w.free()
+
+
 func _flow(w: KotoWorld) -> void:
 	_empty(w)
 	var across := []
@@ -174,9 +319,25 @@ func _traffic() -> void:
 	var scan := FullScan.new()
 	_flow(grid)
 	_flow(scan)
-	for step in 220:
+	for step in 320:
 		for w in [grid, scan]:
 			seed(701 + step)
+			if step == 21:
+				# Удаление машины между шагами сдвигает номера остальных.
+				w.cars.remove_at(3)
+				var line: Array = w.cars[0].route
+				w.cars.append(w._make_car("bus", "ff6633", line, null, -1, -1))
+			if step == 45:
+				w.cars.reverse()
+			if step == 85:
+				# На один шаг переходим к полному перебору, затем возвращаем индекс.
+				w.cars.resize(8)
+			if step == 86:
+				for n in 12:
+					var extra: Dictionary = w._make_car("car", "fed678", w.cars[0].route, null, -1, -1)
+					extra.k = n * 2
+					w._car_pos(extra)
+					w.cars.append(extra)
 			w._update_cars(0.05)
 			w._light_clock += 0.05
 		if grid.cars.size() != scan.cars.size():
@@ -185,7 +346,8 @@ func _traffic() -> void:
 		for i in grid.cars.size():
 			var a: Dictionary = grid.cars[i]
 			var b: Dictionary = scan.cars[i]
-			if a.px != b.px or a.py != b.py or a.stopped != b.stopped or a.passing != b.passing:
+			if a.px != b.px or a.py != b.py or a.stopped != b.stopped or a.passing != b.passing \
+					or a.red != b.red or a.wait != b.wait or a.ghost != b.ghost:
 				_check(false, "Traffic diverged at step %d, car %d" % [step, i])
 				break
 		if failures > before:

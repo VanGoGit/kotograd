@@ -596,28 +596,23 @@ func light_state(i: int, horizontal: bool) -> int:
 ## Машина перед перекрёстком на красный, перед въездом на магистраль, где едут другие,
 ## или перед перекрёстком/переездом, за которым нет места («не запирай перекрёсток»).
 func _must_stop(car: Dictionary) -> bool:
-	car["blk"] = null
-	var route: Array = car.route
-	if car.k + 1 >= route.size() or car.prog < 0.4:
+	car.blk = null
+	if car.prog < 0.4 or (car.stop_tile < 0 and not car.entering_highway):
 		return false
-	var a: Vector2i = route[car.k]
+	var route: Array = car.route
 	var b: Vector2i = route[car.k + 1]
-	var ai := a.y * W + a.x
-	var bi := b.y * W + b.x
-	var box := (junctions.has(bi) and not junctions.has(ai)) or (crossings.has(bi) and not crossings.has(ai))
+	var bi: int = car.stop_tile
 	# правила перекрёстка — только перед въездом; кто уже внутри, тот освобождает его
-	if box and car.prog >= 0.5:
-		box = false
-	if box and crossings.has(bi) and not crossings.has(ai) and transit.closed.has(bi):
+	var box: bool = bi >= 0 and car.prog < 0.5
+	if box and crossings.has(bi) and transit.closed.has(bi):
 		return true
 	if box and junctions.has(bi):
-		var stt := light_state(bi, car.dir == "r" or car.dir == "l")
-		if stt == 0 or (stt == 1 and car.prog < 0.7):
+		if light_state(bi, car.dir == "r" or car.dir == "l") != 2:
 			return true
 		# поперёк перекрёстка ещё кто-то едет — пропускаем
 		var fwd_v: Vector2 = DIR_VEC[car.dir]
-		for o in _near_cars(b * T + Vector2i(8, 8), 0):
-			if not is_same(o, car) and _tile_of(o) == bi and absf((DIR_VEC[o.dir] as Vector2).dot(fwd_v)) < 0.5:
+		for o: Dictionary in _near_cars(b * T + Vector2i(8, 8), 0):
+			if not is_same(o, car) and o.tile == bi and absf((DIR_VEC[o.dir] as Vector2).dot(fwd_v)) < 0.5:
 				car["blk"] = o
 				return true
 	if box and car.k + 2 < route.size():
@@ -629,8 +624,8 @@ func _must_stop(car: Dictionary) -> bool:
 	if car.entering_highway:
 		# въезд на магистраль: уступаем тем, кто уже едет
 		var bc := Vector2(b.x * T + 8.0, b.y * T + 8.0)
-		for o in _near_cars(bc, 20):
-			if not is_same(o, car) and o.get("hw", false) and Vector2(o.bx, o.by).distance_to(bc) < 20.0:
+		for o: Dictionary in _near_cars(bc, 20):
+			if not is_same(o, car) and o.hw and Vector2(o.bx, o.by).distance_to(bc) < 20.0:
 				return true
 	return false
 
@@ -645,8 +640,8 @@ func _exit_blocked(car: Dictionary, t: Vector2i, dv: Vector2i):
 	var v := Vector2(dv)
 	var center := Vector2(t.x * T + 8.0, t.y * T + 8.0)
 	var entry := center - v * 8.0
-	for o in _near_cars(center, 0):
-		if is_same(o, car) or not o.get("stopped", false) or _tile_of(o) != ti:
+	for o: Dictionary in _near_cars(center, 0):
+		if is_same(o, car) or not o.stopped or o.tile != ti:
 			continue
 		if (DIR_VEC[o.dir] as Vector2).dot(v) < -0.5:
 			continue
@@ -847,51 +842,53 @@ const LANE := {"r": Vector2(0, 3), "l": Vector2(0, -3), "d": Vector2(-3, 0), "u"
 const DIR_VEC := {"r": Vector2(1, 0), "l": Vector2(-1, 0), "d": Vector2(0, 1), "u": Vector2(0, -1)}
 
 
-## Индекс живёт один шаг. Пока машины по очереди двигаются и уезжают,
-## номера в снимке остаются стабильными. При нескольких препятствиях
-## выбираем первое в том же порядке, что при полном переборе cars.
+## В клетках храним номера, а не ссылки на машины. Номера относятся
+## к снимку на начало шага и не сдвигаются, пока машины уезжают.
 class TrafficGrid:
-	# Границы сектора совпадают с границами клеток. Для проверки
-	# перекрёстка достаточно сектора, содержащего его центр.
-	const CELL := 2.0 * D.T
 	var order := []
-	var cells: Array[Vector2i] = []
-	var bins := {}
-
-	func _key(car: Dictionary) -> Vector2i:
-		return Vector2i(floori(car.bx / CELL), floori(car.by / CELL))
+	var cells := PackedInt32Array()
+	var bins := []
 
 	func begin(cars: Array) -> void:
+		if bins.is_empty():
+			bins.resize(D.W * D.H)
 		order = cars.duplicate()
+		# После прибытия или высадки мэра номер может указывать уже
+		# на другую машину. Для индекса важна только её текущая клетка.
+		var previous := cells.size()
+		for n in range(order.size(), previous):
+			if cells[n] >= 0:
+				bins[cells[n]].erase(n)
 		cells.resize(order.size())
 		for n in order.size():
-			cells[n] = _key(order[n])
-			bins.get_or_add(cells[n], []).append(n)
+			var tile: int = order[n].tile
+			if n >= previous:
+				cells[n] = -1
+			if cells[n] != tile:
+				move(n, tile)
 
-	func moved(n: int, finished: bool) -> void:
+	func move(n: int, tile: int) -> void:
 		var before := cells[n]
-		if finished:
+		if before >= 0:
 			bins[before].erase(n)
-			return
-		var after := _key(order[n])
-		if after != before:
-			bins[before].erase(n)
-			bins.get_or_add(after, []).append(n)
-			cells[n] = after
-
-	func finish() -> void:
-		bins.clear()
-		order.clear()
+		if tile >= 0:
+			if bins[tile] == null:
+				bins[tile] = []
+			bins[tile].append(n)
+		cells[n] = tile
 
 	func near(pos: Vector2, radius: float) -> Array:
 		var found := []
-		var left := floori((pos.x - radius) / CELL)
-		var right := floori((pos.x + radius) / CELL)
-		for y in range(floori((pos.y - radius) / CELL), floori((pos.y + radius) / CELL) + 1):
-			for x in range(left, right + 1):
-				var bucket = bins.get(Vector2i(x, y))
+		var left := maxi(0, floori((pos.x - radius) / D.T))
+		var right := mini(D.W, floori((pos.x + radius) / D.T) + 1)
+		var top := maxi(0, floori((pos.y - radius) / D.T))
+		var bottom := mini(D.H, floori((pos.y + radius) / D.T) + 1)
+		for y in range(top, bottom):
+			for i in range(y * D.W + left, y * D.W + right):
+				var bucket = bins[i]
 				if bucket != null:
 					found.append_array(bucket)
+		# Сохраняем приоритет, как при полном переборе машин.
 		if found.size() > 1:
 			found.sort()
 		for i in found.size():
@@ -906,45 +903,46 @@ func _near_cars(pos: Vector2, radius: float) -> Array:
 ## Что впереди: 0 — свободно, 1 — объезжаем припаркованную машину, 2 — стоим за другой машиной.
 ## Встречные машины не мешают; поперечные внутри одного перекрёстка друг друга пропускают.
 func _traffic(car: Dictionary) -> int:
-	car["blk"] = null
 	var fwd_v: Vector2 = DIR_VEC[car.dir]
 	var side_v := Vector2(fwd_v.y, fwd_v.x)
-	var me := Vector2(car.bx, car.by)
-	var hw: bool = car.get("hw", false)
-	var multi: bool = hw
+	var multi: bool = car.hw
 	var my_p := Vector2(car.px, car.py)
-	var my_t := _tile_of(car)
-	var in_box := junctions.has(my_t)
+	var my_t: int = car.tile
 	# Ищем на 12 px вперёд. Сектор выбираем по середине этого отрезка
 	# с запасом на смещение от оси дороги до полосы (не больше 5 px).
-	for o in _near_cars(my_p + fwd_v * 6.0, 11.0):
+	for o: Dictionary in _near_cars(my_p + fwd_v * 6.0, 11.0):
 		if is_same(o, car):
 			continue
-		var odot := (DIR_VEC[o.dir] as Vector2).dot(fwd_v)
 		var rel := Vector2(o.px, o.py) - my_p
 		var fwd := rel.dot(fwd_v)
-		var side := absf(rel.dot(side_v))
+		if fwd <= 0.5 or fwd >= 12.0 or absf(rel.dot(side_v)) >= 3.5:
+			continue
+		var odot := (DIR_VEC[o.dir] as Vector2).dot(fwd_v)
 		if odot < -0.5:
 			# встречная машина мешает, только если она объезжает и уже в моей полосе
-			if o.get("passing", false) and fwd > 0.5 and fwd < 12.0 and side < 3.5:
+			if o.passing:
 				car["blk"] = o
 				return 2
 			continue
 		# на многополосной дороге мешает только машина в своей полосе
-		if multi and o.get("hw", false) and o.get("lane", 0) != car.get("lane", 0):
+		if multi and o.hw and o.lane != car.lane:
 			continue
-		if fwd > 0.5 and fwd < 11.0 and side < 3.5:
-			if odot < 0.5 and in_box and _tile_of(o) == my_t:
+		if fwd < 11.0:
+			if odot < 0.5 and junctions.has(my_t) and o.tile == my_t:
 				continue
-			if multi and _lane_free(car, 1 - int(car.get("lane", 0))):
-				car["lane"] = 1 - int(car.get("lane", 0))
+			if multi and _lane_free(car, 1 - car.lane):
+				car.lane = 1 - car.lane
 				return 0
 			car["blk"] = o
 			return 2
 	if _parked_tiles.is_empty():
 		return 0
 	# В пределах 14 px могут быть только центр этой и следующей клетки.
-	for tile in [my_t, my_t + int(fwd_v.x) + int(fwd_v.y) * W]:
+	var ahead := my_t + int(fwd_v.x) + int(fwd_v.y) * W
+	if not _parked_tiles.has(my_t) and not _parked_tiles.has(ahead):
+		return 0
+	var me := Vector2(car.bx, car.by)
+	for tile in [my_t, ahead]:
 		if not _parked_tiles.has(tile):
 			continue
 		var pp := Vector2(tile % W * T + 8.0, tile / W * T + 8.0)
@@ -953,7 +951,7 @@ func _traffic(car: Dictionary) -> int:
 		var side := absf(rel.dot(side_v))
 		if fwd > -8.0 and fwd < 14.0 and side < 4.0:
 			# прежде чем выехать на встречку, пропускаем встречных (кто уже объезжает — едет дальше)
-			if not car.get("passing", false):
+			if not car.passing:
 				car["blk"] = _oncoming(car, 18.0)
 				if car.blk != null:
 					return 2
@@ -979,8 +977,8 @@ func _oncoming(car: Dictionary, dist: float):
 func _lane_free(car: Dictionary, lane: int) -> bool:
 	var fwd_v: Vector2 = DIR_VEC[car.dir]
 	var me := Vector2(car.bx, car.by)
-	for o in cars:
-		if is_same(o, car) or o.dir != car.dir or int(o.get("lane", 0)) != lane:
+	for o: Dictionary in cars:
+		if is_same(o, car) or o.dir != car.dir or o.lane != lane:
 			continue
 		var fwd := (Vector2(o.bx, o.by) - me).dot(fwd_v)
 		if fwd > -12.0 and fwd < 14.0:
@@ -996,7 +994,8 @@ func car_model(c: Dictionary) -> String:
 func _make_car(kind: String, color: String, route: Array, cat, target: int, return_to: int) -> Dictionary:
 	var car := {"kind": kind, "color": color, "route": route, "k": 0, "prog": 0.0, "cat": cat, "target": target,
 		"return_to": return_to, "px": 0.0, "py": 0.0, "bx": 0.0, "by": 0.0, "dir": "r", "speed": 3.0 if kind in ["car", "convertible", "sport"] else 2.6,
-		"base": -1, "wait": 0.0, "passing": false, "mode": "home", "lot": -1, "lane": randi() % 2, "hw": false}
+		"base": -1, "wait": 0.0, "passing": false, "mode": "home", "lot": -1, "lane": randi() % 2, "hw": false,
+		"stopped": false, "blk": null, "hold": 0.0, "ghost": 0.0, "rr": 0.0, "red": false}
 	_car_pos(car)
 	return car
 
@@ -1016,6 +1015,10 @@ func _read_segment(car: Dictionary, a: Vector2i, b: Vector2i) -> void:
 	car["road_version"] = objs_version
 	car["drivable"] = _drivable(current) and _drivable(next)
 	car["entering_highway"] = car.drivable and current.t != "highway" and next.t == "highway"
+	var ai := a.y * W + a.x
+	var bi := b.y * W + b.x
+	var stop := (junctions.has(bi) and not junctions.has(ai)) or (crossings.has(bi) and not crossings.has(ai))
+	car["stop_tile"] = bi if stop else -1
 	car.hw = (current != null and current.t == "highway") or (next != null and next.t == "highway")
 	var dx := b.x - a.x
 	var dy := b.y - a.y
@@ -1032,6 +1035,7 @@ func _read_segment(car: Dictionary, a: Vector2i, b: Vector2i) -> void:
 func _move_on_segment(car: Dictionary, a: Vector2i, b: Vector2i) -> void:
 	car.bx = (a.x + (b.x - a.x) * car.prog) * T + 8.0
 	car.by = (a.y + (b.y - a.y) * car.prog) * T + 8.0
+	car["tile"] = _tile_of(car)
 	_align_lane(car)
 
 
@@ -1039,16 +1043,18 @@ func _align_lane(car: Dictionary) -> void:
 	var off: Vector2 = LANE[car.dir]
 	if car.hw:
 		# магистраль: ближняя полоса — 2 px от разделительной, дальняя — 5 px
-		off = off / 3.0 * (2.0 if car.get("lane", 0) == 0 else 5.0)
-	elif car.get("passing", false):
+		off = off / 3.0 * (2.0 if car.lane == 0 else 5.0)
+	elif car.passing:
 		off = -off
 	# смещение по полосе меняется плавно: повороты и перестроения без рывков
 	if not car.has("ox"):
 		car["ox"] = off.x
 		car["oy"] = off.y
 	else:
-		car.ox = move_toward(car.ox, off.x, 0.6)
-		car.oy = move_toward(car.oy, off.y, 0.6)
+		if car.ox != off.x:
+			car.ox = move_toward(car.ox, off.x, 0.6)
+		if car.oy != off.y:
+			car.oy = move_toward(car.oy, off.y, 0.6)
 	car.px = car.bx + car.ox
 	car.py = car.by + car.oy
 
@@ -1092,21 +1098,21 @@ func _update_cars(dt: float) -> void:
 	var indexed := cars.size() >= 16
 	if indexed:
 		_traffic_grid.begin(cars)
-	for car in cars:
-		if car.get("stopped", false):
-			var ti := _tile_of(car)
+	for car: Dictionary in cars:
+		if car.stopped:
+			var ti: int = car.tile
 			_cong[ti] = _cong.get(ti, 0) + 1
 	var n := cars.size()
 	while n > 0:
 		n -= 1
 		var car: Dictionary = cars[n]
 		var finished := _advance_car(car, dt)
-		if indexed:
-			_traffic_grid.moved(n, finished)
+		if indexed and (finished or _traffic_grid.cells[n] != car.tile):
+			_traffic_grid.move(n, -1 if finished else car.tile)
 		if finished:
 			cars.remove_at(n)
 	if indexed:
-		_traffic_grid.finish()
+		_traffic_grid.order.clear()
 
 
 func _advance_car(car: Dictionary, dt: float) -> bool:
@@ -1116,21 +1122,21 @@ func _advance_car(car: Dictionary, dt: float) -> bool:
 		return true
 	var a: Vector2i = route[car.k]
 	var b: Vector2i = route[mini(car.k + 1, route.size() - 1)]
-	if car.get("road_version", -1) != objs_version:
+	if car.road_version != objs_version:
 		_read_segment(car, a, b)
 	if not car.drivable:
 		_finish_car(car, true)
 		return true
 	car["stopped"] = true
-	var ghost: float = car.get("ghost", 0.0)
+	var ghost: float = car.ghost
 	if ghost > 0.0:
 		# аварийный выход из взаимной блокировки: аккуратно проезжаем
 		car["ghost"] = ghost - dt
 		car["blk"] = null
 	elif _must_stop(car):
 		car["red"] = true
-		car["hold"] = car.get("hold", 0.0) + dt
-		if car.get("blk") != null and car.hold > 3.0 and _in_cycle(car):
+		car.hold += dt
+		if car.blk != null and car.hold > 3.0 and _in_cycle(car):
 			car["ghost"] = 1.2
 			car["hold"] = 0.0
 		_align_lane(car)
@@ -1140,12 +1146,12 @@ func _advance_car(car: Dictionary, dt: float) -> bool:
 	car["passing"] = tr == 1
 	# ждём, пока впереди освободится (сквозь машины не проезжаем)
 	if tr == 2:
-		car["wait"] = car.get("wait", 0.0) + dt
+		car.wait += dt
 		var w: float = car.wait
 		if w > 3.0 and _in_cycle(car):
 			car["ghost"] = 1.2
 			car["wait"] = 0.0
-		elif w > 7.0 and car.get("rr", 0.0) <= 0.0:
+		elif w > 7.0 and car.rr <= 0.0:
 			car["rr"] = 12.0
 			if _reroute(car):
 				car["wait"] = 0.0
@@ -1154,25 +1160,21 @@ func _advance_car(car: Dictionary, dt: float) -> bool:
 			car["wait"] = 0.0
 		if w > 4.0 and randf() < dt * 0.25:
 			float_text(Vector2(car.px, car.py - 10), tr("Би-бип!"), Color("6a6478"))
-		car["rr"] = car.get("rr", 0.0) - dt
+		car.rr -= dt
 		if is_same(route, car.route):
 			_align_lane(car)
 		else:
 			_car_pos(car)
 		return false
-	car["blk"] = null
 	car["stopped"] = false
 	car["wait"] = 0.0
 	car["hold"] = 0.0
-	car["rr"] = car.get("rr", 0.0) - dt
+	car.rr -= dt
 	var p0: float = car.prog
-	car.prog += car.speed * dt * (0.3 if tr == 1 else (1.9 if car.get("hw", false) else 1.0))
+	car.prog += car.speed * dt * (0.3 if tr == 1 else (1.9 if car.hw else 1.0))
 	# перед перекрёстком и переездом всегда притормаживаем у стоп-линии, чтобы проверить светофор
-	if ghost <= 0.0 and p0 < 0.45 and car.prog > 0.45 and car.k + 1 < route.size():
-		var bi: int = b.y * W + b.x
-		var ai: int = a.y * W + a.x
-		if (junctions.has(bi) and not junctions.has(ai)) or (crossings.has(bi) and not crossings.has(ai)):
-			car.prog = 0.45
+	if car.stop_tile >= 0 and ghost <= 0.0 and p0 < 0.45 and car.prog > 0.45:
+		car.prog = 0.45
 	if car.prog < 1.0 and car.k < route.size() - 1:
 		_move_on_segment(car, a, b)
 		return false
@@ -1216,6 +1218,7 @@ func _finish_car(car: Dictionary, broken: bool) -> void:
 	c.y = float(end.y)
 	c.dest = null
 	if broken or d == null:
+		cats_ai.on_foot(c)
 		return
 	match car.get("mode", "home"):
 		"home":
@@ -1243,6 +1246,7 @@ func _finish_car(car: Dictionary, broken: bool) -> void:
 			c.car_tile = end.y * W + end.x
 			c.car_dir = car.dir
 			cats_ai._go_to(c, d, false)
+	cats_ai.on_foot(c)
 	if c.car_tile >= 0:
 		street_parked.append(c)
 		_parked_tiles[c.car_tile] = true
@@ -1660,11 +1664,19 @@ func _process(delta: float) -> void:
 		follow_cat = null
 	# на больших скоростях считаем мелкими шагами, чтобы машины не «перепрыгивали»
 	var gdt := dt * speed
+	var duration := gdt
+	var steps := PackedFloat64Array()
 	# Остаток округления (например, после 0.1 × 3) не требует ещё одного шага.
 	while gdt > 1e-9:
 		var s := minf(gdt, 0.05)
-		_step(s)
+		steps.append(s)
 		gdt -= s
+	if steps.size() >= 3:
+		cats_ai.begin_frame(steps, duration)
+	for s in steps:
+		_step(s)
+	if steps.size() >= 3:
+		cats_ai.end_frame()
 	_ambient_t += dt
 	if _ambient_t > 0.1:
 		_ambient(_ambient_t * maxf(speed, 0.3))
@@ -1724,8 +1736,8 @@ func _step(gdt: float) -> void:
 	cats_ai.update_all(gdt)
 	_update_cars(gdt)
 	jammed = 0
-	for car in cars:
-		if car.get("wait", 0.0) > 4.0 or car.get("passing", false):
+	for car: Dictionary in cars:
+		if car.wait > 4.0 or car.passing:
 			jammed += 1
 	_spawn_service_vehicles(gdt)
 	economy._update_freight(gdt)

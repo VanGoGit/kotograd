@@ -41,7 +41,7 @@ func available(i: int, resident: Variant = null) -> bool:
 		left -= 1
 		if left == 0:
 			return false
-	for c in world.cats:
+	for c: Dictionary in _at_tile(i):
 		if is_same(c,resident):
 			continue
 		if c.state == "walk" and c.dest != null and c.dest.kind == "activity":
@@ -105,6 +105,8 @@ func use_spot(c: Dictionary, i: int, short := false) -> bool:
 	c.timer = 0.0
 	c.dest = {"kind":"activity","i":i,"t":spot_kind(i),"short":short}
 	c.state = "walk"
+	if _occupants != null:
+		_occupy(i,c)
 	if path.is_empty():
 		_walk_done(c)
 	return true

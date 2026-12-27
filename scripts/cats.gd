@@ -10,7 +10,9 @@ const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 var world: KotoWorld
 var _updating := false
-var _standing := {}
+var _occupants = null
+var _active = null
+var _population := 0
 var _pavements := {}
 var _pavement_version := -1
 
@@ -242,6 +244,9 @@ func _desired(c: Dictionary) -> Dictionary:
 
 ## Далеко идти (или пешком не дойти) — едем на поезде или летим самолётом.
 func _maybe_transit(c: Dictionary, goal: Dictionary) -> Dictionary:
+	# Во время смены котик регулярно перепроверяет тот же адрес.
+	if c.at == goal.b and world.abs_hour() >= c.fail_until:
+		return goal
 	var t = _via_transit(c, goal, false)
 	return t if t != null else goal
 
@@ -552,16 +557,37 @@ func _wander_step(c: Dictionary, anchor: Vector2, rad: float) -> void:
 	c.state = "walk"
 
 
+## Пока обновляем жителей, выбор направления, проверка лавочки и бронь
+## места используют общий список кандидатов. Ушедших отсеиваем по состоянию.
+func _at_tile(i: int) -> Array:
+	if not _updating:
+		return world.cats
+	if _occupants == null:
+		_occupants = {}
+		for c: Dictionary in _active if _active != null else world.cats:
+			var state: String = c.state
+			if state == "idle" or state == "sleep":
+				_occupants.get_or_add(roundi(c.y) * W + roundi(c.x), []).append(c)
+			elif state == "walk" and c.get("dest") != null and c.dest.kind == "activity":
+				_occupants.get_or_add(c.dest.i, []).append(c)
+	return _occupants.get(i, [])
+
+
+func _occupy(i: int, c: Dictionary) -> void:
+	var here: Array = _occupants.get_or_add(i, [])
+	if not here.has(c):
+		here.append(c)
+
+
+## Машина или поезд могут высадить пассажира между шагами одного кадра.
+func on_foot(c: Dictionary) -> void:
+	if _occupants != null and (c.state == "idle" or c.state == "sleep"):
+		_occupy(roundi(c.y) * W + roundi(c.x), c)
+
+
 ## Стоит или спит ли на клетке другой котик (проходить мимо можно, стоять вдвоём — нет).
 func _standing_at(x: int, y: int, me: Dictionary) -> bool:
-	# Ночью и во время смены часто нет ни одной проверки за весь шаг.
-	# При первой собираем соседей сразу для всех, кто выбирает направление.
-	if _updating and _standing.is_empty():
-		for c: Dictionary in world.cats:
-			if c.state == "idle" or c.state == "sleep":
-				_standing.get_or_add(roundi(c.y) * W + roundi(c.x), []).append(c)
-	var candidates: Array = _standing.get(y * W + x, []) if _updating else world.cats
-	for o in candidates:
+	for o: Dictionary in _at_tile(y * W + x):
 		if is_same(o, me) or (o.state != "idle" and o.state != "sleep"):
 			continue
 		if roundi(o.x) == x and roundi(o.y) == y:
@@ -608,8 +634,8 @@ func _walk_done(c: Dictionary) -> void:
 		return
 	if _is_bench(roundi(c.x), roundi(c.y)):
 		var occupied := false
-		for other in world.cats:
-			if other != c and other.state == "idle" and other.has("seat") and other.x == c.x and other.y == c.y:
+		for other: Dictionary in _at_tile(roundi(c.y) * W + roundi(c.x)):
+			if not is_same(other, c) and other.state == "idle" and other.has("seat") and other.x == c.x and other.y == c.y:
 				occupied = true
 				if other.seat == -1 and d != null and d.kind == "bench_visit" and other in world.social.friends_of(c):
 					c.seat = 1
@@ -630,17 +656,60 @@ func _walk_done(c: Dictionary) -> void:
 		_wander_step(c, Vector2(c.x, c.y), 1.0)
 
 
+## До следующего решения в здании меняются только часы. Ждущие поезд,
+## поглаженные и те, кому пора выйти, обрабатываются как обычно.
+func _stays_inside(c: Dictionary, duration: float) -> bool:
+	return c.timer > duration and c.pet <= 0.0 and c.get("trip") == null \
+			and not c.has("resting") and world.objs[c.at] != null
+
+
+## Если решение не наступит в этом кадре, читаем и записываем часы один раз.
+## Складываем те же шаги, чтобы сохранить точность таймера.
+func begin_frame(steps: PackedFloat64Array, duration: float) -> void:
+	_active = []
+	_population = world.cats.size()
+	for c: Dictionary in world.cats:
+		if c.state != "in" or not _stays_inside(c, duration + 1e-9):
+			_active.append(c)
+			continue
+		var timer: float = c.timer
+		var anim: float = c.anim
+		for step in steps:
+			timer -= step
+			anim += step
+		c.timer = timer
+		c.anim = anim
+
+
+func end_frame() -> void:
+	_active = null
+	_occupants = null
+
+
 func update_all(dt: float) -> void:
 	_updating = true
-	for c: Dictionary in world.cats:
+	# Экономика может заселить котика и между двумя шагами одного кадра.
+	if _active != null:
+		while _population < world.cats.size():
+			_active.append(world.cats[_population])
+			_population += 1
+	for c: Dictionary in _active if _active != null else world.cats:
+		var state: String = c.state
+		if state == "in" and _stays_inside(c, dt):
+			c.anim += dt
+			c.timer -= dt
+			continue
+		# В пути положением и высадкой управляет сам транспорт.
+		if (state == "drive" or state == "ride") and c.pet <= 0.0 \
+				and not c.has("prop") and not c.has("resting"):
+			c.anim += dt
+			continue
 		_update_cat(c, dt)
-		# Ушедших отсеивает _standing_at по текущему состоянию. Прибывший
-		# занимает клетку сразу, до принятия решения следующим котом.
-		if not _standing.is_empty() and (c.state == "idle" or c.state == "sleep"):
-			var here: Array = _standing.get_or_add(roundi(c.y) * W + roundi(c.x), [])
-			if not here.has(c):
-				here.append(c)
-	_standing.clear()
+		# Прибывший занимает место до принятия решения следующим котом.
+		if _occupants != null:
+			on_foot(c)
+	if _active == null:
+		_occupants = null
 	_updating = false
 
 
@@ -706,13 +775,14 @@ func _update_cat(c: Dictionary, dt: float) -> void:
 		"walk":
 			var tgt: Vector2i = c.path[c.pi]
 			# перед рельсами ждём, пока проедет поезд
-			if world.is_rail(tgt.x, tgt.y) and not world.is_rail(roundi(c.x), roundi(c.y)) and world.transit.train_near(tgt):
+			var o = world.obj_at(tgt.x, tgt.y)
+			var tile: String = o.t if o != null else ""
+			if (tile == "rail" or tile == "crossing") and not world.is_rail(roundi(c.x), roundi(c.y)) and world.transit.train_near(tgt):
 				return
 			var dx: float = tgt.x - c.x
 			var dy: float = tgt.y - c.y
 			var dist := sqrt(dx * dx + dy * dy)
-			var o = world.obj_at(tgt.x, tgt.y)
-			var sp := dt * (1.7 if o != null and o.t in ["path", "blvd", "road", "flamingotile"] else 1.1)
+			var sp := dt * (1.7 if tile == "path" or tile == "blvd" or tile == "road" or tile == "flamingotile" else 1.1)
 			if absf(dx) > 0.01:
 				c.dir = 1 if dx > 0 else -1
 			if dist <= sp:

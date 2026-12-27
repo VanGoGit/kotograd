@@ -52,7 +52,7 @@ func _clash(a: String, b: String) -> bool:
 
 
 func has_trait(c: Dictionary, t: String) -> bool:
-	return c.get("traits", []).has(t)
+	return c.has("traits") and c.traits.has(t)
 
 
 ## Типы построек, которые котик любит (досуг или прогулки) — по его чертам.
@@ -294,12 +294,15 @@ func _meet_up() -> void:
 
 
 func _bond(a: Dictionary, b: Dictionary, pts: float) -> void:
+	var before := _points(a, b.id)
+	# У соседей и коллег отношения часто уже на пределе. Очки хранятся
+	# отдельно у каждого, поэтому пропустить встречу можно только для пары.
+	if before == BEST * 2.0 and _points(b, a.id) == BEST * 2.0:
+		return
 	if has_trait(a, "social") or has_trait(b, "social"):
 		pts *= 2.0
-	var before := _points(a, b.id)
-	_add(a, b.id, pts)
+	var now := _add(a, b.id, pts)
 	_add(b, a.id, pts)
-	var now := _points(a, b.id)
 	if before < FRIEND and now >= FRIEND:
 		world.friendships += 1
 		_hearts_between(a, b)
@@ -309,31 +312,33 @@ func _bond(a: Dictionary, b: Dictionary, pts: float) -> void:
 		_news(tr("%s и %s теперь лучшие друзья!") % [I18n.cat(a.name), I18n.cat(b.name)])
 
 
-func _add(c: Dictionary, id: int, pts: float) -> void:
+func _add(c: Dictionary, id: int, pts: float) -> float:
 	if not c.has("friends"):
 		c["friends"] = {}
 	var fr: Dictionary = c.friends
-	if not fr.has(id):
+	if fr.size() >= MAX_FRIENDS and not fr.has(id):
 		# друзей и так много — новые знакомства не завязываются
 		var n := 0
 		for k in fr:
 			if fr[k] >= FRIEND:
 				n += 1
-		if n >= MAX_FRIENDS:
-			return
+				if n >= MAX_FRIENDS:
+					return 0.0
 		if fr.size() >= MAX_KNOWN:
 			var weakest = null
 			for k in fr:
 				if fr[k] < FRIEND and (weakest == null or fr[k] < fr[weakest]):
 					weakest = k
 			if weakest == null:
-				return
+				return 0.0
 			fr.erase(weakest)
-	fr[id] = minf(fr.get(id, 0.0) + pts, BEST * 2.0)
+	var value := minf(fr.get(id, 0.0) + pts, BEST * 2.0)
+	fr[id] = value
+	return value
 
 
 func _points(c: Dictionary, id: int) -> float:
-	return c.get("friends", {}).get(id, 0.0)
+	return c.friends.get(id, 0.0) if c.has("friends") else 0.0
 
 
 func friends_of(c: Dictionary, by_id = null) -> Array:

@@ -205,6 +205,7 @@ func _drop_all(list: Array) -> void:
 			c.state = "idle"
 			c["trip"] = null
 			c.timer = 0.5
+			world.cats_ai.on_foot(c)
 
 
 func cat_vehicle_pos(c: Dictionary):

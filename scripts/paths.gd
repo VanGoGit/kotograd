@@ -14,6 +14,8 @@ var _walk := AStarGrid2D.new()
 var _walk_version := -1
 var _roads_version := -1
 var _neighbors := {}
+var _road_cost := PackedByteArray()
+var _previous := PackedInt32Array()
 
 
 func _init(w) -> void:
@@ -106,17 +108,15 @@ func goals_around(b: int) -> Dictionary:
 	return g
 
 
-## Сколько «стоит» въехать на клетку: магистраль быстрее, светофоры и пробки — дольше.
-func _step_cost(n: int) -> int:
+## Постоянная часть цены въезда. Задержку из-за пробки прибавляем при поиске.
+func _base_cost(n: int) -> int:
 	var o = world.objs[n]
 	var c := 2 if o.t == "highway" else (6 if o.t == "crossing" else 4)
 	if world.junctions.has(n):
 		c += 3
-	return c + mini(3, world._cong.get(n, 0)) * 5
+	return c
 
 
-# Кэшируем только соединения дорог. Пробки и исключения для объездов
-# проверяем при каждом поиске по текущему состоянию транспорта.
 func _road_neighbors(u: int) -> Array:
 	if _neighbors.has(u):
 		return _neighbors[u]
@@ -125,7 +125,10 @@ func _road_neighbors(u: int) -> Array:
 		var x := u % W + dv.x
 		var y := u / W + dv.y
 		if world.is_drivable(x, y):
-			out.append(y * W + x)
+			var n := y * W + x
+			if _road_cost[n] == 0:
+				_road_cost[n] = _base_cost(n)
+			out.append(n)
 	_neighbors[u] = out
 	return out
 
@@ -136,45 +139,41 @@ func road_route(starts: Array, goals: Dictionary, avoid: Dictionary = {}):
 		return null
 	if _roads_version != world.objs_version:
 		_neighbors.clear()
+		_road_cost.resize(W * H)
+		_road_cost.fill(0)
+		_previous.resize(W * H)
 		_roads_version = world.objs_version
-	var dist := PackedInt32Array()
-	dist.resize(W * H)
-	dist.fill(1 << 30)
-	var prev := PackedInt32Array()
-	prev.resize(W * H)
-	prev.fill(-2)
+	_previous.fill(-2)
 	var buckets: Array = [[]]
-	for s0 in starts:
-		dist[s0] = 0
-		prev[s0] = -1
+	for s0: int in starts:
+		_previous[s0] = -1
 		buckets[0].append(s0)
 	var c := 0
 	while c < buckets.size():
-		var bk: Array = buckets[c]
-		var j := 0
-		while j < bk.size():
-			var u: int = bk[j]
-			j += 1
-			if dist[u] != c:
-				continue
+		if buckets[c] == null:
+			c += 1
+			continue
+		for u: int in buckets[c]:
 			if goals.has(u):
 				var out := []
 				var k := u
 				while k != -1:
 					out.append(Vector2i(k % W, k / W))
-					k = prev[k]
+					k = _previous[k]
 				out.reverse()
 				return out
 			for n: int in _road_neighbors(u):
-				if avoid.has(n):
+				# Узлы извлекаем по возрастанию цены, а въезд в n с любой
+				# стороны стоит одинаково. Первый найденный путь уже оптимален.
+				if _previous[n] != -2 or avoid.has(n):
 					continue
-				var nd := c + _step_cost(n)
-				if nd < dist[n]:
-					dist[n] = nd
-					prev[n] = u
-					while buckets.size() <= nd:
-						buckets.append([])
-					buckets[nd].append(n)
+				_previous[n] = u
+				var nd := c + _road_cost[n] + mini(3, world._cong.get(n, 0)) * 5
+				if buckets.size() <= nd:
+					buckets.resize(nd + 1)
+				if buckets[nd] == null:
+					buckets[nd] = []
+				buckets[nd].append(n)
 		c += 1
 	return null
 
