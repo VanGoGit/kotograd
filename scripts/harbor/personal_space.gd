@@ -21,7 +21,10 @@ func setup(population) -> void:
 
 
 func _add(p: Vector3, start: Vector3) -> void:
-	if absf(p.y-start.y) < HEIGHT and p.distance_squared_to(start) < 12:
+	# На спуске высота прыжка складывается с уклоном. Сравниваем уровни
+	# земли под ногами, чтобы мэр не проходил сквозь котика в прыжке.
+	var ground := Vector3(start.x,start.y-g.jump,start.z)
+	if absf(p.y-ground.y) < HEIGHT and p.distance_squared_to(ground) < 12:
 		nearby.append(Vector3(p.x,start.y,p.z))
 
 

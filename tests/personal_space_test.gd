@@ -61,6 +61,18 @@ func pass_by(p: Vector3, jumping := false) -> void:
 	g.controls.pad = Vector2.ZERO
 
 
+func jump_downhill(tile: int, p: Vector3) -> void:
+	# Reproduce the downhill encounter even on a flat random island.
+	var land = g.terrain.land
+	var saved: PackedFloat32Array = land.corners.duplicate()
+	var corner := tile+tile/D.W
+	for z in range(-1,3):
+		for x in range(-1,3):
+			land.corners[corner+z*(D.W+1)+x] = p.y+(0.5-x)*1.4
+	pass_by(p,true)
+	land.corners = saved
+
+
 func crowd(tile: int) -> void:
 	var w = g.world
 	var p: Vector3 = g.cell(tile)
@@ -151,6 +163,7 @@ func _run() -> void:
 	check(g.people.actor(c) != null,"Project resident")
 	pass_by(p)
 	pass_by(p,true)
+	jump_downhill(tile,p)
 	g.people.actor(c).hide()
 	pass_by(p)
 	check(Vector2(c.x,c.y) == original,"No change to the simulated resident")
