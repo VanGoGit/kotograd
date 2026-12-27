@@ -54,10 +54,10 @@ func save_game() -> bool:
 	return enabled and super()
 
 
-func serialize() -> String:
+func _save_data() -> Dictionary:
 	if capture.is_valid():
 		capture.call()
-	var doc: Dictionary = JSON.parse_string(super())
+	var doc := super()
 	var turns := {}
 	var street_decor := {}
 	var interiors := {}
@@ -75,7 +75,7 @@ func serialize() -> String:
 		doc["interiors"] = interiors
 	doc["mayor"] = world.get("profile")
 	doc["sandbox"] = world.unlimited
-	return JSON.stringify(doc)
+	return doc
 
 
 func _check_save(d: Dictionary) -> bool:

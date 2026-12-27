@@ -1,5 +1,5 @@
 extends RefCounted
-## Поиск путей: пешком по клеткам (A* с кучей) и на машине по дорогам,
+## Поиск путей: пешком по клеткам (AStarGrid2D) и на машине по дорогам,
 ## с объездом пробок; подъезды к зданиям.
 
 const D = preload("res://scripts/defs.gd")
@@ -10,6 +10,10 @@ const MOUNTAIN := D.MOUNTAIN
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 var world: KotoWorld
+var _walk := AStarGrid2D.new()
+var _walk_version := -1
+var _roads_version := -1
+var _neighbors := {}
 
 
 func _init(w) -> void:
@@ -36,91 +40,58 @@ func _tile_cost(i: int) -> float:
 	return 2.0
 
 
-## Пешеходный путь (Дейкстра; тротуары дешевле травы).
+# Стоимость входа и препятствия одинаковы для всех жителей до перепланировки.
+func _rebuild_walk() -> void:
+	_walk.region = Rect2i(0, 0, W, H)
+	_walk.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	_walk.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	_walk.update()
+	for i in W * H:
+		var tile := Vector2i(i % W, i / W)
+		var passable := world.walkable_idx(i)
+		_walk.set_point_solid(tile, not passable)
+		if passable:
+			_walk.set_point_weight_scale(tile, _tile_cost(i))
+	_walk_version = world.objs_version
+
+
+## Сравниваем входы по полной стоимости, а не только по длине пути.
+## Как и раньше, начальная клетка не входит в результат.
 func walk_path(sx: int, sy: int, goals: Dictionary):
-	var s := sy * W + sx
-	if goals.has(s):
+	if goals.has(sy * W + sx):
 		return []
-	var dist := PackedFloat32Array()
-	dist.resize(W * H)
-	dist.fill(1e20)
-	var prev := PackedInt32Array()
-	prev.resize(W * H)
-	prev.fill(-1)
-	var hk := PackedFloat32Array()
-	var hv := PackedInt32Array()
-	dist[s] = 0.0
-	_heap_push(hk, hv, 0.0, s)
-	while hk.size() > 0:
-		var top := _heap_pop(hk, hv)
-		var dd: float = top[0]
-		var u: int = top[1]
-		if dd > dist[u]:
+	if goals.is_empty() or not world.in_map(sx, sy):
+		return null
+	if _walk_version != world.objs_version:
+		_rebuild_walk()
+	var start := Vector2i(sx, sy)
+	# Под жителем могли только что застроить клетку. Как и прежде, с неё
+	# можно уйти, но нельзя использовать её в маршрутах других жителей.
+	var blocked := _walk.is_point_solid(start)
+	if blocked:
+		_walk.set_point_solid(start, false)
+	var best := INF
+	var route = null
+	for i: int in goals:
+		if i < 0 or i >= W * H:
 			continue
-		if goals.has(u):
-			var out := []
-			var k := u
-			while k != s:
-				out.append(Vector2i(k % W, k / W))
-				k = prev[k]
-			out.reverse()
-			return out
-		var ux := u % W
-		var uy := u / W
-		for dv in DIRS:
-			var nx: int = ux + dv.x
-			var ny: int = uy + dv.y
-			if not world.in_map(nx, ny):
-				continue
-			var n := ny * W + nx
-			if not world.walkable_idx(n):
-				continue
-			var nd := dd + _tile_cost(n)
-			if nd < dist[n]:
-				dist[n] = nd
-				prev[n] = u
-				_heap_push(hk, hv, nd, n)
-	return null
-
-
-static func _heap_push(k: PackedFloat32Array, v: PackedInt32Array, key: float, val: int) -> void:
-	var i := k.size()
-	k.append(key)
-	v.append(val)
-	while i > 0:
-		var p := (i - 1) >> 1
-		if k[p] <= key:
-			break
-		k[i] = k[p]
-		v[i] = v[p]
-		i = p
-	k[i] = key
-	v[i] = val
-
-
-static func _heap_pop(k: PackedFloat32Array, v: PackedInt32Array) -> Array:
-	var top := [k[0], v[0]]
-	var last := k.size() - 1
-	var lk := k[last]
-	var lv := v[last]
-	k.resize(last)
-	v.resize(last)
-	if last > 0:
-		var i := 0
-		while true:
-			var m := i * 2 + 1
-			if m >= last:
-				break
-			if m + 1 < last and k[m + 1] < k[m]:
-				m += 1
-			if k[m] >= lk:
-				break
-			k[i] = k[m]
-			v[i] = v[m]
-			i = m
-		k[i] = lk
-		v[i] = lv
-	return top
+		var end := Vector2i(i % W, i / W)
+		# Минимальная цена шага равна единице.
+		if absi(end.x - sx) + absi(end.y - sy) >= best:
+			continue
+		var path := _walk.get_id_path(start, end)
+		if path.is_empty():
+			continue
+		path.pop_front()
+		var cost := 0.0
+		for tile in path:
+			cost += _walk.get_point_weight_scale(tile)
+		if cost < best:
+			best = cost
+			route = path
+	if blocked:
+		_walk.set_point_solid(start, true)
+	return route
 
 
 func goals_around(b: int) -> Dictionary:
@@ -144,10 +115,28 @@ func _step_cost(n: int) -> int:
 	return c + mini(3, world._cong.get(n, 0)) * 5
 
 
+# Кэшируем только соединения дорог. Пробки и исключения для объездов
+# проверяем при каждом поиске по текущему состоянию транспорта.
+func _road_neighbors(u: int) -> Array:
+	if _neighbors.has(u):
+		return _neighbors[u]
+	var out := []
+	for dv: Vector2i in DIRS:
+		var x := u % W + dv.x
+		var y := u / W + dv.y
+		if world.is_drivable(x, y):
+			out.append(y * W + x)
+	_neighbors[u] = out
+	return out
+
+
 ## Путь по дорогам: самый быстрый с учётом магистралей, светофоров и пробок.
 func road_route(starts: Array, goals: Dictionary, avoid: Dictionary = {}):
 	if starts.is_empty() or goals.is_empty():
 		return null
+	if _roads_version != world.objs_version:
+		_neighbors.clear()
+		_roads_version = world.objs_version
 	var dist := PackedInt32Array()
 	dist.resize(W * H)
 	dist.fill(1 << 30)
@@ -176,15 +165,7 @@ func road_route(starts: Array, goals: Dictionary, avoid: Dictionary = {}):
 					k = prev[k]
 				out.reverse()
 				return out
-			var ux := u % W
-			var uy := u / W
-			for di in 4:
-				var dv: Vector2i = DIRS[di]
-				var nx: int = ux + dv.x
-				var ny: int = uy + dv.y
-				if not world.is_drivable(nx, ny):
-					continue
-				var n := ny * W + nx
+			for n: int in _road_neighbors(u):
 				if avoid.has(n):
 					continue
 				var nd := c + _step_cost(n)

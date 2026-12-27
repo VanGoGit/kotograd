@@ -27,6 +27,14 @@ class Flock:
 var groups := {}
 
 
+func prepare(parent: Node3D, sample: Transform3D) -> void:
+	# Чайки, бабочки и шарики используют один и тот же шейдер.
+	var flock := _create(parent,"gull")
+	flock.poses.append(sample)
+	flock.swatches.append(Color.WHITE)
+	flock.used = 1
+
+
 func _create(parent: Node3D, key: String) -> Flock:
 	var flock := Flock.new()
 	var mesh := flock.mesh

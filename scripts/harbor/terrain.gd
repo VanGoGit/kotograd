@@ -20,6 +20,8 @@ var blocks := {}
 var wheels := {}
 var works := {}
 var panes := {}
+var _lit_count = null
+var _evening := false
 var version := -1
 var previous := PackedInt64Array()
 
@@ -304,7 +306,7 @@ func _refresh(full := false) -> void:
 	walk.rebuild(self)
 	version = world.objs_version
 	library.lighting(world.dark, world.wind, world.hour())
-	_windows()
+	_windows(true)
 	water.set_shader_parameter("dusk", world.dark / 0.42)
 
 
@@ -362,11 +364,16 @@ func _grow(i: int, seconds: float) -> void:
 	work.building.scale.y = lerpf(0.075, work.height, 1.0 - seconds / work.duration)
 
 
-func _windows() -> void:
+func _windows(force := false) -> void:
 	if world.dark <= 0.08:
+		_lit_count = null
 		return
 	var hour: float = world.hour()
 	var evening := hour >= 17.0 and hour < 23.5
+	if not force and _evening == evening and _lit_count == world.inside_count:
+		return
+	_evening = evening
+	_lit_count = world.inside_count.duplicate()
 	for i in panes:
 		var o = world.objs[i]
 		var d := D.def(o.t)

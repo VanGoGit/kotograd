@@ -6,6 +6,8 @@ const Effects = preload("res://scripts/harbor/people_effects.gd")
 const Scenes = preload("res://scripts/harbor/people_scenes.gd")
 const Activity = preload("res://scripts/harbor/activity.gd")
 const T := D.T
+const VIEW_RADIUS := 54.0
+const TILE_SIZE := T * 0.2
 const INTERIOR := ["in","drive","ride"]
 const LIFT := ["mirror","binoculars","book","program","flower","cone","cup","tea","juice","water",
 	"donut","loaf","slice","taco","burger","roll","popcorn","apple"]
@@ -20,6 +22,7 @@ var effects := Effects.new()
 var scenes := Scenes.new()
 var space := preload("res://scripts/harbor/personal_space.gd").new()
 var visible_cats := []
+var _seated := []
 var _tracked: Cat
 var _silhouette := ShaderMaterial.new()
 
@@ -125,11 +128,11 @@ func _resident(c: Dictionary, delta: float, selected: bool) -> void:
 	var terrain = stage.get("terrain")
 	var spot: int = world.cats_ai.spot(c) if terrain else -1
 	var kind: String = world.cats_ai.spot_kind(spot) if spot >= 0 else ""
-	var side: int = world.cats_ai.seat_side(c) if kind == "bench" else 0
+	var side: int = world.cats_ai.seat_side(c,_seated) if kind == "bench" else 0
 	var p: Vector3 = Activity.anchor(terrain,spot,kind,side) if spot >= 0 else stage.at(world.cats_ai.cat_pos(c))
 	var dist := p.distance_squared_to(stage.focus)
 	var follow := is_same(world.follow_cat,c)
-	if not selected and not follow and (dist > 54*54 or not stage.camera.is_position_in_frustum(p+Vector3.UP*0.64)):
+	if not selected and not follow and (dist > VIEW_RADIUS*VIEW_RADIUS or not stage.camera.is_position_in_frustum(p+Vector3.UP*0.64)):
 		if model:
 			model.hide()
 		return
@@ -244,15 +247,30 @@ func sync(delta: float) -> void:
 	scenes.sync(delta)
 	space.begin()
 	visible_cats.clear()
-	var seen := {}
+	var missing := residents.duplicate()
 	var target = world.info_target.get("cat") if world.info_target != null else null
+	var focus := Vector2(stage.focus.x,stage.focus.z)/TILE_SIZE-Vector2(0.5,0.5)
+	# Оставляем запас на тротуар и мебель. Точную высоту, место на
+	# скамье и попадание в кадр проверяем только у ближайших прохожих.
+	const RANGE := VIEW_RADIUS/TILE_SIZE+2.0
 	# Сначала занимаем кресла и лавочки, затем расставляем отдыхающих.
 	# Прохожие и гости уступают им дорогу, не меняя маршруты симуляции.
 	var arriving := []
+	var resting := []
+	_seated.clear()
 	var idle := []
 	var walkers := []
-	for c in world.cats:
-		seen[c.id] = true
+	for c: Dictionary in world.cats:
+		missing.erase(c.id)
+		if c.has("seat"):
+			_seated.append(c)
+		if not is_same(target,c) and (c.state in INTERIOR or (
+				not is_same(world.follow_cat,c) and Vector2(c.x,c.y).distance_squared_to(focus) > RANGE*RANGE)):
+			var model: Cat = residents.get(c.id)
+			if model and model.visible:
+				space.release(model)
+				model.hide()
+			continue
 		if c.state == "walk":
 			walkers.append(c)
 		elif c.has("seat") and residents.has(c.id) and residents[c.id].visible and residents[c.id].resting == "":
@@ -260,17 +278,18 @@ func sync(delta: float) -> void:
 		elif c.state not in INTERIOR and not c.has("resting") and not c.has("seat"):
 			idle.append(c)
 		else:
-			_resident(c,delta,is_same(target,c))
+			resting.append(c)
+	for c in resting:
+		_resident(c,delta,is_same(target,c))
 	for c in arriving:
 		_resident(c,delta,is_same(target,c))
 	for c in idle:
 		_resident(c,delta,is_same(target,c))
 	for c in walkers:
 		_resident(c,delta,is_same(target,c))
-	for id in residents.keys():
-		if not seen.has(id):
-			residents[id].free()
-			residents.erase(id)
+	for id in missing:
+		missing[id].free()
+		residents.erase(id)
 	_visitors(delta)
 	var tracked = actor(world.follow_cat) if world.follow_cat != null else mayor
 	_track(tracked if visible and not stage.overview and (not mobility or mobility.mode == "") else null)

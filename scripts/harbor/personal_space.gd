@@ -243,6 +243,14 @@ func place(model: Node3D, point: Vector3, motion: Vector2, delta: float, id: int
 		model.corner = Vector2.INF
 		old = p
 	_collect(old)
+	var limit: float = delta*maxf(11.0,7.0*people.world.speed) if continuous else INF
+	# В пределах одного шага без соседей хватит одной проверки всего
+	# отрезка. Точка назначения входит в clear_line.
+	if continuous and _neighbors.is_empty() and not model.corner.is_finite() \
+			and old.distance_squared_to(p) <= limit*limit and walk.clear_line(old,p):
+		var direct: Vector3 = g.at(p*5.0)
+		reserve(direct)
+		return direct
 	if continuous and not moving and not _available(p) and _available(old):
 		p = old
 	# Заранее отходим вбок при встрече. Держим выбранную сторону до
@@ -266,7 +274,6 @@ func place(model: Node3D, point: Vector3, motion: Vector2, delta: float, id: int
 	if not walk.clear(p):
 		var free: Vector2 = walk.free_point(p)
 		p = free if free.is_finite() else old
-	var limit: float = delta*maxf(11.0,7.0*people.world.speed) if continuous else INF
 	if continuous:
 		p = _advance(model,old,p,limit)
 	else:

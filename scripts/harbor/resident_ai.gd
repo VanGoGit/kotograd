@@ -54,13 +54,13 @@ func available(i: int, resident: Variant = null) -> bool:
 	return true
 
 
-func seat_side(c: Dictionary) -> int:
+func seat_side(c: Dictionary, seated = null) -> int:
 	var i := mayor_spot if c.is_empty() else spot(c)
 	if i < 0:
 		return 0
 	if not c.is_empty() and mayor_spot == i:
 		return 1
-	for other in world.cats:
+	for other in (world.cats if seated == null else seated):
 		if other.has("seat") and not is_same(c,other) and spot(other) == i:
 			return -1 if c.is_empty() or c.id < other.id else 1
 	return 0

@@ -96,7 +96,7 @@
 ```powershell
 New-Item -ItemType Directory -Force build/3d
 godot --headless --path . --import
-foreach ($test in 'save','tr','sim','ui','interiors','music','soundscape','terrain','streets','atlas','people','face','activity','resident_ai','personal_space','walk_space','rooms','room_editor','strategy','requests','mobility','legacy','harbor','harbor_life') {
+foreach ($test in 'save','tr','sim','ui','interiors','music','soundscape','terrain','streets','atlas','people','face','activity','resident_ai','personal_space','walk_space','rooms','room_editor','strategy','requests','mobility','legacy','harbor','harbor_life','city_scale') {
 	godot --headless --path . -s "res://tests/${test}_test.gd"
 	if ($LASTEXITCODE) { throw $test }
 }
@@ -105,3 +105,14 @@ python play_3d.py
 ```
 
 Откройте [локальную игру](http://127.0.0.1:8063/). Чтобы запустить игру в редакторе, откройте `project.godot` и нажмите F5. Главная сцена — `scenes/harbor.tscn`.
+
+### Замер производительности большого города
+
+Для сравнения двух версий используйте один и тот же экспорт города v5. Тест загружает временную копию, прогревает сцену на паузе, затем измеряет время обработки кадра скриптами без отрисовки. Шаг времени фиксирован и равен 1/60 секунды. В отчёте `p50` — медиана, в `p95` укладываются 95% кадров. Меньшие значения в миллисекундах лучше.
+
+```powershell
+godot --headless --path . -s res://tests/endgame_benchmark.gd -- 1 600 0
+godot --headless --path . -s res://tests/endgame_benchmark.gd -- 3 600 271
+```
+
+После `--` укажите скорость, число кадров, высоту камеры (0 возле мэра, 271 для обзора острова) и при необходимости путь к JSON. По умолчанию тест ищет локальный файл `saves/san-andreas.json`. Для проверки полного игрового дня на скорости ×3 задайте 7200 кадров.

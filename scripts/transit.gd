@@ -22,6 +22,8 @@ var closed := {}             # закрытые переезды
 var rides := 0
 var _spawn_t := 0.0
 var _air_cool := {}
+var _waiting := {}
+var _indexed := false
 
 
 func _init(w) -> void:
@@ -157,11 +159,16 @@ func rail_route(from: int, to: int):
 # ---------- пассажиры ----------
 
 func _waiting_at(b: int) -> Array:
-	var out: Array = []
-	for c in world.cats:
-		if c.state == "in" and c.at == b and c.get("trip") != null:
-			out.append(c)
-	return out
+	# Несколько поездов могут запрашивать все станции в одном шаге.
+	# Уже севшие в предыдущий поезд больше не стоят в очереди.
+	if not _indexed:
+		for c: Dictionary in world.cats:
+			if c.state == "in" and c.get("trip") != null:
+				_waiting.get_or_add(c.at, []).append(c)
+		_indexed = true
+	if not _waiting.has(b):
+		return []
+	return _waiting[b].filter(func(c): return c.state == "in" and c.at == b and c.get("trip") != null)
 
 
 func _board(c: Dictionary) -> void:
@@ -220,6 +227,8 @@ func vehicle_kind(c: Dictionary) -> String:
 # ---------- обновление ----------
 
 func update(dt: float) -> void:
+	_waiting.clear()
+	_indexed = false
 	_spawn_t -= dt
 	if _spawn_t <= 0.0:
 		_spawn_t = 1.5

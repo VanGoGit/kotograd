@@ -25,7 +25,6 @@ func upgrade(b: int) -> bool:
 
 func _terraform(x: int, y: int, kind: int) -> void:
 	super(x, y, kind)
-	objs_version += 1
 	recalc()
 
 

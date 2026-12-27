@@ -9,6 +9,10 @@ const T := D.T
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 var world: KotoWorld
+var _updating := false
+var _standing := {}
+var _pavements := {}
+var _pavement_version := -1
 
 
 func _init(w) -> void:
@@ -318,7 +322,7 @@ func _car_at_home(c: Dictionary) -> bool:
 
 ## Если парковку снесли или дорогу под машиной убрали — машина возвращается в гараж дома.
 func _validate_car(c: Dictionary) -> void:
-	if c.car_lot >= 0 and (not world.is_ready(c.car_lot) or not D.def(world.objs[c.car_lot].t).has("parking")):
+	if c.car_lot >= 0 and not world.is_parking(c.car_lot):
 		c.car_lot = -1
 	if c.car_tile >= 0 and not world.is_road(c.car_tile % W, c.car_tile / W):
 		c.car_tile = -1
@@ -333,12 +337,13 @@ func _find_lot(b: int) -> int:
 	var best := -1
 	var bd := 1e9
 	for l in world.stats.lots:
+		var dist := world.center_of(l).distance_squared_to(bc)
+		if dist > 64.0 or dist >= bd:
+			continue
 		if world.lot_count.get(l, 0) >= lot_capacity(l) or world.paths.roads_around(l).is_empty():
 			continue
-		var dist := world.center_of(l).distance_to(bc)
-		if dist <= 8.0 and dist < bd:
-			bd = dist
-			best = l
+		bd = dist
+		best = l
 	return best
 
 
@@ -391,8 +396,7 @@ func _try_drive(c: Dictionary, d: Dictionary) -> bool:
 		route = world.paths.road_route(starts, _to_set(world.paths.access_roads(d.b)))
 	if route == null or route.size() < 2:
 		return false
-	c.car_tile = -1
-	c.car_lot = -1
+	world.start_drive(c, lot)
 	c.near_car = false
 	c.state = "drive"
 	c.at = -1
@@ -401,7 +405,6 @@ func _try_drive(c: Dictionary, d: Dictionary) -> bool:
 	car["mode"] = "home" if d.kind == "home" else ("lot" if lot >= 0 else "street")
 	car["lot"] = lot
 	world.cars.append(car)
-	world.rebuild_maps()
 	return true
 
 
@@ -551,7 +554,14 @@ func _wander_step(c: Dictionary, anchor: Vector2, rad: float) -> void:
 
 ## Стоит или спит ли на клетке другой котик (проходить мимо можно, стоять вдвоём — нет).
 func _standing_at(x: int, y: int, me: Dictionary) -> bool:
-	for o in world.cats:
+	# Ночью и во время смены часто нет ни одной проверки за весь шаг.
+	# При первой собираем соседей сразу для всех, кто выбирает направление.
+	if _updating and _standing.is_empty():
+		for c: Dictionary in world.cats:
+			if c.state == "idle" or c.state == "sleep":
+				_standing.get_or_add(roundi(c.y) * W + roundi(c.x), []).append(c)
+	var candidates: Array = _standing.get(y * W + x, []) if _updating else world.cats
+	for o in candidates:
 		if is_same(o, me) or (o.state != "idle" and o.state != "sleep"):
 			continue
 		if roundi(o.x) == x and roundi(o.y) == y:
@@ -618,6 +628,20 @@ func _walk_done(c: Dictionary) -> void:
 	if _standing_at(roundi(c.x), roundi(c.y), c):
 		c.timer = 0.0
 		_wander_step(c, Vector2(c.x, c.y), 1.0)
+
+
+func update_all(dt: float) -> void:
+	_updating = true
+	for c: Dictionary in world.cats:
+		_update_cat(c, dt)
+		# Ушедших отсеивает _standing_at по текущему состоянию. Прибывший
+		# занимает клетку сразу, до принятия решения следующим котом.
+		if not _standing.is_empty() and (c.state == "idle" or c.state == "sleep"):
+			var here: Array = _standing.get_or_add(roundi(c.y) * W + roundi(c.x), [])
+			if not here.has(c):
+				here.append(c)
+	_standing.clear()
+	_updating = false
 
 
 func _update_cat(c: Dictionary, dt: float) -> void:
@@ -735,16 +759,24 @@ func cat_pos(c: Dictionary) -> Vector2:
 		return tile * T + off + Vector2(11 if c.seat > 0 else 5, 13)
 	var start := Vector2i(tile.floor())
 	var end := Vector2i(tile.ceil())
-	return tile * T + Vector2(8, 14) + _pavement_offset(start).lerp(_pavement_offset(end), clampf(tile.distance_to(Vector2(start)), 0.0, 1.0))
+	var point := tile * T + Vector2(8, 14)
+	var offset := _pavement_offset(start)
+	if start != end:
+		offset = offset.lerp(_pavement_offset(end), clampf(tile.distance_to(Vector2(start)), 0.0, 1.0))
+	return point + offset
 
 
 ## На горизонтальной улице лапы уже у нижнего бордюра. На вертикальной идём по краю.
 func _pavement_offset(tile: Vector2i) -> Vector2:
-	if world.is_road(tile.x, tile.y):
-		if world.is_road(tile.x, tile.y + 1) or world.is_road(tile.x, tile.y - 1):
-			var side := -6 if world.is_road(tile.x + 1, tile.y) else 6
-			return Vector2(side, 0)
-	return Vector2.ZERO
+	if _pavement_version != world.objs_version:
+		_pavements.clear()
+		_pavement_version = world.objs_version
+	if not _pavements.has(tile):
+		var side := 0
+		if world.is_road(tile.x, tile.y) and (world.is_road(tile.x, tile.y + 1) or world.is_road(tile.x, tile.y - 1)):
+			side = -6 if world.is_road(tile.x + 1, tile.y) else 6
+		_pavements[tile] = Vector2(side, 0)
+	return _pavements[tile]
 
 
 func activity_text(c: Dictionary) -> String:

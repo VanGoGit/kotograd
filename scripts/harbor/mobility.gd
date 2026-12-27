@@ -6,6 +6,7 @@ const Signals = preload("res://scripts/harbor/mobility_signals.gd")
 const Passenger = preload("res://scripts/harbor/people_actor.gd")
 const Models = preload("res://scripts/harbor/mobility_models.gd")
 const SEA := -0.44
+const VIEW_RADIUS := 90.0
 const ANGLE := {"r": PI / 2, "l": -PI / 2, "d": 0.0, "u": PI}
 const SHORT := ["taxi", "police", "sport", "car", "convertible"]
 const CITY_BODY := Vector3(1.30, 1.0, 1.0)
@@ -24,6 +25,8 @@ var _passenger: Passenger
 var _waterway := Curve3D.new()
 var _passage := 0.0
 var _arrivals := []
+var _focus_px := Vector2.ZERO
+var _frustum: Array[Plane] = []
 
 
 func setup(source, scene) -> void:
@@ -33,14 +36,30 @@ func setup(source, scene) -> void:
 	_seen_id = world.next_id
 
 
+func prepare_effects(sample: Transform3D) -> void:
+	_batch.draw("light_pair",sample)
+	_batch.draw("foam",sample)
+
+
 func sync(delta: float) -> void:
-	super(delta)
+	advance_ride(delta)
+	draw_vehicles(delta)
+
+
+func advance_ride(delta: float) -> void:
+	super.sync(delta)
+	# В поезде положение пассажира зависит от уже рассчитанной позы кабины.
+	_railway(delta)
+
+
+func draw_vehicles(delta: float, frustum: Array[Plane] = []) -> void:
+	_frustum = frustum
+	_focus_px = stage.pixel(stage.focus)
 	_signals.sync(_batch, delta)
 	for car in world.cars:
 		if not is_same(car, bus):
 			_traffic(car)
 	_parked()
-	_railway(delta)
 	_aircraft()
 	_boats()
 	if mode == "boat":
@@ -92,7 +111,20 @@ func vehicle_pos(cat: Dictionary) -> Variant:
 
 
 func _far(p: Vector3) -> bool:
-	return not stage.overview and p.distance_squared_to(stage.focus) > 8100
+	return not stage.overview and p.distance_squared_to(stage.focus) > VIEW_RADIUS * VIEW_RADIUS
+
+
+## Отсекаем дальние машины на плоскости до выборки высот дороги и тротуара.
+func _far_pixel(wp: Vector2) -> bool:
+	if not stage.overview and wp.distance_squared_to(_focus_px) > VIEW_RADIUS * VIEW_RADIUS * 25.0:
+		return true
+	# Группы MultiMesh объединяют транспорт всего города. Оставляем
+	# запас на высоту рельефа, длину машины и тени.
+	var center := Vector3(wp.x * 0.2, 2.5, wp.y * 0.2)
+	for plane in _frustum:
+		if plane.distance_to(center) > 14.0:
+			return true
+	return false
 
 
 func _building(i: int) -> Transform3D:
@@ -154,7 +186,10 @@ func _windshield(kind: String, pose: Transform3D) -> void:
 
 
 func _traffic(car: Dictionary) -> void:
-	var p: Vector3 = stage.at(Vector2(car.px, car.py))
+	var wp := Vector2(car.px, car.py)
+	if _far_pixel(wp):
+		return
+	var p: Vector3 = stage.at(wp)
 	if _far(p):
 		return
 	var frame := _surface(p, _turn(car, car.route))
@@ -189,14 +224,17 @@ func _parked() -> void:
 		if c.car_tile < 0:
 			continue
 		var tile := Vector2(c.car_tile % D.W, c.car_tile / D.W)
-		var p: Vector3 = stage.at(tile * D.T + Vector2(8, 8) + world.LANE[c.car_dir])
+		var wp: Vector2 = tile * D.T + Vector2(8, 8) + world.LANE[c.car_dir]
+		if _far_pixel(wp):
+			continue
+		var p: Vector3 = stage.at(wp)
 		if not _far(p):
 			var kind: String = world.car_model(c)
 			var pose := _surface(p, ANGLE[c.car_dir]).scaled_local(CITY_BODY)
 			_batch.draw(kind, pose, Color(c.car))
 			_windshield(kind, pose)
 	for lot in world.lot_colors:
-		if not world.is_ready(lot):
+		if not world.is_ready(lot) or _far_pixel(world.center_of(lot) * D.T + Vector2(8, 8)):
 			continue
 		var base := _building(lot)
 		if _far(base.origin):

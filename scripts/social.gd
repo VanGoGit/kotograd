@@ -84,30 +84,24 @@ func traits_text(c: Dictionary) -> String:
 func tick() -> void:
 	var ah := world.abs_hour()
 	var h := world.hour()
-	var ready_types := {}
-	for i in world.objs.size():
-		var o = world.objs[i]
-		if o != null and o.i == i and o.build <= 0.0:
-			ready_types[o.t] = true
-	var by_id := {}
+	var ready_types: Dictionary = world.stats.ready_types
 	var wishing := 0
 	for c in world.cats:
-		by_id[c.id] = c
 		if c.get("wish") != null:
 			wishing += 1
 	var cap := maxi(2, world.cats.size() / WISH_SHARE)
 	for c in world.cats:
 		var w = c.get("wish")
 		if w != null:
-			if ah > w.until or (h >= c.bed or h < c.wake) or not _wish_valid(c, w, by_id):
+			if ah > w.until or (h >= c.bed or h < c.wake) or not _wish_valid(c, w, world.cats_by_id):
 				_drop_wish(c)
 			elif w.k == "build" and ready_types.has(w.t):
 				fulfill(c)
 		elif wishing < cap and ah >= c.get("wish_next", 0.0) and h >= c.wake and h < c.bed - 1.0 and c.home >= 0:
-			_make_wish(c, ready_types, by_id)
+			_make_wish(c, ready_types, world.cats_by_id)
 			if c.get("wish") != null:
 				wishing += 1
-	_meet_up(by_id)
+	_meet_up()
 
 
 func _wish_valid(c: Dictionary, w: Dictionary, by_id: Dictionary) -> bool:
@@ -272,24 +266,24 @@ func wish_text(c: Dictionary) -> String:
 
 ## Котики, которые сидят в одном здании или гуляют рядом, понемногу дружатся:
 ## в кафе и на прогулке — быстрее, коллеги — примерно за рабочий день, соседи по дому — за несколько дней.
-func _meet_up(by_id: Dictionary) -> void:
+func _meet_up() -> void:
 	var groups := {}
-	for c in world.cats:
+	for c: Dictionary in world.cats:
 		var key
-		var pts := 1.0
 		match c.state:
 			"in":
 				key = c.at
-				var o = world.objs[c.at]
-				if o == null:
-					continue
-				var d := D.def(o.t)
-				pts = 0.1 if d.has("cap") else (0.2 if c.at == c.job else 1.5)
 			"idle", "sleep", "walk":
-				key = "%d,%d" % [int(c.x) / 3, int(c.y) / 3]
+				key = Vector2i(int(c.x) / 3, int(c.y) / 3)
 			_:
 				continue
 		if not groups.has(key):
+			var pts := 1.0
+			if c.state == "in":
+				var o = world.objs[c.at]
+				if o == null:
+					continue
+				pts = 0.1 if D.def(o.t).has("cap") else (0.2 if c.at == c.job else 1.5)
 			groups[key] = [pts]
 		if groups[key].size() <= 6:
 			groups[key].append(c)
@@ -343,6 +337,8 @@ func _points(c: Dictionary, id: int) -> float:
 
 
 func friends_of(c: Dictionary, by_id = null) -> Array:
+	if by_id == null and world.cats_by_id.size() == world.cats.size():
+		by_id = world.cats_by_id
 	var out := []
 	for id in c.get("friends", {}):
 		if c.friends[id] < FRIEND:

@@ -162,10 +162,13 @@ func clear(p: Vector2, ignore := -1) -> bool:
 	var i := _index(p)
 	if i < 0 or not world.walkable_idx(i):
 		return false
-	if _tiles.has(i):
-		for shape: Obstacle in _tiles[i]:
-			if shape.owner != ignore and shape.offset(p).length_squared() < shape.radius*shape.radius:
-				return false
+	return not _tiles.has(i) or _clear_of_shapes(p,_tiles[i],ignore)
+
+
+func _clear_of_shapes(p: Vector2, shapes: Array, ignore: int) -> bool:
+	for shape: Obstacle in shapes:
+		if shape.owner != ignore and shape.offset(p).length_squared() < shape.radius*shape.radius:
+			return false
 	return true
 
 
@@ -204,8 +207,21 @@ func slide(start: Vector3, target: Vector3, ignore := -1) -> Vector3:
 
 func clear_line(a: Vector2, b: Vector2, ignore := -1) -> bool:
 	var count := maxi(1,ceili(a.distance_to(b)/STEP))
+	if count == 1:
+		return clear(b,ignore)
+	# На каждом отрезке часто десятки точек в одной клетке. Проходимость
+	# клетки одинакова у всех, форму препятствий проверяем в каждой точке.
+	var previous := -2
+	var shapes = null
 	for j in range(1,count+1):
-		if not clear(a.lerp(b,float(j)/count),ignore):
+		var point := a.lerp(b,float(j)/count)
+		var i := _index(point)
+		if previous != i:
+			if i < 0 or not world.walkable_idx(i):
+				return false
+			previous = i
+			shapes = _tiles.get(i)
+		if shapes != null and not _clear_of_shapes(point,shapes,ignore):
 			return false
 	return true
 
@@ -291,22 +307,23 @@ func detour(a: Vector2, b: Vector2, others: Array[Vector2] = [], gap := 0.0) -> 
 	var grid := AStarGrid2D.new()
 	var first := Vector2i((a/UNIT).round())
 	var last := Vector2i((b/UNIT).round())
-	grid.region = Rect2i(first,Vector2i.ONE).expand(last).grow(13)
+	var region := Rect2i(first,Vector2i.ONE).expand(last).grow(13)
+	grid.region = region
 	grid.cell_size = Vector2.ONE*UNIT
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	var lo := Vector2i((Vector2(grid.region.position)/DIVISIONS).floor())
-	var hi := Vector2i((Vector2(grid.region.end)/DIVISIONS).ceil())
+	var lo := Vector2i((Vector2(region.position)/DIVISIONS).floor())
+	var hi := Vector2i((Vector2(region.end)/DIVISIONS).ceil())
 	for z in range(lo.y,hi.y):
 		for x in range(lo.x,hi.x):
 			for strip in _barriers(Vector2i(x,z)):
-				if grid.region.intersects(strip):
-					grid.fill_solid_region(grid.region.intersection(strip))
+				if region.intersects(strip):
+					grid.fill_solid_region(region.intersection(strip))
 	# Обход может вести вдоль занятой стойки. Временно исключаем места
 	# соседей на этом шаге, не занося их в постоянную карту препятствий.
 	for p in others:
-		var left := Vector2i(((p-Vector2.ONE*gap)/UNIT).ceil()).max(grid.region.position)
-		var right := Vector2i(((p+Vector2.ONE*gap)/UNIT).ceil()).min(grid.region.end)
+		var left := Vector2i(((p-Vector2.ONE*gap)/UNIT).ceil()).max(region.position)
+		var right := Vector2i(((p+Vector2.ONE*gap)/UNIT).ceil()).min(region.end)
 		for z in range(left.y,right.y):
 			for x in range(left.x,right.x):
 				if p.distance_squared_to(Vector2(x,z)*UNIT) < gap*gap:

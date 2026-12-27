@@ -21,6 +21,7 @@ var rockets := []
 var beams: Array[MeshInstance3D] = []
 var shadows := MultiMeshInstance3D.new()
 var footprints: Array[Transform3D] = []
+var _preload_at := Vector3.INF
 
 
 func setup(w, s) -> void:
@@ -87,10 +88,22 @@ func _stamp(tex: Texture2D, p: Vector3, w: float, color := Color.WHITE,
 	used += 1
 
 
+func prepare_web(sample: Transform3D) -> void:
+	flight.prepare(self,sample)
+	_preload_at = sample.origin
+
+
 func begin() -> void:
 	used = 0
 	count = 0
 	footprints.clear()
+	if _preload_at.is_finite():
+		_stamp(icons.heart,_preload_at,0.0001)
+		var label := _next_label()
+		label.text = "+"
+		label.pixel_size = 0.000001
+		label.position = _preload_at
+		_preload_at = Vector3.INF
 
 
 func shade(p: Vector3, size := 1.0) -> void:
@@ -312,11 +325,7 @@ func _particle(p: Dictionary, next: Array) -> void:
 		_stamp(icons[k],point+offset,w,Color(rgb,alpha),angle,stretch)
 
 
-func _float_text(f: Dictionary) -> void:
-	var age: float = f.mx-f.life
-	var p: Vector3 = stage.at(f.pos+Vector2(0,14))+Vector3.UP*(2.521+age*0.863)
-	if not stage.camera.is_position_in_frustum(p):
-		return
+func _next_label() -> Label3D:
 	if count >= labels.size():
 		var label := Label3D.new()
 		label.font = floating_font
@@ -328,13 +337,22 @@ func _float_text(f: Dictionary) -> void:
 		labels.append(label)
 	var txt := labels[count]
 	count += 1
+	txt.show()
+	return txt
+
+
+func _float_text(f: Dictionary) -> void:
+	var age: float = f.mx-f.life
+	var p: Vector3 = stage.at(f.pos+Vector2(0,14))+Vector3.UP*(2.521+age*0.863)
+	if not stage.camera.is_position_in_frustum(p):
+		return
+	var txt := _next_label()
 	var alpha := clampf(f.life*2.4,0,1)
 	txt.text = f.text
 	txt.position = p
 	txt.pixel_size = clampf(p.distance_to(stage.camera.position)*0.00103,0.011,0.056)
 	txt.modulate = Color(f.color,alpha)
 	txt.outline_modulate = Color(INK,alpha)
-	txt.show()
 
 
 func _construction() -> void:

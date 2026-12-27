@@ -40,6 +40,7 @@ var coat := "ginger"
 var wardrobe := [0]
 var started := false
 var storage := ""
+var _warm_web := OS.has_feature("web")
 
 
 func _ready() -> void:
@@ -320,7 +321,8 @@ func travel(i: int, enter := false) -> bool:
 		ui.toast(ui.l("Пешком не добраться","No footpath"))
 		return false
 	activity.stop()
-	route = path
+	# Маршрут мэра дополняется точками обхода Vector3 между клетками Vector2i.
+	route.assign(path)
 	destination = i if enter else -1
 	world.follow_cat = null
 	world.info_target = null
@@ -447,8 +449,21 @@ func _process(delta: float) -> void:
 		world.dark = world.darkness(light_preview)
 	music.hour = world.hour()
 	move(dt)
-	mobility.sync(dt if world.speed > 0 else 0.0)
+	# Сначала перемещаем мэра, затем по новому положению камеры
+	# определяем, какие машины попадут в этот кадр.
+	var ride_dt := dt if world.speed > 0 else 0.0
+	mobility.advance_ride(ride_dt)
 	position_camera(dt)
+	if _warm_web:
+		# WebGL компилирует материал при первом видимом экземпляре. Под
+		# заставкой один раз отправляем в кадр модели меньше пикселя.
+		# На следующем кадре обычная сборка MultiMesh их уже не включает.
+		var point := camera.global_position - camera.global_basis.z * (camera.near + 4.0)
+		var sample := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.0001),point)
+		people.effects.prepare_web(sample)
+		mobility.prepare_effects(sample)
+		_warm_web = false
+	mobility.draw_vehicles(ride_dt, camera.get_frustum())
 	lighting()
 	var flags: Vector2 = terrain.walk.flags
 	terrain.sync(dt)

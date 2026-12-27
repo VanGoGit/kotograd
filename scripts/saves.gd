@@ -70,6 +70,10 @@ func _write_direct(text: String) -> bool:
 
 
 func serialize() -> String:
+	return JSON.stringify(_save_data())
+
+
+func _save_data() -> Dictionary:
 	var mains := []
 	for i in W * H:
 		var o = world.objs[i]
@@ -106,14 +110,13 @@ func serialize() -> String:
 			k["x"] = roundf(c.x)
 			k["y"] = roundf(c.y)
 		cat_list.append(k)
-	var data := {
+	return {
 		"v": SAVE_V, "seed": world.map_seed, "island": world.mapgen.island, "terrain": Array(world.terrain), "objs": mains, "coins": world.coins, "food": world.food,
 		"time": world.time, "day": world.day, "cats": cat_list, "max_cats": world.max_cats, "next_id": world.next_id, "speed": world.speed,
 		"used_names": world.used_names, "cam": [world.map_focus.x, world.map_focus.y, world.zoom],
 		"name": world.city_name, "goals": world.goals.done.keys(), "pets": world.pets_total, "events": world.events_seen, "rides": world.transit.rides,
 		"deliveries": world.deliveries, "exported": world.exported, "wishes": world.wishes_done, "friendships": world.friendships,
 	}
-	return JSON.stringify(data)
 
 
 ## Загрузка при запуске. Испорченный файл не затирается: город берётся из .bak,
@@ -343,6 +346,7 @@ func _apply_save(d: Dictionary) -> void:
 	world.events.active = null
 	world.events.visitors = []
 	world.cats = []
+	world.cats_by_id.clear()
 	for c in d.cats:
 		for k in ["id", "home", "job", "at", "casual", "dir", "lx", "ly", "pi", "car_lot", "car_tile"]:
 			c[k] = int(c.get(k, -1))
