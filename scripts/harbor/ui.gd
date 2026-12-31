@@ -25,6 +25,12 @@ var raze: Button
 var rail: Button
 var screen_width := 0.0
 var settings_grid: GridContainer
+var chk_winter := CheckButton.new()
+var chk_time := CheckButton.new()
+var time_controls := VBoxContainer.new()
+var time_slider := HSlider.new()
+var time_value: Label
+var _dragging_time := false
 var setting_labels: Array[Label] = []
 var island := "bay"
 
@@ -55,6 +61,7 @@ func build(w, snd) -> void:
 	_build_goals()
 	_build_celebrate()
 	_build_settings()
+	_build_city_settings()
 	_style_dialog(settings_modal,"settings")
 	_style_dialog(goals_modal,"goal")
 	# opt_res is desktop only, so the web build has no parent for it.
@@ -108,6 +115,58 @@ func _apply_ui_scale() -> void:
 	_fit_root()
 
 
+func _build_city_settings() -> void:
+	chk_winter.focus_mode = Control.FOCUS_NONE
+	chk_winter.text = l("Новогодний режим","New Year mode")
+	chk_winter.tooltip_text = l("Снег, гирлянды и тёплые наряды на всех островах. Гардероб сохранится.",
+		"Snow, festive lights and warm clothes on every island. Your wardrobe stays the same.")
+	chk_winter.toggled.connect(_on_winter)
+	_setting_row(settings_grid,"",chk_winter)
+	var box := VBoxContainer.new()
+	_setting_row(settings_grid,"",box)
+	chk_time.text = l("Зафиксировать время суток","Lock time of day")
+	chk_time.focus_mode = Control.FOCUS_NONE
+	chk_time.add_theme_font_size_override("font_size",14)
+	chk_time.tooltip_text = l("Освещение останется выбранным. Городские часы и дела котиков идут своим чередом.",
+		"Keep this lighting while the city clock and the cats’ routines continue.")
+	chk_time.toggled.connect(func(on: bool): _set_time(world.hour() if on else -1.0))
+	box.add_child(chk_time)
+	box.add_child(time_controls)
+	var line := HBoxContainer.new()
+	time_controls.add_child(line)
+	time_slider.max_value = 1439
+	time_slider.step = 1
+	time_slider.custom_minimum_size.y = 30
+	time_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	time_slider.drag_started.connect(func(): _dragging_time = true)
+	time_slider.value_changed.connect(func(minutes: float): _set_time(minutes / 60.0))
+	time_slider.drag_ended.connect(func(changed: bool):
+		_dragging_time = false
+		if changed:
+			_save_city_setting("fixed_hour",world.fixed_hour))
+	line.add_child(time_slider)
+	time_value = _label("",15,false)
+	time_value.custom_minimum_size.x = 53
+	time_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	time_value.add_theme_color_override("font_color",Hud.BERRY)
+	line.add_child(time_value)
+	var tip := _label(l("Котики продолжают жить по городским часам.",
+		"The cats still follow the city clock."),13)
+	tip.add_theme_color_override("font_color",Coast.MUTED)
+	time_controls.add_child(tip)
+	_show_time()
+
+
+func _show_time() -> void:
+	var locked: bool = world.fixed_hour >= 0.0
+	chk_time.set_pressed_no_signal(locked)
+	time_controls.visible = locked
+	if locked:
+		var minutes := mini(1439,roundi(world.fixed_hour * 60))
+		time_slider.set_value_no_signal(minutes)
+		time_value.text = "%02d:%02d" % [minutes / 60,minutes % 60]
+
+
 func _setting_row(grid: GridContainer, title: String, ctrl: Control) -> void:
 	settings_grid = grid
 	var caption := _label(title,15,false)
@@ -153,11 +212,14 @@ func _goal_row(g: Dictionary, m: Dictionary, current: bool) -> Control:
 
 
 func _portrait(coat: String, key: String, scale_factor: int, female := false) -> Texture2D:
-	return portraits.portrait(coat,key,female,-1,scale_factor == 4 and wardrobe_tab == "acc")
+	# В примерочной показываем сами вещи. В карточке и справочнике
+	# житель одет так же, как на улице.
+	var fitting := scale_factor == 4
+	return portraits.portrait(coat,key,female,-1,fitting and wardrobe_tab == "acc",stage.winter and not fitting)
 
 
 func _guest(coat: String, key: String) -> TextureRect:
-	return _icon(portraits.portrait(coat,key,false),58)
+	return _icon(_portrait(coat,key,2),58)
 
 
 func _preview_look(c: Dictionary, key: String) -> void:
@@ -167,8 +229,24 @@ func _preview_look(c: Dictionary, key: String) -> void:
 	fitting_preview.tree_exited.connect(portraits.refresh)
 
 
+func _tool_info(t: String) -> Dictionary:
+	var data := super(t)
+	if stage.winter and t in ["fountain","flowers"]:
+		# В сохранении и в просьбах жителей остаётся обычный тип постройки.
+		data = data.duplicate()
+		if t == "fountain":
+			data.name = l("Новогодняя ёлка","New Year tree")
+			data.desc = l("Ёлка с подарками и мерцающей звездой. Летом здесь забьёт фонтан.",
+				"A tree with presents and a twinkling star. The fountain returns in summer.")
+		else:
+			data.name = l("Кот-снеговик","Snow cat")
+			data.desc = l("Зимой на клумбе сидит снежный кот в шарфе. Летом снова распустятся цветы.",
+				"A snow cat in a scarf sits in the flower bed until summer.")
+	return data
+
+
 func _property_icon(o: Dictionary) -> Texture2D:
-	return Icons.tool("out_scaffold" if o.build > 0 else o.t)
+	return Icons.tool("out_scaffold" if o.build > 0 else o.t,stage.winter)
 
 
 func _symbol(key: String) -> Texture2D:
@@ -553,7 +631,7 @@ func inspect(i: int) -> void:
 		var box := sheet(tr(D.def(o.t).name))
 		box.add_child(_label(tr(D.def(o.t).get("desc",""))))
 		if o.has("decor"):
-			box.add_child(_label(tr(D.def(o.decor).name)))
+			box.add_child(_label(tool_name(o.decor)))
 		if world.is_ready(i) and not stage.rooms.layout(Catalog.kind(o.t)).is_empty():
 			var inside := accent(_btn(l("Войти","Enter"),func():
 				close_modals()
@@ -676,6 +754,25 @@ func _on_lang(i: int) -> void:
 
 func _on_track(i: int) -> void:
 	sound.choose(sound.TRACKS[i].id)
+
+
+func _on_winter(on: bool) -> void:
+	stage.set_winter(on)
+	_save_city_setting("new_year",on)
+
+
+func _set_time(hour: float) -> void:
+	world.fixed_hour = hour
+	_show_time()
+	if not _dragging_time:
+		_save_city_setting("fixed_hour",hour)
+
+
+func _save_city_setting(key: String, value: Variant) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load("user://settings.cfg")
+	cfg.set_value("game",key,value)
+	cfg.save("user://settings.cfg")
 
 
 func back() -> void:
@@ -921,7 +1018,7 @@ func menu() -> void:
 		_menu_row(box,l("Скрыть интерфейс","Hide controls"),func():
 			close_modals()
 			set_build_hidden(true),"hide","V")
-		_menu_row(box,l("Свет дня и ночи","Day and night lighting"),night_view,"clock","N")
+		_menu_row(box,l("Время суток","Time of day"),night_view,"clock","N")
 	_menu_row(box,l("Радио Котограда","Kotograd radio"),music_panel,"music","P")
 	_menu_row(box,tr("Настройки"),open_modal.bind(settings_modal),"settings")
 	_menu_row(box,l("Как играть","How to play"),help,"help","H")
@@ -1077,8 +1174,8 @@ func directory(cats: bool) -> void:
 		targets.sort_custom(func(a,b): return stage.mayor.position.distance_squared_to(stage.cell(a)) < stage.mayor.position.distance_squared_to(stage.cell(b)))
 		for i in targets:
 			var kind: String = world.objs[i].get("decor",world.objs[i].t)
-			var b := _btn("%s   ·   %d %s"%[tr(D.def(kind).name),roundi(stage.mayor.position.distance_to(stage.cell(i))),l("м","m")],locate.bind(i))
-			_button_icon(b,Icons.tool(kind),36)
+			var b := _btn("%s   ·   %d %s"%[tool_name(kind),roundi(stage.mayor.position.distance_to(stage.cell(i))),l("м","m")],locate.bind(i))
+			_button_icon(b,Icons.tool(kind,stage.winter),36)
 			box.add_child(b)
 
 
@@ -1236,10 +1333,13 @@ func toggle_radio() -> void:
 
 
 func night_view() -> void:
-	var box := sheet(l("Освещение","Lighting"),380,"clock")
-	for spec in [[-1.0,l("По городским часам","City clock")],[12.0,l("Полдень","Noon")],[18.5,l("Закат","Sunset")],[0.0,l("Ночь","Night")]]:
+	var box := sheet(l("Время суток","Time of day"),380,"clock")
+	box.add_child(_label(l("Меняется только освещение. Котики продолжают свои дела.",
+		"Only the light changes. The cats carry on with their day."),15))
+	for spec in [[-1.0,l("По городским часам","City clock")],[null,l("Зафиксировать сейчас","Lock current time")],
+			[6.25,l("Рассвет","Dawn")],[12.0,l("Полдень","Noon")],[18.5,l("Закат","Sunset")],[0.0,l("Ночь","Night")]]:
 		box.add_child(_btn(spec[1],func():
-			stage.light_preview = spec[0]
+			_set_time(world.hour() if spec[0] == null else spec[0])
 			close_modals()))
 
 

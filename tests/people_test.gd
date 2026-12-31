@@ -81,6 +81,59 @@ func _check_wardrobe(actor: Cat, cache: Dictionary) -> void:
 	actor.carry("")
 
 
+func _check_winter(people: People, actor: Cat, mayor: Cat) -> void:
+	var key := "wear:aloha:57a9b5+glasses:ea7755"
+	actor.wear(people.cache,"gray",key)
+	actor.carry("book")
+	actor.pose(1.0,true,false,false,false,false,true)
+	var shirt := actor.shirt.mesh
+	var sleeve: Mesh = actor.arms[0].mesh
+	var glasses := actor.accessory.mesh
+	var grip := actor.arms[1].transform
+	var step := actor.feet[0].transform
+	var saved := JSON.stringify(people.world.cats)
+	people.set_winter(true)
+	_check(actor.winter and actor.outfit == key and actor.shirt.mesh == shirt,"Keep selected clothes under scarf")
+	_check(actor.arms[0].mesh != sleeve and actor.arms[1].transform == grip and actor.feet[0].transform == step and
+			actor.held.visible,"Long sleeves preserve step and grip")
+	_check(actor.accessory.mesh == Cat.Clothes.beanie("gray") and actor.accessory.get_child(0).mesh == glasses,
+			"Glasses under pompom hat")
+	_check(actor.shirt.get_child(0).mesh == Cat.Clothes.scarf("gray"),"Winter scarf")
+	actor.wear(people.cache,"gray","builder+scarf:3f84ba")
+	_check(_painted(actor.accessory.mesh,Color("ffd23f")) and actor.shirt.get_child_count() == 1 and
+			_painted(actor.shirt.get_child(0).mesh,Color("3f84ba")),"Keep hard hat and personal scarf")
+	actor.wear(people.cache,"gray","farmer")
+	_check(actor.accessory.mesh.get_aabb() == Cat.Studio.mesh("hat_beanie").get_aabb() and
+			Outfits.outfit("farmer").hat == "straw","Swap summer work hat without editing uniform")
+	actor.wear(people.cache,"gray","casual1+straw:ffaa00")
+	_check(actor.accessory.mesh.get_aabb() == Cat.Studio.mesh("hat_straw").get_aabb(),"Keep chosen hat")
+	actor.wear(people.cache,"gray",key)
+	people.set_winter(false)
+	_check(actor.accessory.mesh == glasses and actor.accessory.get_child_count()==0 and
+			actor.arms[0].mesh == sleeve and actor.shirt.get_child_count()==0,"Return to selected outfit")
+	_check(saved == JSON.stringify(people.world.cats),"Only the projection changes")
+	actor.carry("")
+	actor.hide()
+	people.set_winter(true)
+	people.sync(0.1)
+	_check(actor.visible and actor.winter,"Previously hidden resident returns in winter clothes")
+	people.set_winter(false)
+
+	mayor.set_outfit(3)
+	var bare: Mesh = mayor.arms[0].mesh
+	mayor.set_winter(true)
+	_check(_painted(mayor.accessory.mesh,Cat.Clothes.SCARLET) and _painted(mayor.accessory.mesh,Color("fff6df")),
+			"Red cap with white trim")
+	_check(mayor.arms[0].mesh != bare and _painted(mayor.arms[0].mesh,Cat.Clothes.SCARLET),"Mayor's mittens")
+	mayor.set_outfit(1)
+	var sailor := mayor.shirt.mesh
+	mayor.set_winter(true)
+	_check(mayor.shirt.get_child_count()==1 and mayor.accessory.get_parent() == mayor.head,"One scarf after outfit change")
+	mayor.set_winter(false)
+	_check(mayor.accessory == null and mayor.shirt.get_child_count()==0 and mayor.shirt.mesh == sailor,
+			"Leave the latest mayor outfit on indoors")
+
+
 func _check_flight(stage: Stage, world: World, fx) -> void:
 	var old: Array = world.parts.duplicate()
 	world.parts.clear()
@@ -250,12 +303,17 @@ func _run() -> void:
 		model.wear(people.cache,c.color,key,true)
 		_check(model.shirt.mesh != null and model.outfit == key,"Outfit "+key)
 	_check_wardrobe(model,people.cache)
+	_check_winter(people,model,mayor)
 	var pos := Vector2(c.x,c.y)
+	people.set_winter(true)
 	world.events._start("beach",{"pos":pos,"area":[Vector2i(pos)]})
 	world.events._spawn_visitor()
 	world.events._update_visitors(0.1)
 	people.sync(0.1)
 	_check(people.visitors.size()>0 and people.effects.flags.visible,"Visitors and bunting")
+	_check(people.visitors[0].winter and people.visitors[0].shirt.get_child_count() > 0,"Warm guests on arrival")
+	people.set_winter(false)
+	_check(not people.visitors[0].winter,"Guest changes season without respawn")
 	world.events._finish()
 	world.events._update_visitors(2.0)
 	people.sync(0.1)
@@ -292,10 +350,13 @@ func _run() -> void:
 	world.recalc()
 	people.sync(0.1)
 	_check(people.effects.icons.has("build/10") and people.scenes.nearby.has(c.home),"Half-built house, builder and progress")
+	people.set_winter(true)
+	_check(people.scenes.nearby[c.home].cast[0].winter,"Existing street scene changes season")
 	building.build = 0
 	world.recalc()
 	for kind in People.Scenes.SCENES+["builder"]:
 		var scene := people.scenes._make({"i":13,"v":17,"w":1},kind)
+		_check(scene.cast[0].winter,"New winter street scene / "+kind)
 		people.scenes._animate(scene,1.39)
 		_check(not scene.cast.is_empty() and scene.cast[0].position.is_finite(),"Scene "+kind)
 		if kind in ["domino", "playground"]:
@@ -310,6 +371,7 @@ func _run() -> void:
 					else:
 						_check(is_equal_approx(absf(player.position.x),0.69), "Domino seat centre")
 		scene.node.free()
+	people.set_winter(false)
 	world.cats.erase(c)
 	people.sync(0.1)
 	_check(not is_instance_valid(model),"Removed cat")

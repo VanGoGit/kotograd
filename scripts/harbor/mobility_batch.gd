@@ -77,7 +77,7 @@ func draw(kind: String, pose: Transform3D, paint := Color.WHITE, tint := Color.W
 
 
 ## Одна группа на окрас, глаза общие для всех водителей с тем же рисунком.
-func driver(pose: Transform3D, coat: String, female := false) -> void:
+func driver(pose: Transform3D, coat: String, female := false, winter_hat := false) -> void:
 	var key := coat + ("_lash" if female else "")
 	if not _drivers.has(key):
 		var look := Actor.portrait(coat, female)
@@ -91,6 +91,12 @@ func driver(pose: Transform3D, coat: String, female := false) -> void:
 	var parts: Array = _drivers[key]
 	parts[0].add(pose, Color.WHITE)
 	parts[1].add(pose.translated_local(Vector3.UP * 0.015), Color.WHITE)
+	if winter_hat:
+		var dye: Color = Actor.Clothes.wool(coat)[0]
+		var hat_key := "driver_hat_" + dye.to_html(false)
+		if not _groups.has(hat_key):
+			_register(hat_key, Actor.Clothes.beanie(coat), Studio.ink())
+		_groups[hat_key].add(pose, Color.WHITE)
 	draw("driver", pose)
 
 

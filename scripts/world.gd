@@ -101,6 +101,8 @@ var floats: Array = []
 var info_target = null
 var anim_time := 0.0
 var dark := 0.0
+# Только для отрисовки. Распорядок жителей, экономика и часы используют hour().
+var fixed_hour := -1.0
 var zoom := 3
 
 var _job_t := 0.0
@@ -801,6 +803,14 @@ func _assign_jobs() -> void:
 
 func hour() -> float:
 	return fposmod(time * 24.0 + 6.0, 24.0)
+
+
+func light_hour() -> float:
+	return hour() if fixed_hour < 0.0 else fixed_hour
+
+
+func light_darkness() -> float:
+	return dark if fixed_hour < 0.0 else darkness(fixed_hour)
 
 
 func abs_hour() -> float:

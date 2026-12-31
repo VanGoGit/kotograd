@@ -166,8 +166,16 @@ func _click() -> void:
 	sound.play("click", randf_range(0.95, 1.05), -12.0)
 
 
+func _tool_info(t: String) -> Dictionary:
+	return D.DEFS.get(t, D.TOOL_INFO.get(t, {}))
+
+
+func tool_name(t: String) -> String:
+	return tr(_tool_info(t).name)
+
+
 func _tooltip(t: String) -> String:
-	var d: Dictionary = D.DEFS.get(t, D.TOOL_INFO.get(t, {}))
+	var d := _tool_info(t)
 	var s: String = tr(d.name)
 	if d.has("terra"):
 		s += tr("  ·  бесплатно")
@@ -586,7 +594,7 @@ func _render_info() -> void:
 			world.info_target = null
 			info_panel.visible = false
 			return
-		var d := D.def(o.t)
+		var d := _tool_info(o.t)
 		if i != _info_tile:
 			_info_tile = i
 			_info_full = false

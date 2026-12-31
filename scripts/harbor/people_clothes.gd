@@ -5,6 +5,27 @@ const COAT := "187f94"
 const TRIM := "244a69"
 const COLLAR := "fff2bc"
 const PANTS := "454066"
+const FLEECE := Color("fff4db")
+const SCARLET := Color("ee3547")
+# Цвет шапки и шарфа. Окрас задаёт устойчивую пару и для гостя без id.
+const WOOL := [
+	[Color("bd2451"),Color("ffb735")], [Color("195fa2"),Color("ef4548")],
+	[Color("138179"),Color("eb3c57")], [Color("773c94"),Color("ffaf25")],
+	[Color("f48b21"),Color("2167a1")], [Color("e44376"),Color("226f69")],
+]
+
+
+static func wool(coat: String) -> Array:
+	return WOOL[coat.hash() % WOOL.size()]
+
+
+static func beanie(coat: String) -> Mesh:
+	return Studio.recolor("hat_beanie",{COAT:wool(coat)[0],TRIM:FLEECE})
+
+
+static func scarf(coat: String, mayor := false) -> Mesh:
+	var color: Color = Color("008679") if mayor else wool(coat)[1]
+	return Studio.recolor("wear_scarf",{COAT:color,TRIM:Color("ffcb42") if mayor else FLEECE})
 
 
 static func _tinted(model: String, tint: Color) -> Mesh:
@@ -21,17 +42,20 @@ static func _fit(part: MeshInstance3D, layers: Array[Mesh]) -> void:
 		if i >= part.get_child_count():
 			var extra := MeshInstance3D.new()
 			extra.material_override = part.material_override
+			extra.material_overlay = part.material_overlay
 			part.add_child(extra)
 		var layer := part.get_child(i) as MeshInstance3D
 		layer.mesh = layers[i+1]
 
 
-static func headwear(part: MeshInstance3D, o: Dictionary) -> void:
+static func headwear(part: MeshInstance3D, o: Dictionary, winter_coat := "") -> void:
 	var layers: Array[Mesh] = []
 	if o.has("hat"):
 		layers.append(_tinted("hat_"+o.hat,Color(o.hc)))
 		if o.get("badge",false):
 			layers.append(Studio.mesh("hat_badge"))
+	elif winter_coat != "":
+		layers.append(beanie(winter_coat))
 	if o.get("phones",false):
 		layers.append(_tinted("hat_phones",Color(o.w)))
 	if o.get("mask",false):
@@ -78,7 +102,7 @@ static func _cut(o: Dictionary, key: String) -> String:
 	return "tee" if o.s == o.t else "uniform"
 
 
-static func uniform(part: MeshInstance3D, o: Dictionary, key: String) -> String:
+static func uniform(part: MeshInstance3D, o: Dictionary, key: String, winter_coat := "") -> String:
 	var cut := _cut(o,key)
 	var collar := Color(o.w)
 	var trim := Color(o.t)
@@ -89,6 +113,8 @@ static func uniform(part: MeshInstance3D, o: Dictionary, key: String) -> String:
 	elif cut == "apron" and o.s == o.w:
 		collar = trim
 	var layers: Array[Mesh] = [shirt(cut,Color(o.s),trim,collar,Color(o.l))]
+	if winter_coat != "" and not o.has("scarf"):
+		layers.append(scarf(winter_coat))
 	for kind in ["scarf","satchel","pack"]:
 		if o.has(kind):
 			layers.append(_tinted("wear_"+kind,Color(o[kind])))

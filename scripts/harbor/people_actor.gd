@@ -27,6 +27,9 @@ var stripe: Color
 var coat_name := ""
 var outfit := ""
 var female := false
+var winter := false
+var _style := -1
+var _jacket: Color
 var eyes: MeshInstance3D
 var face: Face
 var accessory: MeshInstance3D
@@ -56,13 +59,20 @@ func dress(shared: Dictionary, coat: String, jacket: Color, style: int) -> void:
 func set_outfit(index: int) -> void:
 	if index<0 or index>=JACKETS.size():
 		return
-	# Не пересоздаём кота, поэтому его поза и положение камеры сохраняются.
-	shirt.free()
-	for limb in arms+feet:
-		limb.free()
-	arms.clear()
-	feet.clear()
 	_dress(JACKETS[index],index)
+
+
+func set_winter(on: bool) -> void:
+	if winter == on:
+		return
+	winter = on
+	# Обновляем только сетки. Положение лап, поза и выбранный наряд сохраняются.
+	if not body:
+		return
+	if outfit.is_empty():
+		_dress(_jacket,_style)
+	else:
+		_uniform()
 
 
 func set_coat(coat: String) -> void:
@@ -81,6 +91,8 @@ func _rig(shared: Dictionary) -> void:
 	eyes = _piece(head,Vector3(0,0.015,0))
 	face = Face.new(head,eyes)
 	tail = _piece(body,Vector3(0,0.34,-0.18))
+	shirt = _piece(body,Vector3.ZERO)
+	_limbs()
 
 
 func _piece(parent: Node3D, p: Vector3) -> MeshInstance3D:
@@ -104,16 +116,24 @@ func _cloth(key: String, tint: Color) -> Mesh:
 
 
 func _dye(sleeves: Color, pants: Color, short_sleeve := false) -> void:
-	var arm := _cloth("wear_short_sleeve" if short_sleeve else "cat_arm",sleeves)
-	var leg := _cloth("cat_leg",pants)
+	var arm: Mesh
+	var leg: Mesh
+	if winter:
+		# Белые лапки на сетках рукава и штанины становятся варежками и сапожками.
+		var mittens: Color = Clothes.SCARLET if _style >= 0 else Clothes.wool(coat_name)[0]
+		arm = Studio.recolor("cat_arm",{"19334b":sleeves,"fff1cd":mittens})
+		leg = Studio.recolor("cat_leg",{"19334b":pants,"fff1cd":Color("814038"),"ff8173":INK})
+	else:
+		arm = _cloth("wear_short_sleeve" if short_sleeve else "cat_arm",sleeves)
+		leg = _cloth("cat_leg",pants)
 	for i in 2:
 		arms[i].mesh = arm
 		feet[i].mesh = leg
 
 
 func _dress(jacket: Color, style: int) -> void:
-	shirt = _piece(body,Vector3.ZERO)
-	_limbs()
+	_style = style
+	_jacket = jacket
 	var tint := Color("19334b") if jacket == TUXEDO else jacket
 	var pants := Color("19334b")
 	match style:
@@ -133,6 +153,22 @@ func _dress(jacket: Color, style: int) -> void:
 			# Попутчик в автобусе или на катере.
 			pants = fur
 			shirt.mesh = Clothes.shirt("tee",tint,tint,MILK,pants)
+	if winter:
+		if not accessory:
+			accessory = _piece(head,Vector3.ZERO)
+			accessory.material_overlay = head.material_overlay
+		if style >= 0:
+			accessory.mesh = Studio.recolor("hat_nightcap",{Clothes.COAT:Clothes.SCARLET})
+			# Белый помпон свисает перед ухом, не закрывая мордочку.
+			accessory.rotation.y = -0.5
+			accessory.scale = Vector3.ONE*1.1
+		else:
+			accessory.mesh = Clothes.beanie(coat_name)
+		Clothes._fit(shirt,[shirt.mesh,Clothes.scarf(coat_name,style >= 0)])
+	elif accessory:
+		accessory.free()
+		accessory = null
+		Clothes._fit(shirt,[shirt.mesh])
 	_dye(tint,pants,style == 3)
 
 
@@ -140,18 +176,27 @@ func wear(shared: Dictionary, coat: String, key: String, is_female := false) -> 
 	if not body:
 		_rig(shared)
 		accessory = _piece(head,Vector3.ZERO)
-		shirt = _piece(body,Vector3.ZERO)
-		_limbs()
-	if coat != coat_name or female != is_female:
+	var new_coat := coat != coat_name
+	if new_coat or female != is_female:
 		_coat(coat,is_female)
-	if outfit == key:
+	if outfit == key and not (winter and new_coat):
 		return
 	outfit = key
-	var o := Outfits.outfit(key)
-	Clothes.headwear(accessory,o)
-	var cut := Clothes.uniform(shirt,o,key)
+	_uniform()
+
+
+func _uniform() -> void:
+	var o := Outfits.outfit(outfit)
+	var winter_coat := coat_name if winter else ""
+	# Летние уборы из рабочей формы меняем на шапку того же цвета.
+	# Сохраняем защитные каски и головные уборы, которые выбрал игрок.
+	if winter and o.get("hat","") in ["straw","sombrero","band"] and not outfit.contains("+%s:" % o.hat):
+		o = o.duplicate()
+		o.hat = "beanie"
+	Clothes.headwear(accessory,o,winter_coat)
+	var cut := Clothes.uniform(shirt,o,outfit,winter_coat)
 	var short_sleeve := cut in ["aloha","surfshirt","tee","sundress","guayabera"]
-	_dye(Color(o.s),MILK if o.get("dress",false) else Color(o.l),short_sleeve)
+	_dye(Color(o.s),MILK if o.get("dress",false) and not winter else Color(o.l),short_sleeve)
 
 
 func _coat(coat: String, is_female: bool) -> void:

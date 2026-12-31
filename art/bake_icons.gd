@@ -32,13 +32,14 @@ func _names() -> PackedStringArray:
 			props.append(key)
 	props.sort()
 	names.append_array(props)
+	names.append_array(PackedStringArray(["winter_tree","winter_snowcat"]))
 	return names
 
 
 func _layout(view: SubViewport, key: String, center: Vector3) -> bool:
 	var obj: Node3D
 	var hand := key.begins_with("prop_")
-	if hand or key.begins_with("room_") or key in ["out_scaffold","vehicle_car"]:
+	if hand or key.begins_with("room_") or key in ["out_scaffold","vehicle_car","winter_tree","winter_snowcat"]:
 		obj = Node3D.new()
 		Studio.place(obj,key)
 	else:
@@ -52,6 +53,10 @@ func _layout(view: SubViewport, key: String, center: Vector3) -> bool:
 	var bounds := Rect2()
 	var seen := false
 	for mesh in obj.find_children("*","MeshInstance3D",true,false):
+		# The atlas is framed from the rest pose. Wind and fountain jets
+		# must not move through a neighbouring cell during the exposure.
+		if mesh.material_override in [workshop.palm, workshop.square]:
+			mesh.material_override = workshop.paint
 		var pose: Transform3D = mesh.global_transform
 		for surface in mesh.mesh.get_surface_count():
 			var points: PackedVector3Array = mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
@@ -144,8 +149,9 @@ func _bake() -> void:
 	sheet.fix_alpha_edges()
 	for i in keys.size():
 		var cell := Rect2i(Vector2i(i%COLS,i/COLS)*SIDE,Vector2i.ONE*SIDE)
-		if sheet.get_region(cell).get_used_rect().get_area() == 0:
-			push_error("No pixels for %s" % keys[i])
+		var bounds := sheet.get_region(cell).get_used_rect()
+		if not bounds.has_area() or not Rect2i(Vector2i.ZERO,cell.size).grow(-1).encloses(bounds):
+			push_error("Empty or clipped thumbnail %s: %s" % [keys[i],bounds])
 			quit(1)
 			return
 	if sheet.save_webp(OUTPUT,false) != OK:

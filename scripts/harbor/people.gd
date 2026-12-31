@@ -14,6 +14,7 @@ const LIFT := ["mirror","binoculars","book","program","flower","cone","cup","tea
 
 var world
 var stage
+var winter := false
 var cache := {}
 var residents := {}
 var visitors: Array[Cat] = []
@@ -37,6 +38,21 @@ func setup(w, s) -> void:
 	add_child(scenes)
 	effects.setup(w,s)
 	scenes.setup(w,s,cache)
+
+
+func set_winter(on: bool) -> void:
+	if winter == on:
+		return
+	winter = on
+	effects.winter = on
+	# В большом городе здесь остаются и сотни давно ушедших из кадра котов.
+	# Их переоденем при следующем появлении.
+	for model: Cat in residents.values():
+		if model.visible:
+			model.set_winter(on)
+	for guest in visitors:
+		guest.set_winter(on)
+	scenes.set_winter(on)
 
 
 func actor(c: Dictionary) -> Node3D:
@@ -141,6 +157,8 @@ func _resident(c: Dictionary, delta: float, selected: bool) -> void:
 		model.hide()
 		add_child(model)
 		residents[c.id] = model
+	if not model.visible:
+		model.set_winter(winter)
 	model.wear(cache,c.color,world.cats_ai.outfit_key(c),c.get("sex") == "female")
 	if kind == "bench" and _approach_seat(model,c,p,spot,delta):
 		p = model.position
@@ -213,6 +231,7 @@ func _visitors(delta: float) -> void:
 			continue
 		if index >= visitors.size():
 			var guest := Cat.new()
+			guest.set_winter(winter)
 			guest.hide()
 			add_child(guest)
 			visitors.append(guest)

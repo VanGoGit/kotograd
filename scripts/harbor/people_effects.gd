@@ -9,6 +9,7 @@ const INK := Color("3b3045")
 
 var world
 var stage
+var winter := false
 var icons := {}
 var flight := Flight.new()
 var sprites: Array[Sprite3D] = []
@@ -44,12 +45,12 @@ func setup(w, s) -> void:
 
 
 func _wish(w: Dictionary) -> Texture2D:
-	var key: String = "wish/"+w.k+"/"+w.get("t","")
+	var key: String = "wish/"+w.k+"/"+w.get("t","")+("/winter" if winter else "")
 	if icons.has(key):
 		return icons[key]
 	var img: Image = icons.bubble.get_image().duplicate()
 	img.clear_mipmaps()
-	var source: Texture2D = icons.heart if w.k in ["pet","meet"] else Icons.tool(w.get("t",""))
+	var source: Texture2D = icons.heart if w.k in ["pet","meet"] else Icons.tool(w.get("t",""),winter)
 	if not source:
 		source = icons.star
 	var image := source.get_image().duplicate() as Image
@@ -152,7 +153,8 @@ func mark(c: Dictionary, p: Vector3, selected: bool, wish: bool) -> void:
 
 func _premiere() -> void:
 	var ev = world.events.active
-	if ev == null or ev.kind != "premiere" or world.dark <= 0.05:
+	var dark: float = world.light_darkness()
+	if ev == null or ev.kind != "premiere" or dark <= 0.05:
 		for beam in beams:
 			beam.hide()
 		return
@@ -174,7 +176,7 @@ func _premiere() -> void:
 	for i in beams.size():
 		var beam := beams[i]
 		beam.show()
-		beam.material_override.albedo_color = Color(1.0,0.92,0.69,clampf(world.dark*0.33,0,0.146))
+		beam.material_override.albedo_color = Color(1.0,0.92,0.69,clampf(dark*0.33,0,0.146))
 		beam.rotation.z = sin(world.anim_time*0.7+i*2.4)*0.45
 		beam.rotation.x = cos(world.anim_time*0.42+i*2.6)*0.31
 		beam.position = origin+beam.basis.y*16.0
@@ -194,6 +196,8 @@ func _party() -> void:
 
 func _particle(p: Dictionary, next: Array) -> void:
 	var k: String = p.type
+	if winter and k in ["drop","bfly","petal"]:
+		return
 	var rgb := Color(p.get("col","ffffff"))
 	var age: float = p.mx-p.life
 	var alpha := minf(1,p.life/p.mx*2.0)

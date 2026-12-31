@@ -25,7 +25,7 @@ func _init() -> void:
 	add_child(camera)
 
 
-func portrait(coat: String, key: String, female: bool, mayor := -1, show_accessory := false) -> AtlasTexture:
+func portrait(coat: String, key: String, female: bool, mayor := -1, show_accessory := false, winter := false) -> AtlasTexture:
 	# В списке и карточке всегда видно мордочку. Повернуть котика только
 	# для примерки, если выбранный предмет скрывается за спиной.
 	var angle := .07
@@ -34,7 +34,7 @@ func portrait(coat: String, key: String, female: bool, mayor := -1, show_accesso
 			angle = -2.63
 		elif "+satchel:" in key:
 			angle = -.48
-	var id := [coat,key,female,mayor,angle]
+	var id := [coat,key,female,mayor,angle,winter]
 	if entries.has(id):
 		var current: AtlasTexture = entries[id].ref.get_ref()
 		if current:
@@ -45,6 +45,7 @@ func portrait(coat: String, key: String, female: bool, mayor := -1, show_accesso
 	texture.region = Rect2(0,0,SIZE,SIZE)
 	texture.filter_clip = true
 	var cat := Actor.new()
+	cat.set_winter(winter)
 	if mayor >= 0:
 		cat.dress(paint,coat,Actor.JACKETS[mayor],mayor)
 	else:

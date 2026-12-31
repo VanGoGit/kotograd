@@ -40,7 +40,14 @@ godot --headless --path . --export-release "Web" build/3d/index.html
 
 Для быстрой пробы добавьте к первой команде `--draft`. Результат появится в `build/splash-check/postcard.png`. На видеокарте с поддержкой OptiX можно добавить `--optix`.
 
-Godot показывает `splash.png` при запуске. В браузере [шаблон загрузки](web/loading.html) добавляет к картинке индикатор скачивания файлов и убирает заставку по событию `kotograd-ready` после первого кадра города. В экспорт Web попадает исходный PNG. Вторая копия в виде игровой текстуры исключена в настройках экспорта.
+Зимняя версия использует ту же сцену. [Код зимней заставки](blender/loading_winter.py) меняет палитру, рисует снежинки и добавляет кривые из [frost.svg](blender/frost.svg). После правок в `Loading.blend` обновите и `splash_winter.png`. Эта команда оставляет исходную сцену и летнюю иллюстрацию без изменений. Для пробного рендера в `build/splash-check/winter.png` добавьте `-- --draft`.
+
+```powershell
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 art/Loading.blend --python art/blender/loading_winter.py
+godot --headless --path . --import
+```
+
+На компьютере `scenes/loading.tscn` читает выбор игрока из `user://settings.cfg`. В браузере [шаблон загрузки](web/loading.html) читает копию настройки из `localStorage` до старта движка, показывает ход загрузки и убирает заставку по событию `kotograd-ready` после первого кадра города. В сборке Web обе картинки лежат рядом с HTML. Godot экспортирует `index.png`, плагин `addons/seasonal_splash` добавляет `index.winter.png`. При публикации сохраните оба файла.
 
 Исходные рисунки — [Персик](blender/persik.svg) и [набережная](blender/waterfront.svg). При правке SVG используйте замкнутые контуры с заливкой. Blender импортирует их в порядке от дальнего плана к ближнему. Сохраните префикс `Grip-` у деталей лапы, которые должны лежать поверх вывески. За композицию отвечает `loading.py`, за цветовые переходы на облаках и вывеске — `loading_ink.py`, за буквы — `loading_logo.py`.
 
@@ -78,8 +85,20 @@ godot --headless --path . -s res://tests/room_editor_test.gd
 | outdoors | Качели, реквизит, светофоры, шлагбаумы, маяк, побережье, луг, чайки, бабочки, шарики, фары, прожектор и след катера | outdoors.py, coast.py, wildlife.py |
 | wardrobe | Крой одежды, головные уборы и предметы в лапах | wardrobe.py |
 | furnish | Стены, полы, мебель и реквизит для 19 основных и 8 дополнительных типов комнат | furnish.py, rooms.py, comfort.py |
+| winter | Ёлка с подарками, снежный котик, венок и гирлянда | winter.py |
 
 У каждой модели одна поверхность. Предел на модель составляет 3 500 треугольников. Тест `terrain_test.gd` также проверяет бюджет каждой библиотеки и общий объём геометрии. Для `districts.glb` сохраняйте отключённым автоматический разбор суффиксов Godot, иначе `pier_wheel` получит имя `pier`, уже занятое рыбацким причалом.
+
+## Как изменить новогодние украшения
+
+Сезонная библиотека собирается отдельно от `Kotograd.blend`. В `winter.py` альфа-канал лампочек задаёт номер для мерцания и ореола. Положение венков и гирлянд задаётся в местных координатах модели в `scripts/harbor/winter_decor.gd`. После правки карниза проверьте, как выглядит фасад в плотной застройке и при повороте участка.
+
+```powershell
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 --python art/blender/winter.py
+godot --headless --path . --import
+godot --headless --path . -s res://tests/terrain_test.gd
+godot --headless --path . -s res://tests/winter_test.gd
+```
 
 ## Как изменить рисунок поверхностей
 

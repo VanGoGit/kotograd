@@ -157,7 +157,7 @@ func _scroll(height: float) -> ScrollContainer:
 
 func _icon(kind: String, width: float) -> TextureRect:
 	var rect := TextureRect.new()
-	rect.texture = Icons.tool(kind)
+	rect.texture = Icons.tool(kind,ui.stage.winter)
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -287,7 +287,7 @@ func _navigation(body: BoxContainer) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(0, 34)
 		b.add_theme_font_size_override("font_size", 14)
-		b.icon = Icons.tool(tab.icon)
+		b.icon = Icons.tool(tab.icon,ui.stage.winter)
 		b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width", 22)
@@ -356,7 +356,7 @@ func _matching(text: String) -> Array:
 	for j in D.TABS.size():
 		for kind in ui._visible_tools(j):
 			var d: Dictionary = D.DEFS[kind]
-			var title: String = (tr(d.name) + " " + d.name + " " + kind).to_lower().replace("ё","е")
+			var title: String = (ui.tool_name(kind) + " " + tr(d.name) + " " + d.name + " " + kind).to_lower().replace("ё","е")
 			if words.all(func(word): return word in title):
 				matches.append(kind)
 	return matches
@@ -407,7 +407,7 @@ func _row(kind: String) -> void:
 	caption.alignment = BoxContainer.ALIGNMENT_CENTER
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(caption)
-	var title := _label(tr(D.DEFS[kind].name), 12 if narrow else 14)
+	var title := _label(ui.tool_name(kind), 12 if narrow else 14)
 	title.max_lines_visible = 2
 	title.custom_minimum_size.y = 18
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -425,7 +425,7 @@ func _select(kind: String) -> void:
 	_paint(buttons[kind],"lilac")
 	_clear(details)
 	var data: Dictionary = D.DEFS[kind]
-	var title := _label(tr(data.name), 19, AUBERGINE, true)
+	var title := _label(ui.tool_name(kind), 19, AUBERGINE, true)
 	details.add_child(title)
 	var info := HBoxContainer.new() if narrow else null
 	var left: VBoxContainer = VBoxContainer.new() if narrow else details

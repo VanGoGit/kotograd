@@ -3,6 +3,7 @@ render_mode specular_disabled, diffuse_toon;
 
 uniform float wind;
 uniform float hour;
+#include "res://scripts/harbor/roof_snow.gdshaderinc"
 
 mat2 turn(float a) {
 	float c = cos(a);
@@ -13,6 +14,7 @@ mat2 turn(float a) {
 // Each piece keeps the same alpha byte across its triangles. The keys
 // come from houses.py and park.py. Static walls and paving retain 255.
 void vertex() {
+	local_point = VERTEX;
 	int key = int(COLOR.a * 255.0 + 0.5);
 	float phase = dot(MODEL_MATRIX[3].xz, vec2(0.47, 0.73));
 	float swell = TIME * 2.65 + phase;
@@ -83,6 +85,7 @@ void vertex() {
 #include "res://scripts/harbor/gouache.gdshaderinc"
 
 void fragment() {
-	ALBEDO = painted(COLOR.rgb, UV, UV2) * .94;
+	vec3 base = painted(COLOR.rgb, UV, UV2) * .94;
+	ALBEDO = COLOR.a < .99 ? base : snow_cap(base,(INV_VIEW_MATRIX * vec4(NORMAL,0.)).y,.49);
 	ROUGHNESS = .36;
 }

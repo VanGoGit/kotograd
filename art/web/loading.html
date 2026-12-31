@@ -5,7 +5,32 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 	<meta name="theme-color" content="#4c398b">
 	<title>$GODOT_PROJECT_NAME</title>
-	<link rel="preload" as="image" href="$GODOT_SPLASH" fetchpriority="high">
+	<script>
+		// IndexedDB is mounted later, after the engine and pack arrive.
+		// Read one local preference before requesting either postcard.
+		const seasonKey = 'kotograd.new_year';
+		window.kotogradWinter = null;
+		try {
+			const saved = localStorage.getItem(seasonKey);
+			if (saved !== null) window.kotogradWinter = saved !== '0';
+		} catch {}
+		function selectPostcard() {
+			const winter = window.kotogradWinter !== false;
+			const picture = new URL("$GODOT_SPLASH", location.href);
+			if (winter) picture.pathname = picture.pathname.replace(/\.png$/, '.winter.png');
+			const root = document.documentElement;
+			root.classList.toggle('winter', winter);
+			root.style.setProperty('--postcard', 'url("' + picture.href + '")');
+			document.querySelector('meta[name=theme-color]').content = winter ? '#161648' : '#4c398b';
+		}
+		selectPostcard();
+		window.kotogradSeason = on => {
+			if (window.kotogradWinter === on) return;
+			window.kotogradWinter = on;
+			selectPostcard();
+			try { localStorage.setItem(seasonKey, on ? '1' : '0'); } catch {}
+		};
+	</script>
 	$GODOT_HEAD_INCLUDE
 	<style>
 		html, body { margin: 0; height: 100%; overflow: hidden; background: #292452; }
@@ -31,7 +56,30 @@
 			height: var(--bay-height);
 			top: 50%;
 			transform: translateY(-50%);
-			background: url("$GODOT_SPLASH") center / cover no-repeat;
+			background: var(--postcard) center / cover no-repeat;
+		}
+		.winter #status { background: linear-gradient(#161648 20%, #5a8bd3 45%, #316db2 55%, #12163c 78%); }
+		.winter #scene::before,
+		.winter #scene::after {
+			content: "";
+			position: absolute;
+			inset: calc(-220px - 12vmax) -12vmax -12vmax;
+			background: radial-gradient(circle at 18px 30px, #fffffff0 1.6px, transparent 2.3px),
+			            radial-gradient(circle at 117px 80px, #ffffffac 1px, transparent 1.7px),
+			            radial-gradient(circle at 63px 148px, #fffdfa8a 2px, transparent 3.2px);
+			background-size: 255px 220px, 323px 220px, 291px 220px;
+			rotate: -8deg;
+			animation: snow 4.3s linear infinite;
+		}
+		.winter #scene::before {
+			rotate: 6deg;
+			opacity: .65;
+			animation-duration: 6.7s;
+		}
+		@keyframes snow {
+			0% { transform: translate(-9px, 0); }
+			50% { transform: translate(9px, 110px); }
+			100% { transform: translate(-9px, 220px); }
 		}
 		@media (max-aspect-ratio: 16/19) {
 			#status { background: linear-gradient(#33266b, #4c398b 18% 45%, #292452 55% 83%, #1d1943); }
@@ -129,7 +177,7 @@
 			#track { margin-bottom: .72em; }
 		}
 		@media (prefers-reduced-motion: reduce) {
-			#status, #status * { animation: none !important; transition: none; }
+			#status, #status *, #scene::after, #scene::before { animation: none !important; transition: none; }
 		}
 	</style>
 </head>
@@ -192,11 +240,20 @@
 			}
 		}
 
-		let fallback;
+		let fallback, dismiss;
+		// Reuse the same illustration while switching islands or language.
+		window.kotogradLoading = () => {
+			if (!overlay.hidden && !overlay.classList.contains('done')) return;
+			clearTimeout(dismiss);
+			selectPostcard();
+			overlay.hidden = false;
+			overlay.classList.remove('done');
+			progress(1, 1);
+		};
 		function reveal() {
 			clearTimeout(fallback);
 			overlay.classList.add('done');
-			setTimeout(() => overlay.remove(), 300);
+			dismiss = setTimeout(() => { overlay.hidden = true; }, 300);
 		}
 
 		function failure(error) {
@@ -211,7 +268,7 @@
 		byId('retry').addEventListener('click', () => location.reload());
 		// startGame can resolve before the first frame. Keep the bay visible until
 		// the city has drawn, with a fallback for older cached game packs.
-		window.addEventListener('kotograd-ready', reveal, { once: true });
+		window.addEventListener('kotograd-ready', reveal);
 		async function start() {
 			const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 			if (missing.length) {

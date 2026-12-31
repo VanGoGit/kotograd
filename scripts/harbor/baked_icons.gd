@@ -28,5 +28,5 @@ const KEYS := [
 	"prop_apple", "prop_bag", "prop_balloon", "prop_binoculars", "prop_book", "prop_book_page", "prop_box", "prop_burger",
 	"prop_camera", "prop_cone", "prop_cup", "prop_donut", "prop_drop", "prop_flower", "prop_hammer", "prop_juice",
 	"prop_loaf", "prop_mirror", "prop_music", "prop_open_book", "prop_plush", "prop_popcorn", "prop_program", "prop_roll",
-	"prop_slice", "prop_taco", "prop_tea", "prop_water", "prop_water_plant",
+	"prop_slice", "prop_taco", "prop_tea", "prop_water", "prop_water_plant", "winter_tree", "winter_snowcat",
 ]

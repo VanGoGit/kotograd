@@ -62,6 +62,8 @@ func _art(ui) -> void:
 		check(seen.has("prop_"+prop),"Missing hand prop "+prop)
 	var view = ui.portraits
 	var front: AtlasTexture = view.portrait("calico","casual0",true)
+	var warm: AtlasTexture = view.portrait("calico","casual0",true,-1,false,true)
+	check(warm != front and warm.atlas == front.atlas,"One atlas, separate street and fitting room portraits")
 	var pack: AtlasTexture = view.portrait("calico","casual0+pack:298fff",true)
 	var accessory: AtlasTexture = view.portrait("calico","casual0+pack:298fff",true,-1,true)
 	check(pack != accessory,"The card must show the face even when previewing a backpack")
@@ -84,7 +86,8 @@ func _art(ui) -> void:
 	await process_frame
 	await process_frame
 	var picture: AtlasTexture = ui.info_img.texture
-	check(picture == view.portrait(last.color,ui.world.cats_ai.outfit_key(last),last.sex=="female"),"Selected resident portrait")
+	check(picture == view.portrait(last.color,ui.world.cats_ai.outfit_key(last),last.sex=="female",-1,false,ui.stage.winter),
+		"Selected resident portrait in current season")
 	check(Rect2(Vector2.ZERO,view.size).encloses(picture.region),"Card outside atlas after closing directory")
 	ui._toggle_wardrobe()
 	ui._show_wardrobe_tab(last,"acc")

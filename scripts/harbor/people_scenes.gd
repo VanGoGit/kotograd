@@ -9,6 +9,7 @@ const Studio = preload("res://scripts/harbor/studio.gd")
 
 var world
 var stage
+var winter := false
 var cache: Dictionary
 var nearby := {}
 var places := []
@@ -23,6 +24,13 @@ func setup(w, s, shared: Dictionary) -> void:
 	world = w
 	stage = s
 	cache = shared
+
+
+func set_winter(on: bool) -> void:
+	winter = on
+	for scene in nearby.values():
+		for actor: Cat in scene.cast:
+			actor.set_winter(on)
 
 
 func sync(delta: float) -> void:
@@ -167,6 +175,7 @@ func _person(scene: Dictionary, outfit: String, p: Vector3, yaw: float, coat := 
 	var colors := D.CAT_COLORS.keys()
 	if coat == "":
 		coat = colors[(scene.id*7+scene.cast.size()*13)%colors.size()]
+	actor.set_winter(winter)
 	actor.wear(cache,coat,outfit)
 	actor.position = p
 	actor.rotation.y = yaw

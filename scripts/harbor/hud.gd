@@ -432,7 +432,7 @@ func _construction(yy: float, map_button: Array) -> Array:
 	var p = g.planner
 	var drawing: bool = not p.stroke.is_empty()
 	var ok: bool = p.status.get("ok",false) or drawing
-	var tool_name := tr(D.def(w.tool).name)
+	var tool_name: String = ui.tool_name(w.tool)
 	var cost: float = p.stroke_cost if drawing else p.status.get("cost",0)
 	if drawing:
 		tool_name += "  ×  "+str(p.stroke.size())
@@ -451,7 +451,7 @@ func _construction(yy: float, map_button: Array) -> Array:
 	if w.tool in TOOLS:
 		badge(w.tool,Vector2(r.position.x+23,cy),28)
 	else:
-		art(Icons.tool(w.tool),Vector2(r.position.x+23,cy),25)
+		art(Icons.tool(w.tool,g.winter),Vector2(r.position.x+23,cy),25)
 	var x := r.position.x+42
 	var right := r.end.x-12
 	var extra := error if not ok else (str(int(cost)) if cost > 0 else "")
@@ -501,7 +501,11 @@ func draw_shortcuts(yy: float) -> void:
 		if more:
 			badge("catalog",center,30)
 		else:
-			badge(tool,center,34 if hot else 30)
+			if tool == "flowers" and g.winter:
+				caption = ui.l("Снеговик","Snow cat")
+				art(Icons.tool(tool,true),center,34 if hot else 30)
+			else:
+				badge(tool,center,34 if hot else 30)
 			if hot and not w.unlimited and tool != "bulldoze":
 				var def := D.def(tool)
 				var required := int(def.get("unlock",0))

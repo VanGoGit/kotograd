@@ -2,6 +2,7 @@ extends RefCounted
 ## Модели снимаются один раз утилитой art/bake_icons.gd.
 ## В игровом каталоге нужны только прямоугольники на общей текстуре.
 const Layout = preload("res://scripts/harbor/baked_icons.gd")
+const Decor = preload("res://scripts/harbor/winter_decor.gd")
 const SHEET = preload("res://assets/harbor_icons.webp")
 const Interface = preload("res://scripts/harbor/baked_ui.gd")
 const UI_SHEET = preload("res://assets/harbor_ui.png")
@@ -55,7 +56,9 @@ static func plate(key: String) -> StyleBoxTexture:
 	return plates[key]
 
 
-static func tool(key: String) -> AtlasTexture:
+static func tool(key: String, winter := false) -> AtlasTexture:
+	if winter:
+		key = Decor.PLANTERS.get(key,key)
 	if key == "bulldoze":
 		return badge(key)
 	if items.has(key):

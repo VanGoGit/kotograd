@@ -7,7 +7,7 @@ const PAVING := ["road", "path", "blvd", "flamingotile", "pawtile", "highway", "
 const DIRECTIONS := [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT]
 # Альфа хранит тип покрытия для terrain_street. Разметку рисуем без фактуры.
 const TAR := Color("42556a", 0.25)
-const EDGE := Color("9b857b")
+const EDGE := Color("9b857b", 0.8125)
 const CONCRETE := Color("e2cab0", 0.5)
 const LIGHT := Color("fff5d8")
 const YELLOW := Color("ffbf51")
@@ -96,7 +96,7 @@ static func _stripe(m: Shapes, x: float, z: float, w: float, d: float, y: float,
 static func _sandstone(m: Shapes, variant: int) -> void:
 	# Нерегулярная перевязка песчаника. Узкие швы продолжаются на
 	# соседнем участке, а у камня разный оттенок на ребре и в центре.
-	m.box(Vector3(0,0.036,0), Vector3(3.2,0.108,3.2), Color("b59d83"))
+	m.box(Vector3(0,0.036,0), Vector3(3.2,0.108,3.2), Color("b59d83",EDGE.a))
 	var tones := [Color("dab990"),Color("e5cda9"),Color("d7b490"),Color("eac3a1")]
 	for row in 4:
 		var bottom := (row - 2) * 0.8 + 0.013
@@ -106,7 +106,7 @@ static func _sandstone(m: Shapes, variant: int) -> void:
 			var left := maxf(-1.6, (k - slots * 0.5) * 1.06667) + 0.013
 			var right := minf(1.6, (k+1 - slots * 0.5) * 1.06667) - 0.013
 			var shade: Color = tones[(k+row*3+variant*(row+1))%4]
-			shade.a = 0.5
+			shade.a = 0.625  # Песчаник на дорожке, отличаем от тротуарных плит.
 			var a := Vector3(left,0.096,bottom)
 			var b := Vector3(right,0.096,bottom)
 			var c := Vector3(right,0.096,top)
@@ -139,7 +139,11 @@ static func _fish_tile(m: Shapes) -> void:
 
 
 static func _street(m: Shapes, mask: int, express: bool, zebra: bool, crossing: bool, furnished: bool) -> void:
-	m.box(Vector3(0, 0.037, 0), Vector3(3.2, 0.108, 3.2), TAR.darkened(0.13) if express else TAR)
+	# Обочины и колеи в снегу повторяют форму поворота. Четыре младших
+	# бита альфы асфальта задают выезды, пятый отмечает магистраль.
+	var asphalt := TAR.darkened(0.13) if express else TAR
+	asphalt.a = (mask + (16 if express else 0)) / 255.0
+	m.box(Vector3(0, 0.037, 0), Vector3(3.2, 0.108, 3.2), asphalt)
 	var straight := mask == 5 or mask == 10
 	var half := HALF_HIGHWAY if express else HALF_ROAD
 	var bend := [3, 6, 12, 9].find(mask)

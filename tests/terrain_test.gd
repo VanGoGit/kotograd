@@ -6,7 +6,7 @@ const Terrain = preload("res://scripts/harbor/terrain.gd")
 const Studio = preload("res://scripts/harbor/studio.gd")
 const W := D.W
 const LANDMARKS := ["school","hospital","hotel","cinema","library","station","lifeguard","post","police","fire"]
-const BUDGETS := {"promenade":80000, "districts":65000, "furnish":24000, "wardrobe":24000, "outdoors":16000}
+const BUDGETS := {"promenade":80000, "districts":65000, "furnish":24000, "wardrobe":24000, "outdoors":16000, "winter":6000}
 
 class Stage extends Node3D:
 	var camera := Camera3D.new()
@@ -95,9 +95,10 @@ func _studio(library: Terrain.Models) -> void:
 			count += triangles
 		check(count > 0 and count < BUDGETS[pack], "Geometry budget / " + pack)
 		print(pack, " triangles ", count)
-		total += count
-	check(total < 200000, "Combined geometry budget")
-	print("Blender meshes ", Studio.originals.size(), " triangles ", total)
+		if pack != "winter":
+			total += count
+	check(total < 200000, "Combined geometry budget of the permanent libraries")
+	print("Blender meshes ", Studio.originals.size(), " permanent triangles ", total)
 
 
 func _test() -> void:

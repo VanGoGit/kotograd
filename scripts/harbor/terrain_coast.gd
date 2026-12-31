@@ -7,7 +7,7 @@ const D = preload("res://scripts/defs.gd")
 static var stamps := {}
 
 
-static func horizon(parent: Node3D, glow: Material) -> void:
+static func horizon(parent: Node3D, glow: Material, paint: Material) -> void:
 	var span := Vector2(D.W, D.H) * 3.2
 	var islet := Vector3(span.x * 0.63, 0, span.y + 32)
 	Studio.place(parent, "out_light_islet").position = islet
@@ -17,6 +17,9 @@ static func horizon(parent: Node3D, glow: Material) -> void:
 	var tower := Studio.place(parent, "out_lighthouse")
 	tower.position = islet + Vector3.UP * 4.85
 	tower.scale = Vector3.ONE * 2.8
+	for part in parent.get_children():
+		if part is MeshInstance3D and part.material_override == Studio.painted():
+			part.material_override = paint
 	var light := Studio.place(tower, "out_lighthouse_glass")
 	light.material_override = glow
 

@@ -72,6 +72,7 @@ jobs:
           test -s build/web/index.wasm
           test -s build/web/index.pck
           test -s build/web/index.png
+          test -s build/web/index.winter.png
 
       - name: Обновить версию игры и заставки в кэше браузера
         run: |

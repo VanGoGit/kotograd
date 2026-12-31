@@ -12,12 +12,13 @@ config_version=5
 
 config/name="Котоград"
 config/description="Постройте приморский город и познакомьтесь с его жителями вместе с мэром Персиком."
-run/main_scene="res://scenes/harbor.tscn"
+run/main_scene="res://scenes/loading.tscn"
 config/features=PackedStringArray("4.8")
 boot_splash/bg_color=Color(0.161, 0.141, 0.322, 1)
 boot_splash/stretch_mode=4
 boot_splash/stretch_mode.mobile=1
 boot_splash/use_filter=true
+boot_splash/show_image=false
 boot_splash/image="res://splash.png"
 config/icon="res://icon.svg"
 
@@ -26,6 +27,10 @@ config/icon="res://icon.svg"
 window/size/viewport_width=1280
 window/size/viewport_height=800
 window/stretch/aspect="expand"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/seasonal_splash/plugin.cfg")
 
 [internationalization]
 

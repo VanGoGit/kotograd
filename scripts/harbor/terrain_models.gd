@@ -36,7 +36,8 @@ const SQUARE := ["townhall", "station", "farm", "cafe", "bakery", "shop", "fount
 var windows := StandardMaterial3D.new()
 var light_on := Studio.painted(preload("res://scripts/harbor/terrain_windows.gdshader"))
 var light_off := Studio.painted(light_on.shader)
-var paint := Studio.painted()
+# Уличный снег не должен попадать на мебель и транспорт с тем же шейдером.
+var paint := Studio.painted().duplicate() as ShaderMaterial
 var palm := Studio.painted(preload("res://scripts/harbor/terrain_palm.gdshader"))
 var square := Studio.painted(preload("res://scripts/harbor/terrain_square.gdshader"))
 var meshes := {}

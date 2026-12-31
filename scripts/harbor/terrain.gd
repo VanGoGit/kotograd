@@ -14,6 +14,7 @@ var stage
 var land := Land.new()
 var walk := preload("res://scripts/harbor/walk_space.gd").new()
 var library := Models.new()
+var winter := preload("res://scripts/harbor/winter_decor.gd").new()
 var water := ShaderMaterial.new()
 var chunks := {}
 var blocks := {}
@@ -41,7 +42,7 @@ func setup(simulation, game) -> void:
 		surface.position = Vector3(coast.x * 0.5, Land.SEA, coast.y * 0.5)
 		surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(surface)
-		Land.Coast.horizon(self, library.windows)
+		Land.Coast.horizon(self, library.windows, library.paint)
 	rebuild()
 
 
@@ -56,7 +57,26 @@ func base_y(origin: int, size: int) -> float:
 
 
 func model(kind: String, style: int) -> Node3D:
-	return library.model(kind, style)
+	var building := library.model(kind, style)
+	if winter.enabled:
+		winter.apply(building,kind,style)
+	return building
+
+
+func set_winter(on: bool) -> void:
+	if winter.enabled == on:
+		return
+	winter.enabled = on
+	for material in [land.lawn,land.paint,land.foliage,library.paint,library.square,library.palm]:
+		material.set_shader_parameter("winter",on)
+	# Смена сезона не перестраивает рельеф, проходы и строительные леса.
+	for i in blocks:
+		if works.has(i) or world.objs[i] == null:
+			continue
+		var o = world.objs[i]
+		var node: Node3D = blocks[i].node
+		if winter.apply(node.get_child(0),o.get("decor",o.t),o.get("decor_v",o.v)):
+			blocks[i].box = node.transform * Models.extent(node)
 
 
 func _road_offset(i: int) -> Vector2:
@@ -305,9 +325,8 @@ func _refresh(full := false) -> void:
 		_build(i, p, rotation_y, pair, stamp)
 	walk.rebuild(self)
 	version = world.objs_version
-	library.lighting(world.dark, world.wind, world.hour())
+	_lighting()
 	_windows(true)
-	water.set_shader_parameter("dusk", world.dark / 0.42)
 
 
 func _remove(i: int) -> void:
@@ -321,7 +340,8 @@ func _remove(i: int) -> void:
 func _build(i: int, p: Vector3, yaw: float, pair: bool, stamp: int) -> void:
 	var o = world.objs[i]
 	var kind: String = o.get("decor", o.t)
-	var building := model(kind, o.get("decor_v", o.v) if o.has("decor") else o.v)
+	var style: int = o.get("decor_v",o.v)
+	var building := library.model(kind,style) if o.build > 0 else model(kind,style)
 	if kind not in ["lantern", "urban_light"]:
 		for part in building.get_children():
 			if part is MeshInstance3D and part.material_override == library.windows:
@@ -365,10 +385,10 @@ func _grow(i: int, seconds: float) -> void:
 
 
 func _windows(force := false) -> void:
-	if world.dark <= 0.08:
+	if world.light_darkness() <= 0.08:
 		_lit_count = null
 		return
-	var hour: float = world.hour()
+	var hour: float = world.light_hour()
 	var evening := hour >= 17.0 and hour < 23.5
 	if not force and _evening == evening and _lit_count == world.inside_count:
 		return
@@ -406,5 +426,14 @@ func sync(delta: float) -> void:
 		_windows()
 	for i in wheels:
 		wheels[i].rotate_z(delta * 0.23)
-	water.set_shader_parameter("dusk", world.dark / 0.42)
-	library.lighting(world.dark, world.wind, world.hour())
+	_lighting()
+
+
+func _lighting() -> void:
+	var dark: float = world.light_darkness()
+	water.set_shader_parameter("dusk", dark / 0.42)
+	# Стрелки на башне, как и часы в интерфейсе, показывают время города.
+	library.lighting(dark, world.wind, world.hour())
+	if winter.enabled:
+		winter.lights.set_shader_parameter("night",dark / 0.42)
+		winter.halos.set_shader_parameter("night",dark / 0.42)

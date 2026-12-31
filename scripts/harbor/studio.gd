@@ -7,6 +7,7 @@ const LIBRARIES := {
 	"districts":"res://assets/districts.glb",
 	"wardrobe":"res://assets/wardrobe.glb",
 	"furnish":"res://assets/furnish.glb",
+	"winter":"res://assets/winter.glb",
 }
 const MATTE = preload("res://scripts/harbor/cel.gdshader")
 const PRINTS = preload("res://assets/gouache.png")
@@ -72,7 +73,9 @@ static func library(name: String) -> void:
 static func mesh(key: String) -> Mesh:
 	if originals.has(key):
 		return originals[key]
-	if key.begins_with("room_"):
+	if key.begins_with("winter_"):
+		library("winter")
+	elif key.begins_with("room_"):
 		library("furnish")
 	elif key.begins_with("wear_") or key.begins_with("hat_") or key.begins_with("prop_"):
 		library("wardrobe")

@@ -4,6 +4,7 @@ const D = preload("res://scripts/defs.gd")
 const I18n = preload("res://scripts/i18n.gd")
 const Catalog = preload("res://scripts/harbor/building_types.gd")
 const Archive = preload("res://scripts/harbor/archive.gd")
+const Loading = preload("res://scripts/harbor/loading.gd")
 const Cat = preload("res://scripts/harbor/people_actor.gd")
 const W := D.W
 const H := D.H
@@ -19,12 +20,13 @@ var planner = preload("res://scripts/harbor/planner.gd").new()
 var controls = preload("res://scripts/harbor/input.gd").new()
 var activity = preload("res://scripts/harbor/activity.gd").new()
 var requests = preload("res://scripts/harbor/requests.gd").new()
-var light_preview := -1.0
 var mayor := Cat.new()
 var camera := Camera3D.new()
 var sky := ShaderMaterial.new()
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
+var winter := false
+var snow := preload("res://scripts/harbor/snowfall.gd").new()
 var focus := Vector3.ZERO
 var overview := false
 var view = preload("res://scripts/harbor/city_camera.gd").new(self)
@@ -54,6 +56,10 @@ func _ready() -> void:
 	world.saves.configure(storage)
 	var loaded: bool = world.setup(music,ui)
 	world.set_process(false)
+	var hour = config.get_value("game","fixed_hour",-1.0)
+	if Archive._is_num(hour) and hour >= 0.0 and hour < 24.0:
+		world.fixed_hour = hour
+	var new_year := Loading.new_year(config)
 	if not loaded:
 		world.unlimited = world.saves.request.get("sandbox",false)
 	lighting_setup()
@@ -83,6 +89,7 @@ func _ready() -> void:
 		yaw = float(loc[2])
 	focus = Vector3(wp.x,0,wp.y)*0.2
 	mayor.position = focus
+	terrain.set_winter(new_year)
 	terrain.setup(world,self)
 	mayor.position = nearest(focus)
 	focus = mayor.position
@@ -96,6 +103,8 @@ func _ready() -> void:
 	requests.setup(self)
 	ui.stage = self
 	ui.build(world,music)
+	terrain.add_child(snow)
+	set_winter(new_year)
 	world.navigate.connect(show_at)
 	world.saves.capture = capture
 	started = true
@@ -143,7 +152,7 @@ func switch_map(id: int, details := {}) -> void:
 
 func restart() -> void:
 	started = false
-	get_tree().reload_current_scene.call_deferred()
+	get_tree().change_scene_to_file.call_deferred("res://scenes/loading.tscn")
 
 
 func at(wp: Vector2) -> Vector3:
@@ -199,6 +208,19 @@ func project(screen: Vector2) -> int:
 	return terrain.project(screen)
 
 
+func set_winter(on: bool) -> void:
+	winter = on
+	Loading.web_season(on)
+	ui.chk_winter.set_pressed_no_signal(on)
+	terrain.set_winter(on)
+	if planner.preview:
+		terrain.winter.apply(planner.preview,world.tool,planner.style)
+	people.set_winter(on)
+	if on and not snow.multimesh:
+		snow.setup(world.mobile)
+	lighting()
+
+
 func lighting_setup() -> void:
 	var environment := WorldEnvironment.new()
 	env.background_mode = Environment.BG_SKY
@@ -227,22 +249,30 @@ func lighting_setup() -> void:
 	lighting()
 
 
-func lighting() -> void:
-	var h: float = world.hour() if light_preview < 0 else light_preview
-	var night: float = clampf(world.dark*2.15,0,1)
+func lighting(dt := 0.0) -> void:
+	var h: float = world.light_hour()
+	var night: float = clampf(world.light_darkness()*2.15,0,1)
+	var snowy: bool = winter and not rooms.active
+	if snowy:
+		snow.update(camera,view.span,world.wind,dt)
+	else:
+		snow.hide()
+	mayor.set_winter(snowy)
 	preload("res://scripts/harbor/studio.gd").ink().set_shader_parameter("night",0.0 if rooms.active else night)
 	var gold := maxf(0,1-minf(absf(h-18.5),absf(h-6.25))/2)
-	sky.set_shader_parameter("zenith",Color("2479b3").lerp(Color("0c1537"),night))
-	var horizon := Color("abe3e8").lerp(Color("53527f"),night).lerp(Color("ffad70"),gold)
+	var zenith := Color("517cba") if snowy else Color("2479b3")
+	sky.set_shader_parameter("zenith",zenith.lerp(Color("0c1537"),night))
+	var horizon := Color("dae7fb") if snowy else Color("abe3e8")
+	horizon = horizon.lerp(Color("53527f"),night).lerp(Color("ffad70"),gold)
 	sky.set_shader_parameter("horizon",horizon)
 	env.fog_enabled = not rooms.active
 	env.fog_light_color = horizon
 	sky.set_shader_parameter("gold",gold)
 	sky.set_shader_parameter("night",night)
 	sky.set_shader_parameter("indoors",rooms.active)
-	env.ambient_light_color = Color("f0efff").lerp(Color("abb6f6"),night)
-	env.ambient_light_energy = lerpf(0.57,0.38,night)
-	sun.light_energy = lerpf(0.30,0.15,night)
+	env.ambient_light_color = (Color("d9e7ff") if snowy else Color("f0efff")).lerp(Color("abb6f6"),night)
+	env.ambient_light_energy = lerpf(0.53 if snowy else 0.57,0.38,night)
+	sun.light_energy = lerpf(0.26 if snowy else 0.30,0.15,night)
 	sun.light_color = Color("fff3db").lerp(Color("a2baff"),night).lerp(Color("ff925c"),gold)
 	sun.rotation_degrees = Vector3(lerpf(-51,-24,gold),-38+22*sin((h-10)*PI/12),0)
 	sky.set_shader_parameter("sunlight",sun.basis.z)
@@ -445,8 +475,6 @@ func _process(delta: float) -> void:
 	var dt := minf(0.1,delta)
 	world.map_focus = pixel(focus)
 	world._process(dt)
-	if light_preview >= 0:
-		world.dark = world.darkness(light_preview)
 	music.hour = world.hour()
 	move(dt)
 	# Сначала перемещаем мэра, затем по новому положению камеры
@@ -464,7 +492,7 @@ func _process(delta: float) -> void:
 		mobility.prepare_effects(sample)
 		_warm_web = false
 	mobility.draw_vehicles(ride_dt, camera.get_frustum())
-	lighting()
+	lighting(dt)
 	var flags: Vector2 = terrain.walk.flags
 	terrain.sync(dt)
 	if flags != terrain.walk.flags and terrain.walk.flags.is_finite():

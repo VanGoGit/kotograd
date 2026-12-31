@@ -156,6 +156,8 @@ func _seat(delta: float) -> void:
 	stage.mayor.position = _driver.transform * _driver.seat
 	stage.mayor.rotation = _driver.rotation
 	stage.mayor.animate(delta, 0)
+	if _driver.rider:
+		_driver.rider.set_winter(stage.mayor.winter)
 	_driver.pose(stage.mayor)
 
 

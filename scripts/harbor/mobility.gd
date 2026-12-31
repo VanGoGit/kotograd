@@ -204,7 +204,9 @@ func _traffic(car: Dictionary) -> void:
 	var short := kind in SHORT
 	if not narrow and not stage.overview and p.distance_squared_to(stage.focus) < 1444:
 		var fur: String = car.cat.color if car.cat != null else ["ginger", "gray", "white", "tabby"][kind.length() % 4]
-		_batch.driver(frame * driver_pose(kind), fur, car.cat != null and car.cat.get("sex") == "female")
+		# В закрытой кабине на месте помпона проходит крыша.
+		_batch.driver(frame * driver_pose(kind), fur, car.cat != null and car.cat.get("sex") == "female",
+				kind == "convertible" and stage.mayor.winter)
 	else:
 		_windshield(kind, pose)
 	if kind in ["police", "ambulance", "fire"]:
@@ -213,9 +215,10 @@ func _traffic(car: Dictionary) -> void:
 			var light := Vector3(0.151 * s, 1.471 if short else 1.53, -0.061 if short else 0.657)
 			_lamp(pose, light, Vector3(0.241, 0.116, 0.14), STOP if (s < 0) == left else BLUE)
 	var length := 0.823 if short else 1.053
-	if world.dark > 0.1:
+	var dark: bool = world.light_darkness() > 0.1
+	if dark:
 		_batch.draw("light_pair", pose.translated_local(Vector3(0, 0.339, length)), Color.WHITE, HEADLIGHT)
-	if world.dark > 0.1 or car.get("stopped", false):
+	if dark or car.get("stopped", false):
 		_batch.draw("light_pair", pose.translated_local(Vector3(0, 0.339, -length)), Color.WHITE, STOP)
 
 
@@ -379,7 +382,7 @@ func _boats() -> void:
 		_batch.draw(bt.kind, pose, Color(bt.col))
 		if bt.cat:
 			var coats := D.CAT_COLORS.keys()
-			_batch.driver(pose * driver_pose(bt.kind), coats[bt.home % coats.size()])
+			_batch.driver(pose * driver_pose(bt.kind), coats[bt.home % coats.size()], false, stage.mayor.winter)
 		if moving:
 			var wake := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, SEA + 0.049, p.z))
 			_batch.draw("foam", wake.scaled_local(Vector3(1, 1, 1 + sin(wave * 3) * 0.099)))
@@ -506,6 +509,7 @@ func _ferry_tick(delta: float) -> void:
 	_ferry.position = p + Vector3.UP * sin(_passage * 2.45) * 0.043
 	_ferry.rotation.y = yaw if _passage <= delta * world.speed else rotate_toward(_ferry.rotation.y, yaw, delta * world.speed * 7.1)
 	_ferry.rotation.z = 0.036 * cos(_passage * 2.9)
+	_passenger.set_winter(stage.mayor.winter)
 	_passenger.animate(delta, 0)
 	var jump := smoothstep(3.8, 4.65, _passage)
 	if jump > 0:
